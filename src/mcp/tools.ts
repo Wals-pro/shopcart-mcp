@@ -1,3 +1,8 @@
+import {
+  runToolCallWithTelemetry,
+  type McpRequestTelemetry,
+  type ToolCallOutcome
+} from "../observability/telemetry.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -79,6 +84,8 @@ export interface ToolRuntimeContext {
    * opts in explicitly (the implementation is kept for later re-enablement).
    */
   enableVisualMatch?: boolean;
+  /** Hashed per-request identity of a hosted `/mcp` call; enables usage telemetry when set. */
+  requestTelemetry?: McpRequestTelemetry;
 }
 
 const VARIANT_ID_SCHEMA = z
@@ -117,6 +124,28 @@ function jsonContent(payload: unknown, isError = false): CallToolResult {
 }
 
 async function runGuardedContentTool(
+  ctx: ToolRuntimeContext,
+  toolName: string,
+  fn: () => Promise<CallToolResult>
+): Promise<CallToolResult> {
+  return runToolCallWithTelemetry(
+    toolName,
+    ctx.requestTelemetry,
+    () => runGuardedContentToolInner(ctx, toolName, fn),
+    toolCallOutcome
+  );
+}
+
+function toolCallOutcome(result: CallToolResult): ToolCallOutcome {
+  if (!result.isError) return "ok";
+  const first = result.content?.[0];
+  if (first && first.type === "text" && first.text.includes('"daily_quota_exceeded"')) {
+    return "quota_exceeded";
+  }
+  return "error";
+}
+
+async function runGuardedContentToolInner(
   ctx: ToolRuntimeContext,
   toolName: string,
   fn: () => Promise<CallToolResult>

@@ -57,7 +57,8 @@ export function createShopcartMcpServer(
     concurrencyKey: opts.concurrencyKey,
     consumeQuota: opts.consumeQuota,
     thumbnailFetcher: opts.thumbnailFetcher,
-    enableVisualMatch: opts.enableVisualMatch ?? false
+    enableVisualMatch: opts.enableVisualMatch ?? false,
+    requestTelemetry: opts.requestTelemetry
   });
 
   return server;

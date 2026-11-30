@@ -33,6 +33,11 @@ import { createGuidesRouter } from "./web/guides.js";
 import { renderLandingPage } from "./web/landing.js";
 import { renderNotFoundPage, renderPrivacyPage, renderSecurityTxt, renderTermsPage } from "./web/legal.js";
 import { createStoresRouter } from "./web/stores.js";
+import {
+  classifyUserAgent,
+  hashIdentifier,
+  isInternalRequest
+} from "./observability/telemetry.js";
 import { createStoreCheckRouter } from "./web/store-check.js";
 import type { StoreCheckRateLimiter } from "./web/store-check-core.js";
 
@@ -344,7 +349,15 @@ export function createApp(deps: CreateAppDeps): Express {
       awinPromotions,
       comparison: config.comparison,
       concurrencyKey: `user:${auth.userId}`,
-      consumeQuota: () => consumeUserToolQuota(auth.user, config, store)
+      consumeQuota: () => consumeUserToolQuota(auth.user, config, store),
+      requestTelemetry: {
+        userHash: hashIdentifier(`user:${auth.userId}`, config.telemetry.hashSalt),
+        clientHash: hashIdentifier(`client:${auth.clientId}`, config.telemetry.hashSalt),
+        uaClass: classifyUserAgent(req.get("user-agent")),
+        internal:
+          config.telemetry.internalUserIds.has(auth.userId) ||
+          isInternalRequest(req.headers, config.telemetry)
+      }
     });
 
     res.on("close", () => {

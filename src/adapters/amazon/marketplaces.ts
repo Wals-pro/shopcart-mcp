@@ -1,3 +1,9 @@
+import {
+  extractAmazonMarketplace,
+  parseAmazonTagsJson,
+  resolveMcpChannelAmazonTag
+} from "../../attribution/links.js";
+
 export interface AmazonMarketplace {
   /** Canonical hostname used for product links & cart permalinks (always www.amazon.<tld>) */
   canonicalHost: string;
@@ -308,6 +314,17 @@ export function resolveAssociateTag(
   marketplace: AmazonMarketplace,
   env: NodeJS.ProcessEnv = process.env
 ): string | null {
+  // Hosted MCP tool calls may use a separate tracking ID (AMAZON_ASSOCIATE_TAGS_MCP_JSON).
+  const marketplaceKey = extractAmazonMarketplace(marketplace.canonicalHost);
+  if (marketplaceKey && env.AMAZON_ASSOCIATE_TAGS_MCP_JSON) {
+    const mcpTag = resolveMcpChannelAmazonTag(
+      marketplaceKey,
+      parseAmazonTagsJson(env.AMAZON_ASSOCIATE_TAGS_MCP_JSON, "AMAZON_ASSOCIATE_TAGS_MCP_JSON")
+    );
+    if (mcpTag && ASSOCIATE_TAG_RE.test(mcpTag)) {
+      return mcpTag;
+    }
+  }
   for (const key of marketplace.associateTagEnvKeys) {
     const raw = env[key]?.trim();
     if (raw && ASSOCIATE_TAG_RE.test(raw)) {
