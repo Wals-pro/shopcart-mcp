@@ -2,9 +2,9 @@
 
 [![Wals-pro/shopcart-mcp MCP server](https://glama.ai/mcp/servers/Wals-pro/shopcart-mcp/badges/score.svg)](https://glama.ai/mcp/servers/Wals-pro/shopcart-mcp)
 
-**Agentic shopping & cart MCP server for Shopify, WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2, and any store with Schema.org product data** — built by [wals.pro](https://wals.pro).
+ShopCart MCP is a read-only shopping server for AI assistants. It lets Claude, ChatGPT, Cursor and other MCP clients search public online stores across Shopify, WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2 and schema.org stores, check live price, stock and variants, compare prices and hand over a verified cart link.
 
-Connect **Claude.ai**, **ChatGPT**, **Google Gemini**, **Cursor**, **Claude Code**, **Gemini CLI**, or **VS Code** to public online stores: search products, verify live variants, prices, and stock, check shipping and return policies, and hand the shopper a ready-made cart or verified product link. Strictly read-only, with built-in SSRF protection and prompt-injection sanitization. Checkout and payment always happen in the store itself.
+Built by [wals.pro](https://wals.pro). Also works with Google Gemini, Claude Code, Gemini CLI and VS Code. Built-in SSRF protection and prompt-injection sanitization; checkout and payment always happen in the store itself.
 
 > **Independent open-source tool by wals.pro**, not affiliated with or endorsed by Shopify, WooCommerce (Automattic), Amazon, BigCommerce, Shopware, or Adobe (Magento). All trademarks belong to their respective owners.
 
@@ -20,7 +20,7 @@ Website & hosted server: <https://shopcart.wals.pro> · Store Directory: <https:
 |---|---|---|---|
 | **One-Shot CLI (`npx -y shopcart-mcp <cmd>`)** | None (zero OAuth popup, JSON on `stdout`) | Unlimited | Instinct (cloud computer), Open Instinct microVMs, OpenClaw, Claude Code, Codex, Manus, Devin, shell scripts |
 | **Local `stdio` (`npx -y shopcart-mcp`, no args)** | None (zero telemetry) | Unlimited | Claude Desktop, Cursor, Claude Code, OpenClaw, Goose, Raycast |
-| **Hosted MCP (`https://shopcart.wals.pro/mcp`)** | OAuth 2.1 (CIMD + DCR + PKCE S256) | Free: 20 calls/day · Pro (€9/mo): 500 calls/day *(Free Pro launch promo through Dec 6, 2026)* | Claude.ai Web/Mobile, ChatGPT Custom Connectors, Google Gemini (Web, CLI, Enterprise), Open Instinct, MewCP, Agensi |
+| **Hosted MCP (`https://shopcart.wals.pro/mcp`)** | OAuth 2.1 (CIMD + DCR + PKCE S256) | Free: 20 calls/day · Pro (€9/mo): 500 calls/day | Claude.ai Web/Mobile, ChatGPT Custom Connectors, Google Gemini (Web, CLI, Enterprise), Open Instinct, MewCP, Agensi |
 
 ### Supported Platforms & Capability Matrix
 
@@ -40,29 +40,27 @@ What the shopper gets differs by platform, and ShopCart MCP says so honestly in 
 
 - **Shipping & returns before checkout:** `get_store_policies` answers policy questions from the store's own policy pages (Shopify stores).
 - **Deal hunting with real numbers:** `list_collections` finds Sale, Black Friday, and Bestseller collections; `search_products` sorts by price or discount and returns `discount_percent` and `savings` computed from the store's compare-at prices (Shopify stores).
-- **1-click Claude Desktop extension:** download [`shopcart-mcp.mcpb`](https://shopcart.wals.pro/downloads/shopcart-mcp.mcpb) and open it. No terminal, no config file.
 - **2-step connect for Claude.ai, ChatGPT & Google Gemini:** copy the server URL `https://shopcart.wals.pro/mcp` with one click, paste it as a custom connector/app, or install the Gemini CLI extension in one command.
 - **Passwordless login:** 6-digit email code or 1-click magic link. No password to remember.
 - **Read-only & EU-hosted:** the server never places orders, never sees payment data, and runs on Google Cloud Run in `europe-west1`.
 
 ### Tools & Native MCP Prompts
 
-11 core tools are strictly read-only (`readOnlyHint: true, destructiveHint: false, idempotentHint: true`), plus `create_cart_link` (`readOnlyHint: false, destructiveHint: false, idempotentHint: false` because on UCP stores it may initiate a temporary checkout handoff session via `POST /checkout-sessions`; on Shopify, WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2, and JSON-LD it generates pure browser cart/product permalinks — and NEVER places orders or processes payments), complemented by 5 native MCP Prompts (`compare-prices`, `find-secondhand`, `hunt-deals`, `shop-and-build-cart`, `discover-shopping-stores`) surfaced via `prompts/list`:
+10 core tools are strictly read-only (`readOnlyHint: true, destructiveHint: false, idempotentHint: true`), plus `create_cart_link` (`readOnlyHint: false, destructiveHint: false, idempotentHint: false` because on UCP stores it may initiate a temporary checkout handoff session via `POST /checkout-sessions`; on Shopify, WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2, and JSON-LD it generates pure browser cart/product permalinks — and NEVER places orders or processes payments), complemented by 5 native MCP Prompts (`compare-prices`, `find-secondhand`, `hunt-deals`, `shop-and-build-cart`, `discover-shopping-stores`) surfaced via `prompts/list`:
 
 0. **`discover_stores`** — Instant in-memory search across ShopCart's curated, live-verified global store directory (12 categories, DACH + US/UK/EU, multi-platform) whenever the user has not named a specific store domain.
 1. **`inspect_store`** — Detects the platform (Shopify, WooCommerce, BigCommerce, Amazon, Secondhand, Shopware 6, Magento 2, UCP, or Universal JSON-LD), resolves currency/country, WAF restrictions, and catalog capabilities including Shopify Storefront MCP and UCP endpoints.
 2. **`list_collections`** — Lists a Shopify store's public collections and flags Sale, Black Friday, and Bestseller collections.
 3. **`search_products`** — WAF-resilient product search with normalized prices, availability/price filters, `collection` filter, and `sort_by` (`relevance`, `price_asc`, `price_desc`, `discount_desc`).
-4. **`get_product`** — Returns exact variant IDs (numeric IDs on Shopify/WooCommerce, ASINs on Amazon), prices in minor units with ISO 4217 exponents, compare-at discounts, and availability. On any other store, verifies a product URL via Schema.org/JSON-LD. Pass optional `include_thumbnail: true` when visually confirming a product match against a user-uploaded photo (SSRF-hardened, JPEG/PNG/WebP only, ≤ 512 KB, zero-retention).
+4. **`get_product`** — Returns exact variant IDs (numeric IDs on Shopify/WooCommerce, ASINs on Amazon), prices in minor units with ISO 4217 exponents, compare-at discounts, and availability. On any other store, verifies a product URL via Schema.org/JSON-LD.
 5. **`get_store_policies`** — Shipping, returns, and FAQ answers from the store's public policy pages (Shopify), sanitized and marked as untrusted store content.
 6. **`find_store_discounts`** — Discovers official, publicly advertised promo codes and automatic checkout deals published on Shopify storefronts.
 7. **`create_cart_link`** — Generates the deterministic handoff: Shopify cart permalinks (`/cart/<vid>:<qty>` or checkout mode, with optional public storefront promo-code auto-apply), Amazon multi-item cart links, per-item add-to-cart links on WooCommerce and BigCommerce, or verified direct product links, with optional live variant verification via `verify_handles`.
 8. **`compare_prices`** — Neutral, independent price comparison across merchants by keyword or EAN/GTIN barcode with 1-click regional comparison portal links (Geizhals, idealo, billiger.de, Toppreise.ch, Google Shopping) — zero pay-to-rank.
 9. **`find_hot_deals`** — Neutral, independent discovery of public promotions, vouchers, and 1-click regional deal community search links (Preisjäger, mydealz, HotUKDeals, Dealabs, Slickdeals) — zero pay-to-rank.
-10. **`match_visual_product`** — Zero-cost visual product search: accepts structured attributes extracted from a user photo or visual description (`product_type`, `brand`, `model_or_text`, `ean`, `color`, `material`, `style_keywords`), queries up to 5 validated `target_stores` in parallel (plus optional multi-merchant catalog / exact EAN lookup), and returns deterministically ranked matches with confidence scores and web-search fallback queries.
-11. **`search_secondhand_marketplaces`** — Searches up to 16 second-hand, local classifieds (incl. German 5-digit PLZ), vintage, and refurbished marketplaces (willhaben, Kleinanzeigen, Vinted, Ricardo.ch, tutti.ch, refurbed, Back Market, rebuy, medimops, asgoodasnew, eBay, Etsy, Depop, Poshmark, buyZOXS, Vestiaire Collective) in a single call.
+10. **`search_secondhand_marketplaces`** — Searches up to 16 second-hand, local classifieds (incl. German 5-digit PLZ), vintage, and refurbished marketplaces (willhaben, Kleinanzeigen, Vinted, Ricardo.ch, tutti.ch, refurbed, Back Market, rebuy, medimops, asgoodasnew, eBay, Etsy, Depop, Poshmark, buyZOXS, Vestiaire Collective) in a single call.
 
-Self-hosted only: an optional 13th tool, `search_affiliate_deals`, appears when you configure your own Awin product feed. It is not enabled on the hosted server.
+Self-hosted only: an optional 12th tool, `search_affiliate_deals`, appears when you configure your own Awin product feed. It is not enabled on the hosted server.
 
 ### Google Gemini Setup (Web, CLI, Enterprise & SDK)
 
@@ -197,7 +195,7 @@ Claude Desktop / Cursor MCP config:
 | **Magento 2 / Adobe Commerce** | Volltextsuche (öffentliches GraphQL) | Preis, Lagerstatus, Staffelrabatte | Geprüfte direkte Produktlinks |
 | **Jeder andere Shop** (Schema.org/JSON-LD) | Keine Katalogsuche: Produkt-URL übergeben | Preis, Währung, Verfügbarkeit, SKU/EAN/GTIN aus den strukturierten Daten der Seite | Geprüfter direkter Produktlink (diese Shops bieten keinen Warenkorb-Link für mehrere Artikel) |
 
-**Komfort beim Einkaufen mit KI:** Versand- und Rückgaberegeln vor dem Checkout prüfen (Shopify), Sale-Kollektionen mit echten Rabatten in Prozent und Euro durchsuchen (Shopify), 1-Klick-Erweiterung für Claude Desktop (`.mcpb`), Verbinden in zwei Schritten für ChatGPT und Claude.ai, Login ohne Passwort per E-Mail-Code oder Magic Link, ausschließlich lesend und in der EU gehostet.
+**Komfort beim Einkaufen mit KI:** Versand- und Rückgaberegeln vor dem Checkout prüfen (Shopify), Sale-Kollektionen mit echten Rabatten in Prozent und Euro durchsuchen (Shopify), Verbinden in zwei Schritten für ChatGPT und Claude.ai, Login ohne Passwort per E-Mail-Code oder Magic Link, ausschließlich lesend und in der EU gehostet.
 
 So nutzt du den Server:
 
@@ -206,7 +204,6 @@ So nutzt du den Server:
 - **Gehostet (Streamable HTTP + OAuth 2.1)**: Sofort verbindbar in Claude.ai, ChatGPT Custom Connectors, Google Gemini (Web, Gemini CLI Extension `gemini extensions install https://github.com/Wals-pro/shopcart-mcp` und Gemini Enterprise) sowie MCP-Gateways wie Open Instinct, MewCP und Agensi (`https://shopcart.wals.pro/mcp`).
   - **Free:** 20 Tool-Calls / Tag
   - **Pro (9 €/Monat):** 500 Tool-Calls / Tag
-  - **Black-Friday-Launch-Aktion:** Bis einschließlich **06.12.2026** erhalten alle angemeldeten Konten automatisch 500 Calls/Tag kostenlos.
 
 ### Entwicklung & Tests
 

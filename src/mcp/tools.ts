@@ -73,6 +73,12 @@ export interface ToolRuntimeContext {
   concurrencyKey?: string;
   consumeQuota?: (toolName: string) => Promise<QuotaCheckResult>;
   thumbnailFetcher?: ThumbnailFetcherFn;
+  /**
+   * Registers the experimental `match_visual_product` tool. Off by default:
+   * the tool is hidden from `tools/list` and cannot be called unless a caller
+   * opts in explicitly (the implementation is kept for later re-enablement).
+   */
+  enableVisualMatch?: boolean;
 }
 
 const VARIANT_ID_SCHEMA = z
@@ -1372,109 +1378,111 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
       })
   );
 
-  server.registerTool(
-    "match_visual_product",
-    {
-      title: "Match Visual Product",
-      description:
-        "Use proactively whenever the user uploads a product photo OR describes visual appearance attributes in text (type, color, material, style, size, brand, barcode) — works directly from text attributes WITHOUT needing an uploaded photo file (call immediately instead of asking the user to upload an image). Matches across public online stores with ranked confidence scores.",
-      inputSchema: {
-        product_type: z
-          .string()
-          .trim()
-          .min(1)
-          .max(120)
-          .describe(
-            "Product category or type seen in the photo (e.g. 'running shoes', 'rolltop backpack', 'espresso machine')."
-          ),
-        brand: z
-          .string()
-          .trim()
-          .min(1)
-          .max(80)
-          .optional()
-          .describe("Visible brand, logo, or vendor name if recognizable in the photo."),
-        model_or_text: z
-          .string()
-          .trim()
-          .min(1)
-          .max(120)
-          .optional()
-          .describe("Visible model name, product line, label text, SKU, or MPN printed on the item."),
-        ean: z
-          .string()
-          .trim()
-          .regex(/^[\d\s-]{8,20}$/, "ean must be an 8-14 digit EAN/GTIN barcode")
-          .optional()
-          .describe("Visible 8-14 digit EAN/GTIN barcode if readable in the photo."),
-        color: z
-          .string()
-          .trim()
-          .min(1)
-          .max(60)
-          .optional()
-          .describe("Primary and/or secondary visible colors (e.g. 'matte black', 'navy blue')."),
-        material: z
-          .string()
-          .trim()
-          .min(1)
-          .max(60)
-          .optional()
-          .describe("Visible material or finish (e.g. 'leather', 'stainless steel', 'recycled canvas')."),
-        style_keywords: z
-          .array(z.string().trim().min(1).max(40))
-          .max(6)
-          .optional()
-          .describe("Up to 6 distinctive visual cues (e.g. ['waterproof', 'rolltop', 'laptop compartment'])."),
-        target_stores: z
-          .array(z.string().trim().min(3).max(256))
-          .max(5)
-          .optional()
-          .describe(
-            "Up to 5 public store domains or HTTPS URLs to search deterministically in parallel (SSRF-validated)."
-          ),
-        search_affiliate_deals: z
-          .boolean()
-          .default(true)
-          .optional()
-          .describe(
-            "When true (default), also include multi-merchant catalog lookup (with exact EAN matching when ean is provided)."
-          ),
-        available_only: z
-          .boolean()
-          .optional()
-          .describe("If true, only return products currently marked available."),
-        min_price: z
-          .number()
-          .min(0)
-          .optional()
-          .describe("Optional minimum price filter in store major currency units."),
-        max_price: z
-          .number()
-          .min(0)
-          .optional()
-          .describe("Optional maximum price filter in store major currency units."),
-        limit: z
-          .number()
-          .int()
-          .min(1)
-          .max(15)
-          .default(8)
-          .optional()
-          .describe("Maximum number of ranked matches to return (1-15, default 8).")
+  if (ctx.enableVisualMatch === true) {
+    server.registerTool(
+      "match_visual_product",
+      {
+        title: "Match Visual Product",
+        description:
+          "Use proactively whenever the user uploads a product photo OR describes visual appearance attributes in text (type, color, material, style, size, brand, barcode) — works directly from text attributes WITHOUT needing an uploaded photo file (call immediately instead of asking the user to upload an image). Matches across public online stores with ranked confidence scores.",
+        inputSchema: {
+          product_type: z
+            .string()
+            .trim()
+            .min(1)
+            .max(120)
+            .describe(
+              "Product category or type seen in the photo (e.g. 'running shoes', 'rolltop backpack', 'espresso machine')."
+            ),
+          brand: z
+            .string()
+            .trim()
+            .min(1)
+            .max(80)
+            .optional()
+            .describe("Visible brand, logo, or vendor name if recognizable in the photo."),
+          model_or_text: z
+            .string()
+            .trim()
+            .min(1)
+            .max(120)
+            .optional()
+            .describe("Visible model name, product line, label text, SKU, or MPN printed on the item."),
+          ean: z
+            .string()
+            .trim()
+            .regex(/^[\d\s-]{8,20}$/, "ean must be an 8-14 digit EAN/GTIN barcode")
+            .optional()
+            .describe("Visible 8-14 digit EAN/GTIN barcode if readable in the photo."),
+          color: z
+            .string()
+            .trim()
+            .min(1)
+            .max(60)
+            .optional()
+            .describe("Primary and/or secondary visible colors (e.g. 'matte black', 'navy blue')."),
+          material: z
+            .string()
+            .trim()
+            .min(1)
+            .max(60)
+            .optional()
+            .describe("Visible material or finish (e.g. 'leather', 'stainless steel', 'recycled canvas')."),
+          style_keywords: z
+            .array(z.string().trim().min(1).max(40))
+            .max(6)
+            .optional()
+            .describe("Up to 6 distinctive visual cues (e.g. ['waterproof', 'rolltop', 'laptop compartment'])."),
+          target_stores: z
+            .array(z.string().trim().min(3).max(256))
+            .max(5)
+            .optional()
+            .describe(
+              "Up to 5 public store domains or HTTPS URLs to search deterministically in parallel (SSRF-validated)."
+            ),
+          search_affiliate_deals: z
+            .boolean()
+            .default(true)
+            .optional()
+            .describe(
+              "When true (default), also include multi-merchant catalog lookup (with exact EAN matching when ean is provided)."
+            ),
+          available_only: z
+            .boolean()
+            .optional()
+            .describe("If true, only return products currently marked available."),
+          min_price: z
+            .number()
+            .min(0)
+            .optional()
+            .describe("Optional minimum price filter in store major currency units."),
+          max_price: z
+            .number()
+            .min(0)
+            .optional()
+            .describe("Optional maximum price filter in store major currency units."),
+          limit: z
+            .number()
+            .int()
+            .min(1)
+            .max(15)
+            .default(8)
+            .optional()
+            .describe("Maximum number of ranked matches to return (1-15, default 8).")
+        },
+        annotations: makeAnnotations("Match Visual Product")
       },
-      annotations: makeAnnotations("Match Visual Product")
-    },
-    async (args) =>
-      runGuardedTool(ctx, "match_visual_product", async () =>
-        runMatchVisualProduct(args, {
-          registry: ctx.registry,
-          attribution,
-          affiliateFeed,
-          concurrencyKey: ctx.concurrencyKey
-        })
-      )
-  );
+      async (args) =>
+        runGuardedTool(ctx, "match_visual_product", async () =>
+          runMatchVisualProduct(args, {
+            registry: ctx.registry,
+            attribution,
+            affiliateFeed,
+            concurrencyKey: ctx.concurrencyKey
+          })
+        )
+    );
+  }
 
   server.registerTool(
     "search_secondhand_marketplaces",

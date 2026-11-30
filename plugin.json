@@ -1,0 +1,14 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "shopcart-mcp",
+  "version": "0.6.0",
+  "description": "ShopCart MCP is a read-only shopping server for AI assistants. It lets Claude, ChatGPT, Cursor and other MCP clients search public online stores across Shopify, WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2 and schema.org stores, check live price, stock and variants, compare prices and hand over a verified cart link.",
+  "author": {
+    "name": "wals.pro",
+    "url": "https://wals.pro"
+  },
+  "homepage": "https://shopcart.wals.pro",
+  "repository": "https://github.com/Wals-pro/shopcart-mcp",
+  "license": "MIT",
+  "keywords": ["mcp", "shopping", "price-comparison", "shopify", "woocommerce", "amazon", "cart", "read-only"]
+}

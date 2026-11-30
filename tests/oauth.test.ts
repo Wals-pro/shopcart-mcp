@@ -326,9 +326,9 @@ describe("OAuth 2.1 compliance & MCP auth", () => {
       "create_cart_link",
       "compare_prices",
       "find_hot_deals",
-      "match_visual_product",
       "search_secondhand_marketplaces"
     ]);
+    expect(toolNames).not.toContain("match_visual_product");
     for (const tool of tools) {
       expect(tool.title && tool.title.length > 0 && tool.title.length <= 64).toBe(true);
       if (tool.name === "create_cart_link") {
@@ -359,6 +359,25 @@ describe("OAuth 2.1 compliance & MCP auth", () => {
       })
       .expect(200);
     expect(String(initRes.body.result.instructions ?? "")).toContain("untrusted");
+    expect(String(initRes.body.result.instructions ?? "")).not.toContain("match_visual_product");
+
+    // The hidden visual-match tool must not be callable on the hosted server
+    const visualCall = await request(app)
+      .post("/mcp")
+      .set("Authorization", `Bearer ${tok1.body.access_token}`)
+      .set("Accept", "application/json, text/event-stream")
+      .send({
+        jsonrpc: "2.0",
+        id: 11,
+        method: "tools/call",
+        params: { name: "match_visual_product", arguments: { product_type: "Thermosflasche" } }
+      })
+      .expect(200);
+    const visualFailed =
+      visualCall.body.error !== undefined || visualCall.body.result?.isError === true;
+    expect(visualFailed).toBe(true);
+    expect(JSON.stringify(visualCall.body)).toContain("match_visual_product");
+    expect(JSON.stringify(visualCall.body)).not.toContain("matches");
 
     // 7. Rotate refresh token -> new pair works
     const tok2 = await request(app)

@@ -24,7 +24,6 @@ const EXPECTED_TOOLS = [
   "create_cart_link",
   "compare_prices",
   "find_hot_deals",
-  "match_visual_product",
   "search_secondhand_marketplaces"
 ];
 
