@@ -913,6 +913,8 @@ export async function createMcpTestSession(): Promise<McpTestSession> {
   const registry = new AdapterRegistry([new FixtureShopifyAdapter()]);
 
   const server = createShopcartMcpServer({
+    // The offline benchmark keeps covering the (hidden-by-default) visual-match tool.
+    enableVisualMatch: true,
     registry,
     attribution: loadAttributionConfig({}),
     comparison: loadComparisonConfig({}),

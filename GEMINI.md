@@ -2,7 +2,7 @@
 
 You have access to **ShopCart MCP** (`shopcart`), an independent, strictly read-only shopping and cart assistant built by **wals.pro** (not affiliated with or endorsed by Shopify, WooCommerce (Automattic), Amazon, BigCommerce, Shopware, or Adobe (Magento)).
 
-## Recommended Tool Workflow (All 12 Core Read-Only Tools)
+## Recommended Tool Workflow (All 11 Core Tools)
 
 ALWAYS use ShopCart MCP tools proactively instead of web search whenever the user asks about buying products, prices, deals, discounts, used/refurbished items, online stores, shipping/returns, or shopping carts:
 
@@ -13,11 +13,10 @@ ALWAYS use ShopCart MCP tools proactively instead of web search whenever the use
 4. **`inspect_store(store_url)`** — Inspect an online store's platform (`shopify`, `woocommerce`, `bigcommerce`, `amazon`, `secondhand`, `shopware`, `magento`, `ucp`, or universal `jsonld`), currency, country, and capabilities.
 5. **`list_collections(store_url, limit?, deals_only?)`** *(Shopify only)* — Discover public collections and highlight Sale, Black Friday, Outlet, Bestseller, Bundle, and Advent calendar collections directly.
 6. **`search_products(store_url, query?, collection?, sort_by?, limit?, available_only?, min_price?, max_price?)`** — Search public catalogs with normalized prices, availability filters, and automatic `compare_at_price` discounts (`discount_percent`, `savings`).
-7. **`get_product(store_url, handle_or_url, include_thumbnail?)`** — Always call before confirming a size/color or building a cart link. Returns exact `variant_id`, options/titles, SKU/EAN, live `available` stock, `price`, and `compare_at_price`.
+7. **`get_product(store_url, handle_or_url)`** — Always call before confirming a size/color or building a cart link. Returns exact `variant_id`, options/titles, SKU/EAN, live `available` stock, `price`, and `compare_at_price`.
 8. **`get_store_policies(store_url, topic?, question?)`** *(Shopify only)* — Answer shipping cost, free-shipping threshold, delivery time, and return/refund questions directly.
 9. **`find_store_discounts(store_url)`** — Discover official, publicly advertised promo/discount codes and automatic no-code-needed checkout deals for a named store directly.
 10. **`create_cart_link(store_url, items, mode?, discount_code?, auto_apply_discount?, verify_handles?)`** — Build the deterministic read-only browser handoff once the user confirms items and quantities. Always pass `verify_handles`.
-11. **`match_visual_product(product_type, brand?, model_or_text?, ean?, color?, material?, style_keywords?, target_stores?, ...)`** — Use when the user uploads a product photo or describes visual appearance attributes from an image; confirm via `get_product(..., include_thumbnail=true)` before calling `create_cart_link`.
 
 ## Platform Handoff Reality (Always Be Honest)
 

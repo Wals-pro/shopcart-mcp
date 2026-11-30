@@ -125,13 +125,12 @@ export function createMcpbManifest(version) {
       "- `inspect_store` — Detect platform (Amazon, Shopify incl. UCP, WooCommerce, BigCommerce, Shopware 6, Magento 2, or Universal JSON-LD), currency, country, WAF behavior, and capabilities.",
       "- `list_collections` — Browse Shopify store collections and automatically highlight Sale, Black Friday, Bestseller, and seasonal deal collections.",
       "- `search_products` — Search public product catalogs across supported storefronts (or Amazon via optional PA-API/Keepa) with availability, price, and discount sorting (`discount_desc`, `price_asc`, `price_desc`).",
-      "- `get_product` — Fetch sanitized product details, options, images, stock, compare-at discounts, and exact variant/SKU IDs or Amazon ASINs (plus optional verified thumbnail via `include_thumbnail=true`).",
+      "- `get_product` — Fetch sanitized product details, options, images, stock, compare-at discounts, and exact variant/SKU IDs or Amazon ASINs.",
       "- `get_store_policies` — Check Shopify shipping thresholds, delivery times, and return/refund policies via native Storefront MCP and public `/policies` pages.",
       "- `find_store_discounts` — Discover official, publicly advertised Shopify promo codes (Black Friday / sale banners, deal collections) and automatic checkout deals published on the merchant's storefront.",
       "- `create_cart_link` — Build one verified cart link (Shopify with optional public promo-code discovery, Amazon), one add-to-cart link per item (WooCommerce, BigCommerce), or verified direct product links (Shopware 6, Magento 2, JSON-LD) so you review and complete checkout yourself.",
       "- `compare_prices` — Neutral, independent price comparison across merchants by keyword or EAN/GTIN barcode with 1-click regional comparison portal links (zero pay-to-rank).",
       "- `find_hot_deals` — Neutral, independent discovery of public promotions, vouchers, and 1-click regional deal community search links (zero pay-to-rank).",
-      "- `match_visual_product` — Match a product seen in a user-uploaded photo across up to 5 public online stores in parallel using structured visual attributes and deterministic scoring.",
       "- `search_secondhand_marketplaces` — Generate verified, pre-filtered search deep-links across up to 16 second-hand, classifieds, vintage, and refurbished marketplaces in a single call with zero scraping.",
       "",
       "Includes built-in SSRF protection and prompt-injection sanitization. Independent open-source project by wals.pro, not affiliated with or endorsed by Shopify, WooCommerce (Automattic), Amazon, BigCommerce, Shopware, or Adobe (Magento)."
@@ -227,11 +226,6 @@ export function createMcpbManifest(version) {
         name: "find_hot_deals",
         description:
           "Use proactively for neutral, independent discovery of current offers, public vouchers, and regional deal communities (mydealz, Preisjäger, HotUKDeals, Dealabs, Slickdeals) across DE, AT, CH, UK, FR, and US — zero pay-to-rank."
-      },
-      {
-        name: "match_visual_product",
-        description:
-          "Use proactively when the user uploads a product photo or describes visual appearance attributes to find matching products across online stores with ranked confidence scores."
       },
       {
         name: "search_secondhand_marketplaces",

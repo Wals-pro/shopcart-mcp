@@ -167,7 +167,8 @@ function makeMockAffiliateFeed(products: AffiliateFeedProduct[]): AffiliateFeedP
 }
 
 async function connectClient(opts: Parameters<typeof createShopcartMcpServer>[0]) {
-  const server = createShopcartMcpServer(opts);
+  // match_visual_product is hidden by default; these integration tests opt in explicitly.
+  const server = createShopcartMcpServer({ enableVisualMatch: true, ...opts });
   const [ct, st] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: "visual-match-test", version: "1.0.0" });
   await Promise.all([server.connect(st), client.connect(ct)]);
@@ -749,7 +750,35 @@ describe("MCP integration: match_visual_product & get_product(include_thumbnail)
     }
   });
 
-  it("emits 100% Gemini-compatible schemas (zero banned keywords) for match_visual_product and get_product, and documents visual flow in SERVER_INSTRUCTIONS", async () => {
+  it("hides match_visual_product by default: absent from tools/list, not callable, not mentioned in SERVER_INSTRUCTIONS", async () => {
+    const { client, close } = await connectClient({ enableVisualMatch: undefined });
+    try {
+      const { tools } = await client.listTools();
+      const names = tools.map((t) => t.name);
+      expect(names).not.toContain("match_visual_product");
+      expect(names).toContain("get_product");
+      expect(names).toContain("search_secondhand_marketplaces");
+
+      let failed = false;
+      try {
+        const res = await client.callTool({
+          name: "match_visual_product",
+          arguments: { product_type: "Thermosflasche" }
+        });
+        failed = res.isError === true;
+      } catch {
+        failed = true;
+      }
+      expect(failed).toBe(true);
+
+      expect(SERVER_INSTRUCTIONS).not.toContain("match_visual_product");
+      expect(SERVER_INSTRUCTIONS).not.toContain("include_thumbnail");
+    } finally {
+      await close();
+    }
+  });
+
+  it("emits 100% Gemini-compatible schemas (zero banned keywords) for match_visual_product (when enabled) and get_product", async () => {
     const { client, close } = await connectClient({});
     try {
       const { tools } = await client.listTools();
@@ -791,8 +820,6 @@ describe("MCP integration: match_visual_product & get_product(include_thumbnail)
       const productProps = productTool!.inputSchema.properties as Record<string, unknown>;
       expect(productProps).toHaveProperty("include_thumbnail");
 
-      expect(SERVER_INSTRUCTIONS).toContain("match_visual_product");
-      expect(SERVER_INSTRUCTIONS).toContain("include_thumbnail=true");
     } finally {
       await close();
     }
