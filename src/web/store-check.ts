@@ -3,6 +3,7 @@ import type { AdapterRegistry } from "../adapters/registry.js";
 import { escapeHtml, type Lang } from "../auth/pages.js";
 import { isPromoFreeProActive } from "../billing/quota.js";
 import type { AppConfig } from "../config.js";
+import { logEvent } from "../observability/log.js";
 import { SsrfError } from "../security/ssrf.js";
 import {
   buildStoreCheckCsp,
@@ -27,6 +28,17 @@ import {
 } from "./store-check-core.js";
 
 export const STORE_CHECK_MAX_CONCURRENT = 8;
+
+/**
+ * HTTP status for "the scanned store did not answer within the self-check budget".
+ *
+ * A slow or unresponsive third-party store is an upstream condition, not a failure of this
+ * service, so it is answered with a 4xx (424 Failed Dependency) instead of 504: Cloud Run logs
+ * 5xx responses with severity ERROR, which turned ordinary slow-store scans into error alerts.
+ * The JSON body (`error: "timeout"` plus the localized retry message) is unchanged, and the
+ * same-origin check page shows `message` for every non-2xx response, so users see the same text.
+ */
+export const STORE_CHECK_UPSTREAM_TIMEOUT_STATUS = 424;
 
 export interface StoreCheckRouterDeps {
   config: AppConfig;
@@ -572,6 +584,7 @@ export function createStoreCheckRouter(deps: StoreCheckRouterDeps): Router {
     }
 
     activeChecks += 1;
+    const startedAt = Date.now();
     const reqAbort = new AbortController();
     const onClose = () => {
       if (!res.writableEnded) {
@@ -619,7 +632,14 @@ export function createStoreCheckRouter(deps: StoreCheckRouterDeps): Router {
         err instanceof StoreCheckTimeoutError ||
         (err instanceof SsrfError && (err.code === "TIMEOUT" || err.code === "ABORTED"))
       ) {
-        res.status(504).json({
+        logEvent("WARNING", "store_check upstream timeout", {
+          event: "store_check_timeout",
+          domain: validated.data.storeDomain,
+          elapsedMs: Date.now() - startedAt,
+          budgetMs: timeoutMs,
+          clientClosed: reqAbort.signal.aborted
+        });
+        res.status(STORE_CHECK_UPSTREAM_TIMEOUT_STATUS).json({
           error: "timeout",
           message: de
             ? "Der Shop hat nicht innerhalb des Zeitlimits geantwortet. Bitte versuche es in einem Moment erneut."

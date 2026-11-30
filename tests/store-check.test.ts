@@ -23,6 +23,7 @@ import {
   SELFCHECK_GLOBAL_SLOT_KEY,
   SsrfError
 } from "../src/security/ssrf.js";
+import { setLogSink } from "../src/observability/log.js";
 import { MemoryStore } from "../src/store/memory.js";
 import { createStoreCheckRouter } from "../src/web/store-check.js";
 import {
@@ -1267,7 +1268,7 @@ describe("POST /api/store-check — Security, Abuse Hardening & Functional API",
     expect(rateLimiter.size).toBeLessThanOrEqual(50);
   });
 
-  it("enforces hard overall execution timeout (504) on slow/tarpit stores", async () => {
+  it("enforces hard overall execution timeout (424, not 5xx) on slow/tarpit stores", async () => {
     const slowAdapter = makeMockAdapter({
       platform: "shopify",
       store: makeShopifyStore(),
@@ -1283,10 +1284,62 @@ describe("POST /api/store-check — Security, Abuse Hardening & Functional API",
       .set("Origin", "https://shopcart.wals.pro")
       .set("Content-Type", "application/json")
       .send({ storeUrl: "snocks.com", lang: "en" })
-      .expect(504);
+      .expect(424);
 
     expect(res.body.error).toBe("timeout");
     expect(res.body.message).toContain("did not respond");
+  });
+
+  it("answers a slow sequential platform detection with a clean 424 and logs a WARNING instead of a 5xx", async () => {
+    // Reproduces the 27.11.2026 production 504: every platform adapter probes the store in turn,
+    // so a reachable but slow store pushes the summed detection time past the overall budget.
+    const slowProbe = (platform: StoreInfo["platform"]) =>
+      makeMockAdapter({ platform, store: null, delayMs: 40 });
+    const { app } = makeTestApp({
+      adapters: [
+        slowProbe("shopify"),
+        slowProbe("woocommerce"),
+        slowProbe("bigcommerce"),
+        slowProbe("shopware"),
+        slowProbe("magento")
+      ],
+      timeoutMs: 100
+    });
+
+    const lines: string[] = [];
+    const restore = setLogSink((line) => lines.push(line));
+    let res: request.Response;
+    try {
+      res = await request(app)
+        .post("/api/store-check")
+        .set("Origin", "https://shopcart.wals.pro")
+        .set("Content-Type", "application/json")
+        .set("X-Forwarded-For", "198.51.100.23")
+        .send({ storeUrl: "https://www.slow-store.example/", lang: "de" });
+    } finally {
+      restore();
+    }
+
+    expect(res.status).toBe(424);
+    expect(res.status).toBeLessThan(500);
+    expect(res.headers["cache-control"]).toBe("no-store");
+    expect(res.body).toEqual({
+      error: "timeout",
+      message:
+        "Der Shop hat nicht innerhalb des Zeitlimits geantwortet. Bitte versuche es in einem Moment erneut."
+    });
+
+    const entries = lines.map((l) => JSON.parse(l) as Record<string, unknown>);
+    const timeoutEntry = entries.find((e) => e.event === "store_check_timeout");
+    expect(timeoutEntry).toMatchObject({
+      severity: "WARNING",
+      message: "store_check upstream timeout",
+      domain: "www.slow-store.example",
+      budgetMs: 100,
+      clientClosed: false
+    });
+    expect(Number(timeoutEntry?.elapsedMs)).toBeGreaterThanOrEqual(90);
+    expect(lines.join("\n")).not.toContain("198.51.100.23");
   });
 
   it("never spends operator Amazon PA-API or Keepa budgets via anonymous /api/store-check (isolated registry + skip getProduct)", async () => {
@@ -1670,7 +1723,7 @@ describe("POST /api/store-check — Security, Abuse Hardening & Functional API",
       .set("Origin", "https://shopcart.wals.pro")
       .set("Content-Type", "application/json")
       .send({ storeUrl: "slow-store.example", lang: "en" })
-      .expect(504);
+      .expect(424);
 
     // Wait past slowNullAdapter's 120ms delay to verify the abort signal stopped the loop
     await new Promise((r) => setTimeout(r, 160));
@@ -1698,14 +1751,14 @@ describe("POST /api/store-check — Security, Abuse Hardening & Functional API",
       maxConcurrentChecks: 1
     });
 
-    // First request times out at 40ms with HTTP 504 while workPromise is still running
+    // First request times out at 40ms with HTTP 424 while workPromise is still running
     await request(capApp)
       .post("/api/store-check")
       .set("Origin", "https://shopcart.wals.pro")
       .set("X-Forwarded-For", "203.0.113.201")
       .set("Content-Type", "application/json")
       .send({ storeUrl: "snocks.com", lang: "en" })
-      .expect(504);
+      .expect(424);
 
     // Immediately sending a 2nd request while the 1st workPromise is still active MUST still hit the cap (429)!
     await request(capApp)
@@ -1773,7 +1826,7 @@ describe("POST /api/store-check — Security, Abuse Hardening & Functional API",
       .set("X-Forwarded-For", "203.0.113.203")
       .set("Content-Type", "application/json")
       .send({ storeUrl: "snocks.com", lang: "en" })
-      .expect(504);
+      .expect(424);
 
     await new Promise((r) => setTimeout(r, 30));
     expect(fetchSignalAborted).toBe(true);
@@ -1864,7 +1917,7 @@ describe("POST /api/store-check — Security, Abuse Hardening & Functional API",
     await handlerPromise;
 
     // Early-disconnect guard triggered reqAbort immediately before registry.resolve / safeFetch ran
-    expect(statusCode).toBe(504);
+    expect(statusCode).toBe(424);
     expect((responseJson as { error?: string })?.error).toBe("timeout");
     expect(observedAbortedOnEntry).toBe(false);
     expect(getInFlightSlotCount("selfcheck:203.0.113.220")).toBe(0);
