@@ -7,7 +7,7 @@ import { logEvent } from "../observability/log.js";
 import {
   classifyUserAgent,
   extractTrafficSource,
-  pseudonymizeIdentifier,
+  pseudonymizeClientIpKey,
   isInternalRequest
 } from "../observability/telemetry.js";
 import { SsrfError } from "../security/ssrf.js";
@@ -579,7 +579,7 @@ export function createStoreCheckRouter(deps: StoreCheckRouterDeps): Router {
         utm_campaign: trafficSource.utm_campaign,
         internal: isInternalRequest(req.headers, config.telemetry),
         ua_class: classifyUserAgent(headerValue(req.headers["user-agent"])),
-        ip_hash: pseudonymizeIdentifier("ip", clientKey, config.telemetry.hashSalt)
+        ip_hash: pseudonymizeClientIpKey(clientKey, config.telemetry.hashSalt)
       });
     };
     const limitResult = rateLimiter.consume(clientKey);

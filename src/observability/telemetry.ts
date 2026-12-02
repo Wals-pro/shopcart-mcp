@@ -1,14 +1,16 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createHmac, pbkdf2Sync, timingSafeEqual } from "node:crypto";
+import { createHmac, pbkdf2, timingSafeEqual } from "node:crypto";
 import { logEvent } from "./log.js";
 
 /**
  * Privacy-preserving usage telemetry for the hosted service (Cloud Logging only).
  *
- * - Identifiers (user ID, OAuth client ID, client IP key) are never logged in clear text; they are
- *   pseudonymized with PBKDF2-HMAC-SHA256 keyed by a secret server-side salt and truncated, so
- *   counts of distinct users are possible without storing personal data. Key stretching keeps
- *   low-entropy inputs (IPv4 addresses) expensive to brute-force even if the salt ever leaks.
+ * - Identifiers are never logged in clear text; they are keyed with a secret server-side salt and
+ *   truncated, so counts of distinct users are possible without storing personal data:
+ *   - user and OAuth client ID of authenticated `/mcp` calls: asynchronous PBKDF2-HMAC-SHA256
+ *     (computed off the event loop, only after successful bearer authentication, memoized);
+ *   - client IP key of anonymous store checks: single-round HMAC-SHA256, so unauthenticated
+ *     traffic can never trigger key stretching.
  * - Events are only emitted inside an explicit hosted context (hosted `/mcp` tool calls and the
  *   public store check). The local stdio server and the one-shot CLI never enter such a context,
  *   so nothing is ever written to their stdout (which carries the MCP JSON-RPC stream).
@@ -62,36 +64,50 @@ export function loadTelemetryConfig(
   };
 }
 
-/** Kinds of identifiers that may be pseudonymized; the kind is a domain separator. */
-export type PseudonymKind = "user" | "client" | "ip";
+/** Identifiers of authenticated `/mcp` calls; the kind is a domain separator. */
+export type AuthenticatedIdKind = "user" | "client";
 
-/** PBKDF2 iterations: a few ms per distinct identifier, amortized by the per-process cache. */
+/** PBKDF2 iterations: a few ms of threadpool time per distinct identifier, amortized by the cache. */
 const PSEUDONYM_ITERATIONS = 4096;
 const PSEUDONYM_CACHE_MAX = 10_000;
 const pseudonymCache = new Map<string, string>();
 
 /**
- * Stable pseudonym for an identifier: PBKDF2-HMAC-SHA256 with the secret telemetry salt,
- * truncated to 64 bits. Results are memoized per process (bounded, oldest evicted first), so the
- * key stretching costs once per distinct identifier, not once per request.
+ * Stable pseudonym for the user or OAuth client ID of an authenticated request:
+ * PBKDF2-HMAC-SHA256 with the secret telemetry salt, truncated to 64 bits, computed asynchronously
+ * on the libuv threadpool (never blocking the event loop). Results are memoized per process
+ * (bounded, oldest evicted first). Call only after successful authentication, so anonymous
+ * callers can never make the server pay for key stretching.
  */
-export function pseudonymizeIdentifier(kind: PseudonymKind, id: string, salt: string): string {
+export async function pseudonymizeAuthenticatedId(
+  kind: AuthenticatedIdKind,
+  id: string,
+  salt: string
+): Promise<string> {
   const cacheKey = `${salt}\u0000${kind}\u0000${id}`;
   const cached = pseudonymCache.get(cacheKey);
   if (cached !== undefined) return cached;
-  const pseudonym = pbkdf2Sync(
-    `${kind}:${id}`,
-    salt,
-    PSEUDONYM_ITERATIONS,
-    HASH_HEX_LENGTH / 2,
-    "sha256"
-  ).toString("hex");
+  const derived = await new Promise<Buffer>((resolve, reject) => {
+    pbkdf2(`${kind}:${id}`, salt, PSEUDONYM_ITERATIONS, HASH_HEX_LENGTH / 2, "sha256", (err, key) =>
+      err ? reject(err) : resolve(key)
+    );
+  });
+  const pseudonym = derived.toString("hex");
   if (pseudonymCache.size >= PSEUDONYM_CACHE_MAX) {
     const oldest = pseudonymCache.keys().next().value;
     if (oldest !== undefined) pseudonymCache.delete(oldest);
   }
   pseudonymCache.set(cacheKey, pseudonym);
   return pseudonym;
+}
+
+/**
+ * Pseudonym for the client IP key of anonymous traffic (store check): HMAC-SHA256 with the secret
+ * telemetry salt, truncated to 64 bits. Deliberately cheap and synchronous, so rotating anonymous
+ * keys cannot turn telemetry into a CPU lever. Domain-separated from authenticated pseudonyms.
+ */
+export function pseudonymizeClientIpKey(clientKey: string, salt: string): string {
+  return createHmac("sha256", salt).update(`ip:${clientKey}`).digest("hex").slice(0, HASH_HEX_LENGTH);
 }
 
 export function classifyUserAgent(userAgent: string | undefined): UserAgentClass {

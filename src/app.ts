@@ -35,7 +35,7 @@ import { renderNotFoundPage, renderPrivacyPage, renderSecurityTxt, renderTermsPa
 import { createStoresRouter } from "./web/stores.js";
 import {
   classifyUserAgent,
-  pseudonymizeIdentifier,
+  pseudonymizeAuthenticatedId,
   isInternalRequest
 } from "./observability/telemetry.js";
 import { createStoreCheckRouter } from "./web/store-check.js";
@@ -336,6 +336,11 @@ export function createApp(deps: CreateAppDeps): Express {
 
   app.post("/mcp", requireBearer, express.json({ limit: "256kb" }), async (req, res) => {
     const auth = req.mcpAuth!;
+    // Bearer auth has succeeded at this point; only now pay for PBKDF2 (off the event loop).
+    const [userHash, clientHash] = await Promise.all([
+      pseudonymizeAuthenticatedId("user", auth.userId, config.telemetry.hashSalt),
+      pseudonymizeAuthenticatedId("client", auth.clientId, config.telemetry.hashSalt)
+    ]);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true
@@ -351,8 +356,8 @@ export function createApp(deps: CreateAppDeps): Express {
       concurrencyKey: `user:${auth.userId}`,
       consumeQuota: () => consumeUserToolQuota(auth.user, config, store),
       requestTelemetry: {
-        userHash: pseudonymizeIdentifier("user", auth.userId, config.telemetry.hashSalt),
-        clientHash: pseudonymizeIdentifier("client", auth.clientId, config.telemetry.hashSalt),
+        userHash,
+        clientHash,
         uaClass: classifyUserAgent(req.get("user-agent")),
         internal:
           config.telemetry.internalUserIds.has(auth.userId) ||

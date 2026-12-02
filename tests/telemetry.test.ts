@@ -2,7 +2,24 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createHmac, pbkdf2Sync } from "node:crypto";
 import request from "supertest";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Count key-stretching calls without changing their results.
+const kdf = vi.hoisted(() => ({ async: 0, sync: 0 }));
+vi.mock("node:crypto", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:crypto")>();
+  return {
+    ...actual,
+    pbkdf2: ((...args: Parameters<typeof actual.pbkdf2>) => {
+      kdf.async++;
+      return actual.pbkdf2(...args);
+    }) as typeof actual.pbkdf2,
+    pbkdf2Sync: ((...args: Parameters<typeof actual.pbkdf2Sync>) => {
+      kdf.sync++;
+      return actual.pbkdf2Sync(...args);
+    }) as typeof actual.pbkdf2Sync
+  };
+});
 import { AmazonAdapter } from "../src/adapters/amazon/adapter.js";
 import { AMAZON_DOMAINS, resolveAssociateTag } from "../src/adapters/amazon/marketplaces.js";
 import { AdapterRegistry } from "../src/adapters/registry.js";
@@ -19,7 +36,8 @@ import { setLogSink } from "../src/observability/log.js";
 import {
   classifyUserAgent,
   extractTrafficSource,
-  pseudonymizeIdentifier,
+  pseudonymizeAuthenticatedId,
+  pseudonymizeClientIpKey,
   isInternalRequest,
   loadTelemetryConfig,
   runToolCallWithTelemetry,
@@ -70,23 +88,36 @@ const EBAY_RULES = JSON.stringify([
 ]);
 
 describe("telemetry helpers", () => {
-  it("pseudonymizes identifiers with PBKDF2-HMAC-SHA256 and the secret salt", () => {
+  it("pseudonymizes authenticated IDs with async PBKDF2-HMAC-SHA256 and the secret salt", async () => {
     const salt = "salt-one-0123456789";
-    const a = pseudonymizeIdentifier("user", "abc", salt);
+    const before = { ...kdf };
+    const a = await pseudonymizeAuthenticatedId("user", "abc-unit", salt);
+    expect(kdf.async).toBe(before.async + 1);
+    expect(kdf.sync).toBe(before.sync);
     expect(a).toMatch(/^[0-9a-f]{16}$/);
-    expect(a).toBe(pbkdf2Sync("user:abc", salt, 4096, 8, "sha256").toString("hex"));
-    expect(pseudonymizeIdentifier("user", "abc", salt)).toBe(a);
-    expect(pseudonymizeIdentifier("user", "abc", "salt-two-0123456789")).not.toBe(a);
+    expect(a).toBe(pbkdf2Sync("user:abc-unit", salt, 4096, 8, "sha256").toString("hex"));
+    // Memoized: the second call does not stretch again.
+    expect(await pseudonymizeAuthenticatedId("user", "abc-unit", salt)).toBe(a);
+    expect(kdf.async).toBe(before.async + 1);
+    expect(await pseudonymizeAuthenticatedId("user", "abc-unit", "salt-two-0123456789")).not.toBe(a);
     expect(a).not.toContain("abc");
-    // Key stretching: not the plain single-round HMAC of the same input.
-    expect(a).not.toBe(createHmac("sha256", salt).update("user:abc").digest("hex").slice(0, 16));
   });
 
-  it("separates identifier kinds, so a user and a client with the same ID never collide", () => {
+  it("pseudonymizes anonymous IP keys with salted HMAC-SHA256 and never with PBKDF2", () => {
     const salt = "salt-one-0123456789";
-    const user = pseudonymizeIdentifier("user", "same-id", salt);
-    const client = pseudonymizeIdentifier("client", "same-id", salt);
-    const ip = pseudonymizeIdentifier("ip", "same-id", salt);
+    const before = { ...kdf };
+    const ip = pseudonymizeClientIpKey("203.0.113.7", salt);
+    expect(ip).toBe(createHmac("sha256", salt).update("ip:203.0.113.7").digest("hex").slice(0, 16));
+    expect(pseudonymizeClientIpKey("203.0.113.7", "salt-two-0123456789")).not.toBe(ip);
+    expect(ip).not.toContain("203.0.113");
+    expect(kdf).toEqual(before);
+  });
+
+  it("separates identifier kinds, so a user, a client and an IP with the same ID never collide", async () => {
+    const salt = "salt-one-0123456789";
+    const user = await pseudonymizeAuthenticatedId("user", "same-id", salt);
+    const client = await pseudonymizeAuthenticatedId("client", "same-id", salt);
+    const ip = pseudonymizeClientIpKey("same-id", salt);
     expect(new Set([user, client, ip]).size).toBe(3);
   });
 
@@ -409,6 +440,21 @@ describe("store_check events", () => {
     expect(lines.join("\n")).not.toContain("198.51.100.");
   });
 
+  it("never runs PBKDF2 for anonymous store checks, even from many rotating client keys", async () => {
+    const app = makeApp();
+    const before = { ...kdf };
+    for (let i = 0; i < 5; i++) {
+      await request(app)
+        .post("/api/store-check")
+        .set("Origin", "https://shopcart.wals.pro")
+        .set("X-Forwarded-For", `198.51.100.${100 + i}`)
+        .set("Content-Type", "application/json")
+        .send({ storeUrl: "http://localhost" });
+    }
+    expect(events("store_check").length).toBeGreaterThanOrEqual(5);
+    expect(kdf).toEqual(before);
+  });
+
   it("logs invalid input and does not log non-check rejections (cross-origin)", async () => {
     const app = makeApp();
     await request(app)
@@ -468,6 +514,16 @@ describe("hosted /mcp pseudonyms", () => {
     });
     const app = createApp({ config, store });
 
+    const beforeRejected = { ...kdf };
+    await request(app)
+      .post("/mcp")
+      .set("Authorization", "Bearer sc_at_not_a_valid_token_0123456789")
+      .set("Accept", "application/json, text/event-stream")
+      .send({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} })
+      .expect(401);
+    expect(kdf).toEqual(beforeRejected);
+
+    const beforeAuthenticated = { ...kdf };
     await request(app)
       .post("/mcp")
       .set("Authorization", `Bearer ${accessToken}`)
@@ -480,6 +536,8 @@ describe("hosted /mcp pseudonyms", () => {
       })
       .expect(200);
 
+    expect(kdf.async).toBe(beforeAuthenticated.async + 2);
+    expect(kdf.sync).toBe(beforeAuthenticated.sync);
     const calls = events("mcp_tool_call");
     expect(calls).toHaveLength(1);
     const salt = "telemetry-salt-0123456789";
