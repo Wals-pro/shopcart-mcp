@@ -1,5 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { createHmac, pbkdf2Sync } from "node:crypto";
 import request from "supertest";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AmazonAdapter } from "../src/adapters/amazon/adapter.js";
@@ -18,12 +19,13 @@ import { setLogSink } from "../src/observability/log.js";
 import {
   classifyUserAgent,
   extractTrafficSource,
-  hashIdentifier,
+  pseudonymizeIdentifier,
   isInternalRequest,
   loadTelemetryConfig,
   runToolCallWithTelemetry,
   type McpRequestTelemetry
 } from "../src/observability/telemetry.js";
+import { sha256Hex } from "../src/auth/crypto.js";
 import { MemoryStore } from "../src/store/memory.js";
 
 let lines: string[] = [];
@@ -68,12 +70,24 @@ const EBAY_RULES = JSON.stringify([
 ]);
 
 describe("telemetry helpers", () => {
-  it("hashes identifiers with a salt (stable, truncated, never the raw value)", () => {
-    const a = hashIdentifier("user:abc", "salt-one-0123456789");
+  it("pseudonymizes identifiers with PBKDF2-HMAC-SHA256 and the secret salt", () => {
+    const salt = "salt-one-0123456789";
+    const a = pseudonymizeIdentifier("user", "abc", salt);
     expect(a).toMatch(/^[0-9a-f]{16}$/);
-    expect(hashIdentifier("user:abc", "salt-one-0123456789")).toBe(a);
-    expect(hashIdentifier("user:abc", "salt-two-0123456789")).not.toBe(a);
+    expect(a).toBe(pbkdf2Sync("user:abc", salt, 4096, 8, "sha256").toString("hex"));
+    expect(pseudonymizeIdentifier("user", "abc", salt)).toBe(a);
+    expect(pseudonymizeIdentifier("user", "abc", "salt-two-0123456789")).not.toBe(a);
     expect(a).not.toContain("abc");
+    // Key stretching: not the plain single-round HMAC of the same input.
+    expect(a).not.toBe(createHmac("sha256", salt).update("user:abc").digest("hex").slice(0, 16));
+  });
+
+  it("separates identifier kinds, so a user and a client with the same ID never collide", () => {
+    const salt = "salt-one-0123456789";
+    const user = pseudonymizeIdentifier("user", "same-id", salt);
+    const client = pseudonymizeIdentifier("client", "same-id", salt);
+    const ip = pseudonymizeIdentifier("ip", "same-id", salt);
+    expect(new Set([user, client, ip]).size).toBe(3);
   });
 
   it("derives a salt from the session secret unless TELEMETRY_HASH_SALT is set", () => {
@@ -412,5 +426,69 @@ describe("store_check events", () => {
       .send({ storeUrl: "http://localhost" })
       .expect(400);
     expect(events("store_check")).toMatchObject([{ result: "invalid_input", http_status: 400 }]);
+  });
+});
+
+describe("hosted /mcp pseudonyms", () => {
+  it("logs PBKDF2 pseudonyms of user and client ID, never the raw IDs", async () => {
+    const config = loadConfig({
+      APP_ORIGIN: "https://shopcart.wals.pro",
+      STORAGE_BACKEND: "memory",
+      SESSION_SECRET: "test-session-secret-0123456789abcdef",
+      TELEMETRY_HASH_SALT: "telemetry-salt-0123456789"
+    });
+    const store = new MemoryStore();
+    const now = new Date();
+    await store.createUser({
+      id: "user-raw-id-42",
+      email: "pseudonym-test@example.com",
+      passwordHash: "",
+      passwordSalt: "",
+      plan: "pro",
+      status: "active",
+      stripeCustomerId: null,
+      stripeSubscriptionId: null,
+      currentPeriodEnd: null,
+      createdAt: now,
+      updatedAt: now
+    });
+    const accessToken = "sc_at_pseudonym_test_token_0123456789";
+    await store.saveOAuthToken({
+      tokenHash: sha256Hex(accessToken),
+      type: "access",
+      familyId: "family-1",
+      userId: "user-raw-id-42",
+      clientId: "client-raw-id-7",
+      resource: "https://shopcart.wals.pro/mcp",
+      scopes: ["mcp:read"],
+      rotatedAt: null,
+      revoked: false,
+      createdAt: now,
+      expiresAt: new Date(now.getTime() + 3_600_000)
+    });
+    const app = createApp({ config, store });
+
+    await request(app)
+      .post("/mcp")
+      .set("Authorization", `Bearer ${accessToken}`)
+      .set("Accept", "application/json, text/event-stream")
+      .send({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "get_product", arguments: { store_url: "not a url", handle_or_url: "x" } }
+      })
+      .expect(200);
+
+    const calls = events("mcp_tool_call");
+    expect(calls).toHaveLength(1);
+    const salt = "telemetry-salt-0123456789";
+    expect(calls[0]!.user).toBe(pbkdf2Sync("user:user-raw-id-42", salt, 4096, 8, "sha256").toString("hex"));
+    expect(calls[0]!.client).toBe(
+      pbkdf2Sync("client:client-raw-id-7", salt, 4096, 8, "sha256").toString("hex")
+    );
+    const raw = lines.join("\n");
+    expect(raw).not.toContain("user-raw-id-42");
+    expect(raw).not.toContain("client-raw-id-7");
   });
 });

@@ -35,7 +35,7 @@ import { renderNotFoundPage, renderPrivacyPage, renderSecurityTxt, renderTermsPa
 import { createStoresRouter } from "./web/stores.js";
 import {
   classifyUserAgent,
-  hashIdentifier,
+  pseudonymizeIdentifier,
   isInternalRequest
 } from "./observability/telemetry.js";
 import { createStoreCheckRouter } from "./web/store-check.js";
@@ -351,8 +351,8 @@ export function createApp(deps: CreateAppDeps): Express {
       concurrencyKey: `user:${auth.userId}`,
       consumeQuota: () => consumeUserToolQuota(auth.user, config, store),
       requestTelemetry: {
-        userHash: hashIdentifier(`user:${auth.userId}`, config.telemetry.hashSalt),
-        clientHash: hashIdentifier(`client:${auth.clientId}`, config.telemetry.hashSalt),
+        userHash: pseudonymizeIdentifier("user", auth.userId, config.telemetry.hashSalt),
+        clientHash: pseudonymizeIdentifier("client", auth.clientId, config.telemetry.hashSalt),
         uaClass: classifyUserAgent(req.get("user-agent")),
         internal:
           config.telemetry.internalUserIds.has(auth.userId) ||

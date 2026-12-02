@@ -1,13 +1,14 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, pbkdf2Sync, timingSafeEqual } from "node:crypto";
 import { logEvent } from "./log.js";
 
 /**
  * Privacy-preserving usage telemetry for the hosted service (Cloud Logging only).
  *
  * - Identifiers (user ID, OAuth client ID, client IP key) are never logged in clear text; they are
- *   HMAC-SHA256 hashed with a server-side salt and truncated, so counts of distinct users are
- *   possible without storing personal data.
+ *   pseudonymized with PBKDF2-HMAC-SHA256 keyed by a secret server-side salt and truncated, so
+ *   counts of distinct users are possible without storing personal data. Key stretching keeps
+ *   low-entropy inputs (IPv4 addresses) expensive to brute-force even if the salt ever leaks.
  * - Events are only emitted inside an explicit hosted context (hosted `/mcp` tool calls and the
  *   public store check). The local stdio server and the one-shot CLI never enter such a context,
  *   so nothing is ever written to their stdout (which carries the MCP JSON-RPC stream).
@@ -61,8 +62,36 @@ export function loadTelemetryConfig(
   };
 }
 
-export function hashIdentifier(value: string, salt: string): string {
-  return createHmac("sha256", salt).update(value).digest("hex").slice(0, HASH_HEX_LENGTH);
+/** Kinds of identifiers that may be pseudonymized; the kind is a domain separator. */
+export type PseudonymKind = "user" | "client" | "ip";
+
+/** PBKDF2 iterations: a few ms per distinct identifier, amortized by the per-process cache. */
+const PSEUDONYM_ITERATIONS = 4096;
+const PSEUDONYM_CACHE_MAX = 10_000;
+const pseudonymCache = new Map<string, string>();
+
+/**
+ * Stable pseudonym for an identifier: PBKDF2-HMAC-SHA256 with the secret telemetry salt,
+ * truncated to 64 bits. Results are memoized per process (bounded, oldest evicted first), so the
+ * key stretching costs once per distinct identifier, not once per request.
+ */
+export function pseudonymizeIdentifier(kind: PseudonymKind, id: string, salt: string): string {
+  const cacheKey = `${salt}\u0000${kind}\u0000${id}`;
+  const cached = pseudonymCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+  const pseudonym = pbkdf2Sync(
+    `${kind}:${id}`,
+    salt,
+    PSEUDONYM_ITERATIONS,
+    HASH_HEX_LENGTH / 2,
+    "sha256"
+  ).toString("hex");
+  if (pseudonymCache.size >= PSEUDONYM_CACHE_MAX) {
+    const oldest = pseudonymCache.keys().next().value;
+    if (oldest !== undefined) pseudonymCache.delete(oldest);
+  }
+  pseudonymCache.set(cacheKey, pseudonym);
+  return pseudonym;
 }
 
 export function classifyUserAgent(userAgent: string | undefined): UserAgentClass {
