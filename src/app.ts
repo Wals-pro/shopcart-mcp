@@ -35,7 +35,7 @@ import { renderNotFoundPage, renderPrivacyPage, renderSecurityTxt, renderTermsPa
 import { createStoresRouter } from "./web/stores.js";
 import {
   classifyUserAgent,
-  pseudonymizeAuthenticatedId,
+  pseudonymizeAccountId,
   isInternalRequest
 } from "./observability/telemetry.js";
 import { createStoreCheckRouter } from "./web/store-check.js";
@@ -336,9 +336,11 @@ export function createApp(deps: CreateAppDeps): Express {
 
   app.post("/mcp", requireBearer, express.json({ limit: "256kb" }), async (req, res) => {
     const auth = req.mcpAuth!;
-    // Bearer auth has succeeded at this point; only now pay for PBKDF2 (memoized per identity).
-    const userHash = pseudonymizeAuthenticatedId("user", auth.userId, config.telemetry.hashSalt);
-    const clientHash = pseudonymizeAuthenticatedId("client", auth.clientId, config.telemetry.hashSalt);
+    // Bearer auth has succeeded at this point; only now pay for PBKDF2 (off the event loop).
+    const [userHash, clientHash] = await Promise.all([
+      pseudonymizeAccountId("user", auth.userId, config.telemetry.hashSalt),
+      pseudonymizeAccountId("client", auth.clientId, config.telemetry.hashSalt)
+    ]);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true

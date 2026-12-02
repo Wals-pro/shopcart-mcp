@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { createHmac, pbkdf2Sync, timingSafeEqual } from "node:crypto";
+import { createHmac, pbkdf2, timingSafeEqual } from "node:crypto";
 import { logEvent } from "./log.js";
 
 /**
@@ -7,8 +7,8 @@ import { logEvent } from "./log.js";
  *
  * - Identifiers are never logged in clear text; they are keyed with a secret server-side salt and
  *   truncated, so counts of distinct users are possible without storing personal data:
- *   - user and OAuth client ID of authenticated `/mcp` calls: PBKDF2-HMAC-SHA256, only after
- *     successful bearer authentication and memoized per process;
+ *   - user and OAuth client ID of authenticated `/mcp` calls: asynchronous PBKDF2-HMAC-SHA256
+ *     (computed off the event loop, only after successful bearer authentication, memoized);
  *   - client IP key of anonymous store checks: single-round HMAC-SHA256, so unauthenticated
  *     traffic can never trigger key stretching.
  * - Events are only emitted inside an explicit hosted context (hosted `/mcp` tool calls and the
@@ -65,39 +65,34 @@ export function loadTelemetryConfig(
 }
 
 /** Identifiers of authenticated `/mcp` calls; the kind is a domain separator. */
-export type AuthenticatedIdKind = "user" | "client";
+export type AccountIdKind = "user" | "client";
 
-/** PBKDF2 iterations: a few ms per distinct identifier, paid once per process thanks to the cache. */
+/** PBKDF2 iterations: a few ms of threadpool time per distinct identifier, amortized by the cache. */
 const PSEUDONYM_ITERATIONS = 4096;
 const PSEUDONYM_CACHE_MAX = 10_000;
 const pseudonymCache = new Map<string, string>();
 
 /**
  * Stable pseudonym for the user or OAuth client ID of an authenticated request:
- * PBKDF2-HMAC-SHA256 with the secret telemetry salt, truncated to 64 bits, memoized per process
- * (bounded, oldest evicted first). Call only after successful bearer authentication: anonymous
- * callers can never trigger it, and each distinct authenticated identity pays the key stretching
- * once per process.
- *
- * Deliberately synchronous: the async `crypto.pbkdf2` variant makes CodeQL treat the `/mcp`
- * handler as an expensive authorization route without a rate limiter (js/missing-rate-limiting),
- * and the cost here is bounded by the number of distinct authenticated users and clients.
+ * PBKDF2-HMAC-SHA256 with the secret telemetry salt, truncated to 64 bits, computed asynchronously
+ * on the libuv threadpool (never blocking the event loop). Results are memoized per process
+ * (bounded, oldest evicted first). Call only after successful authentication, so anonymous
+ * callers can never make the server pay for key stretching.
  */
-export function pseudonymizeAuthenticatedId(
-  kind: AuthenticatedIdKind,
+export async function pseudonymizeAccountId(
+  kind: AccountIdKind,
   id: string,
   salt: string
-): string {
+): Promise<string> {
   const cacheKey = `${salt}\u0000${kind}\u0000${id}`;
   const cached = pseudonymCache.get(cacheKey);
   if (cached !== undefined) return cached;
-  const pseudonym = pbkdf2Sync(
-    `${kind}:${id}`,
-    salt,
-    PSEUDONYM_ITERATIONS,
-    HASH_HEX_LENGTH / 2,
-    "sha256"
-  ).toString("hex");
+  const derived = await new Promise<Buffer>((resolve, reject) => {
+    pbkdf2(`${kind}:${id}`, salt, PSEUDONYM_ITERATIONS, HASH_HEX_LENGTH / 2, "sha256", (err, key) =>
+      err ? reject(err) : resolve(key)
+    );
+  });
+  const pseudonym = derived.toString("hex");
   if (pseudonymCache.size >= PSEUDONYM_CACHE_MAX) {
     const oldest = pseudonymCache.keys().next().value;
     if (oldest !== undefined) pseudonymCache.delete(oldest);
