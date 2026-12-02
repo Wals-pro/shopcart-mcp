@@ -11,8 +11,11 @@ import {
   loadComparisonConfig,
   type ComparisonConfig
 } from "./comparison/deep-links.js";
+import { loadTelemetryConfig, type TelemetryConfig } from "./observability/telemetry.js";
 
 export interface AppConfig {
+  /** Usage telemetry: identifier hash salt and internal-traffic markers. */
+  telemetry: TelemetryConfig;
   port: number;
   appOrigin: string;
   trustedProxyHops: number;
@@ -144,6 +147,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   );
 
   return {
+    telemetry: loadTelemetryConfig(env, sessionSecret),
     port,
     appOrigin,
     trustedProxyHops: parseTrustedProxyHops(env.TRUSTED_PROXY_HOPS, 1),

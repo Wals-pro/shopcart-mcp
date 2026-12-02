@@ -4,6 +4,12 @@ import { escapeHtml, type Lang } from "../auth/pages.js";
 import { isPromoFreeProActive } from "../billing/quota.js";
 import type { AppConfig } from "../config.js";
 import { logEvent } from "../observability/log.js";
+import {
+  classifyUserAgent,
+  extractTrafficSource,
+  pseudonymizeClientIpKey,
+  isInternalRequest
+} from "../observability/telemetry.js";
 import { SsrfError } from "../security/ssrf.js";
 import {
   buildStoreCheckCsp,
@@ -49,6 +55,10 @@ export interface StoreCheckRouterDeps {
   maxConcurrentChecks?: number;
   globalConcurrencyKey?: string;
   globalMaxConcurrency?: number;
+}
+
+function headerValue(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
 }
 
 class PayloadTooLargeError extends Error {
@@ -546,8 +556,35 @@ export function createStoreCheckRouter(deps: StoreCheckRouterDeps): Router {
 
     // 4. Per-IP (IPv4 or IPv6 /64) dual-window rate limiting (10/min + 60/hour) BEFORE any outbound network call
     const clientKey = extractTrustedClientKey(req, trustedProxyHops);
+
+    // Usage measurement: one structured `store_check` event per check attempt. The client IP key is
+    // only logged as a salted hash; the traffic source comes from the same-origin page URL (Referer).
+    const trafficSource = extractTrafficSource(headerValue(req.headers.referer), config.appOrigin);
+    const logStoreCheck = (fields: {
+      result: string;
+      httpStatus: number;
+      domain?: string;
+      platform?: string;
+    }) => {
+      logEvent("INFO", "store check", {
+        event: "store_check",
+        domain: fields.domain,
+        result: fields.result,
+        http_status: fields.httpStatus,
+        platform: fields.platform,
+        lang: reqLang,
+        src: trafficSource.src,
+        utm_source: trafficSource.utm_source,
+        utm_medium: trafficSource.utm_medium,
+        utm_campaign: trafficSource.utm_campaign,
+        internal: isInternalRequest(req.headers, config.telemetry),
+        ua_class: classifyUserAgent(headerValue(req.headers["user-agent"])),
+        ip_hash: pseudonymizeClientIpKey(clientKey, config.telemetry.hashSalt)
+      });
+    };
     const limitResult = rateLimiter.consume(clientKey);
     if (!limitResult.allowed) {
+      logStoreCheck({ result: "rate_limited", httpStatus: 429 });
       res.setHeader("Retry-After", String(limitResult.retryAfterSeconds));
       res.status(429).json({
         error: "rate_limited",
@@ -562,6 +599,7 @@ export function createStoreCheckRouter(deps: StoreCheckRouterDeps): Router {
     // 5. Strict Zod + URL + same-store validation
     const validated = validateStoreCheckInput(rawBody);
     if (!validated.ok) {
+      logStoreCheck({ result: "invalid_input", httpStatus: 400 });
       res.status(400).json({
         error: validated.code,
         field: validated.field,
@@ -571,7 +609,9 @@ export function createStoreCheckRouter(deps: StoreCheckRouterDeps): Router {
     }
 
     // 6. Process-wide concurrency cap to protect Cloud Run instance saturation
+    const domain = validated.data.storeDomain;
     if (activeChecks >= maxConcurrentChecks) {
+      logStoreCheck({ result: "concurrency_limit", httpStatus: 429, domain });
       res.setHeader("Retry-After", "5");
       res.status(429).json({
         error: "concurrency_limit",
@@ -624,6 +664,12 @@ export function createStoreCheckRouter(deps: StoreCheckRouterDeps): Router {
 
       const result = await started.result;
       if (!res.headersSent) {
+        logStoreCheck({
+          result: result.status,
+          httpStatus: 200,
+          domain,
+          platform: result.platform
+        });
         res.status(200).json(result);
       }
     } catch (err) {
@@ -639,6 +685,11 @@ export function createStoreCheckRouter(deps: StoreCheckRouterDeps): Router {
           budgetMs: timeoutMs,
           clientClosed: reqAbort.signal.aborted
         });
+        logStoreCheck({
+          result: "timeout",
+          httpStatus: STORE_CHECK_UPSTREAM_TIMEOUT_STATUS,
+          domain
+        });
         res.status(STORE_CHECK_UPSTREAM_TIMEOUT_STATUS).json({
           error: "timeout",
           message: de
@@ -649,6 +700,7 @@ export function createStoreCheckRouter(deps: StoreCheckRouterDeps): Router {
       }
       if (err instanceof SsrfError) {
         if (err.code === "CONCURRENCY_LIMIT") {
+          logStoreCheck({ result: "concurrency_limit", httpStatus: 429, domain });
           res.setHeader("Retry-After", "5");
           res.status(429).json({
             error: "concurrency_limit",
@@ -660,6 +712,7 @@ export function createStoreCheckRouter(deps: StoreCheckRouterDeps): Router {
           return;
         }
         if (err.code === "BLOCKED_HOST" || err.code === "BLOCKED_IP" || err.code === "INVALID_URL") {
+          logStoreCheck({ result: "url_blocked", httpStatus: 400, domain });
           res.status(400).json({
             error: "url_blocked",
             field: "storeUrl",
@@ -670,6 +723,7 @@ export function createStoreCheckRouter(deps: StoreCheckRouterDeps): Router {
           return;
         }
       }
+      logStoreCheck({ result: "store_unreachable", httpStatus: 502, domain });
       res.status(502).json({
         error: "store_unreachable",
         message: de

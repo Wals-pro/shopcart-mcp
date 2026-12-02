@@ -33,6 +33,11 @@ import { createGuidesRouter } from "./web/guides.js";
 import { renderLandingPage } from "./web/landing.js";
 import { renderNotFoundPage, renderPrivacyPage, renderSecurityTxt, renderTermsPage } from "./web/legal.js";
 import { createStoresRouter } from "./web/stores.js";
+import {
+  classifyUserAgent,
+  pseudonymizeAccountId,
+  isInternalRequest
+} from "./observability/telemetry.js";
 import { createStoreCheckRouter } from "./web/store-check.js";
 import type { StoreCheckRateLimiter } from "./web/store-check-core.js";
 
@@ -331,6 +336,11 @@ export function createApp(deps: CreateAppDeps): Express {
 
   app.post("/mcp", requireBearer, express.json({ limit: "256kb" }), async (req, res) => {
     const auth = req.mcpAuth!;
+    // Bearer auth has succeeded at this point; only now pay for PBKDF2 (off the event loop).
+    const [userHash, clientHash] = await Promise.all([
+      pseudonymizeAccountId("user", auth.userId, config.telemetry.hashSalt),
+      pseudonymizeAccountId("client", auth.clientId, config.telemetry.hashSalt)
+    ]);
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true
@@ -344,7 +354,15 @@ export function createApp(deps: CreateAppDeps): Express {
       awinPromotions,
       comparison: config.comparison,
       concurrencyKey: `user:${auth.userId}`,
-      consumeQuota: () => consumeUserToolQuota(auth.user, config, store)
+      consumeQuota: () => consumeUserToolQuota(auth.user, config, store),
+      requestTelemetry: {
+        userHash,
+        clientHash,
+        uaClass: classifyUserAgent(req.get("user-agent")),
+        internal:
+          config.telemetry.internalUserIds.has(auth.userId) ||
+          isInternalRequest(req.headers, config.telemetry)
+      }
     });
 
     res.on("close", () => {

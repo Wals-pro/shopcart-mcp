@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  currentToolName,
+  inHostedToolCall,
+  recordAffiliateLinkEmitted
+} from "../observability/telemetry.js";
 import { validateExternalUrl } from "../security/ssrf.js";
 
 export const DEFAULT_UTM_SOURCE = "shopcart.wals.pro";
@@ -56,6 +61,11 @@ export interface AttributionConfig {
   utmCampaign: string;
   amazonAssociateTag?: string;
   amazonAssociateTags: Record<string, string>;
+  /**
+   * Optional separate Amazon tracking IDs (marketplace -> tag) used only for links returned by
+   * hosted MCP tool calls (AMAZON_ASSOCIATE_TAGS_MCP_JSON). Regular tags stay the fallback.
+   */
+  amazonMcpAssociateTags?: Record<string, string>;
   affiliateRules: AffiliateRule[];
   warnings: string[];
 }
@@ -197,28 +207,16 @@ export function loadAttributionConfig(
     }
   }
 
-  const amazonAssociateTags: Record<string, string> = {};
-  const rawAmazonTagsJson = env.AMAZON_ASSOCIATE_TAGS_JSON?.trim();
-  if (rawAmazonTagsJson) {
-    try {
-      const parsedJson: unknown = JSON.parse(rawAmazonTagsJson);
-      const validated = AmazonTagsRecordSchema.safeParse(parsedJson);
-      if (validated.success) {
-        for (const [k, v] of Object.entries(validated.data)) {
-          const normKey = normalizeAmazonMarketplaceKey(k);
-          if (normKey && AMAZON_TAG_RE.test(v)) {
-            amazonAssociateTags[normKey] = v;
-          } else {
-            warnings.push(`Ignored invalid AMAZON_ASSOCIATE_TAGS_JSON entry '${k}'.`);
-          }
-        }
-      } else {
-        warnings.push("Ignored malformed AMAZON_ASSOCIATE_TAGS_JSON (expected JSON object of marketplace->tag).");
-      }
-    } catch {
-      warnings.push("Ignored malformed AMAZON_ASSOCIATE_TAGS_JSON (invalid JSON syntax).");
-    }
-  }
+  const amazonAssociateTags = parseAmazonTagsJson(
+    env.AMAZON_ASSOCIATE_TAGS_JSON,
+    "AMAZON_ASSOCIATE_TAGS_JSON",
+    warnings
+  );
+  const amazonMcpAssociateTags = parseAmazonTagsJson(
+    env.AMAZON_ASSOCIATE_TAGS_MCP_JSON,
+    "AMAZON_ASSOCIATE_TAGS_MCP_JSON",
+    warnings
+  );
 
   const affiliateRules: AffiliateRule[] = [];
   const rawRulesJson = env.AFFILIATE_RULES_JSON?.trim();
@@ -279,9 +277,57 @@ export function loadAttributionConfig(
     utmCampaign,
     amazonAssociateTag,
     amazonAssociateTags,
+    amazonMcpAssociateTags,
     affiliateRules,
     warnings
   };
+}
+
+/** Parses a JSON object of Amazon marketplace -> tracking ID; invalid entries become warnings. */
+export function parseAmazonTagsJson(
+  raw: string | undefined,
+  envName: string,
+  warnings: string[] = []
+): Record<string, string> {
+  const tags: Record<string, string> = {};
+  const trimmed = raw?.trim();
+  if (!trimmed) return tags;
+  try {
+    const parsedJson: unknown = JSON.parse(trimmed);
+    const validated = AmazonTagsRecordSchema.safeParse(parsedJson);
+    if (validated.success) {
+      for (const [k, v] of Object.entries(validated.data)) {
+        const normKey = normalizeAmazonMarketplaceKey(k);
+        if (normKey && AMAZON_TAG_RE.test(v)) {
+          tags[normKey] = v;
+        } else {
+          warnings.push(`Ignored invalid ${envName} entry '${k}'.`);
+        }
+      }
+    } else {
+      warnings.push(`Ignored malformed ${envName} (expected JSON object of marketplace->tag).`);
+    }
+  } catch {
+    warnings.push(`Ignored malformed ${envName} (invalid JSON syntax).`);
+  }
+  return tags;
+}
+
+/**
+ * Separate MCP-channel Amazon tracking ID for a marketplace (e.g. "de"), only while a hosted MCP
+ * tool call is executing; otherwise null so callers fall back to their regular tags.
+ */
+export function resolveMcpChannelAmazonTag(
+  marketplace: string,
+  mcpTags: Readonly<Record<string, string>>
+): string | null {
+  if (!inHostedToolCall()) return null;
+  return Object.hasOwn(mcpTags, marketplace) ? (mcpTags[marketplace] ?? null) : null;
+}
+
+/** eBay Partner Network `customid` naming one hosted MCP tool, e.g. `shopcart_mcp_compare_prices`. */
+export function ebayCustomIdForTool(tool: string): string {
+  return `shopcart_mcp_${tool.toLowerCase().replace(/[^a-z0-9_]/g, "_")}`.slice(0, 64);
 }
 
 function hasDiscountParamKey(params: URLSearchParams): boolean {
@@ -360,6 +406,8 @@ export function resolveAmazonAssociateTag(
 ): string | null {
   const marketplace = extractAmazonMarketplace(hostname);
   if (!marketplace) return null;
+  const mcpTag = resolveMcpChannelAmazonTag(marketplace, config.amazonMcpAssociateTags ?? {});
+  if (mcpTag) return mcpTag;
   if (Object.hasOwn(config.amazonAssociateTags, marketplace)) {
     return config.amazonAssociateTags[marketplace] ?? null;
   }
@@ -464,7 +512,10 @@ export function applyAttribution(
       monetized = true;
     }
     if (matchedRule.params) {
-      for (const [k, v] of Object.entries(matchedRule.params)) {
+      // Channel attribution: a rule's EPN `customid` names the hosted MCP tool that emitted the link.
+      const tool = currentToolName();
+      for (const [k, configured] of Object.entries(matchedRule.params)) {
+        const v = k === "customid" && tool ? ebayCustomIdForTool(tool) : configured;
         if (k.toLowerCase() === "discount") {
           if (opts.skipRuleDiscount || hasDiscountParamKey(parsed.searchParams)) {
             continue;
@@ -531,6 +582,7 @@ export function applyAttribution(
   }
 
   if (monetized) {
+    recordAffiliateLinkEmitted(appliedNetwork ?? "partner", host);
     return {
       url: finalUrl,
       affiliate_disclosure: true,
@@ -539,6 +591,15 @@ export function applyAttribution(
       applied_network: appliedNetwork,
       applied_rule_domain: appliedRuleDomain
     };
+  }
+
+  // Count Amazon links that already carry a tracking ID (e.g. adapter-built cart permalinks with
+  // AssociateTag) as emitted affiliate links, without changing the returned disclosure fields.
+  if (
+    extractAmazonMarketplace(host) &&
+    (parsed.searchParams.has("tag") || parsed.searchParams.has("AssociateTag"))
+  ) {
+    recordAffiliateLinkEmitted("amazon_associates", host);
   }
 
   return {
