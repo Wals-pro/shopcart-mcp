@@ -88,18 +88,18 @@ const EBAY_RULES = JSON.stringify([
 ]);
 
 describe("telemetry helpers", () => {
-  it("pseudonymizes authenticated IDs with async PBKDF2-HMAC-SHA256 and the secret salt", async () => {
+  it("pseudonymizes authenticated IDs with PBKDF2-HMAC-SHA256 and the secret salt", () => {
     const salt = "salt-one-0123456789";
     const before = { ...kdf };
-    const a = await pseudonymizeAuthenticatedId("user", "abc-unit", salt);
-    expect(kdf.async).toBe(before.async + 1);
-    expect(kdf.sync).toBe(before.sync);
+    const a = pseudonymizeAuthenticatedId("user", "abc-unit", salt);
+    expect(kdf.sync).toBe(before.sync + 1);
+    expect(kdf.async).toBe(before.async);
     expect(a).toMatch(/^[0-9a-f]{16}$/);
-    expect(a).toBe(pbkdf2Sync("user:abc-unit", salt, 4096, 8, "sha256").toString("hex"));
     // Memoized: the second call does not stretch again.
-    expect(await pseudonymizeAuthenticatedId("user", "abc-unit", salt)).toBe(a);
-    expect(kdf.async).toBe(before.async + 1);
-    expect(await pseudonymizeAuthenticatedId("user", "abc-unit", "salt-two-0123456789")).not.toBe(a);
+    expect(pseudonymizeAuthenticatedId("user", "abc-unit", salt)).toBe(a);
+    expect(kdf.sync).toBe(before.sync + 1);
+    expect(a).toBe(pbkdf2Sync("user:abc-unit", salt, 4096, 8, "sha256").toString("hex"));
+    expect(pseudonymizeAuthenticatedId("user", "abc-unit", "salt-two-0123456789")).not.toBe(a);
     expect(a).not.toContain("abc");
   });
 
@@ -113,10 +113,10 @@ describe("telemetry helpers", () => {
     expect(kdf).toEqual(before);
   });
 
-  it("separates identifier kinds, so a user, a client and an IP with the same ID never collide", async () => {
+  it("separates identifier kinds, so a user, a client and an IP with the same ID never collide", () => {
     const salt = "salt-one-0123456789";
-    const user = await pseudonymizeAuthenticatedId("user", "same-id", salt);
-    const client = await pseudonymizeAuthenticatedId("client", "same-id", salt);
+    const user = pseudonymizeAuthenticatedId("user", "same-id", salt);
+    const client = pseudonymizeAuthenticatedId("client", "same-id", salt);
     const ip = pseudonymizeClientIpKey("same-id", salt);
     expect(new Set([user, client, ip]).size).toBe(3);
   });
@@ -536,8 +536,8 @@ describe("hosted /mcp pseudonyms", () => {
       })
       .expect(200);
 
-    expect(kdf.async).toBe(beforeAuthenticated.async + 2);
-    expect(kdf.sync).toBe(beforeAuthenticated.sync);
+    expect(kdf.sync).toBe(beforeAuthenticated.sync + 2);
+    expect(kdf.async).toBe(beforeAuthenticated.async);
     const calls = events("mcp_tool_call");
     expect(calls).toHaveLength(1);
     const salt = "telemetry-salt-0123456789";
