@@ -8,7 +8,7 @@ Der gehostete Dienst (`shopcart-mcp`, Projekt `walspro-shopcart-mcp`, `europe-we
 | `mcp_tool_call` | jeder Tool-Call über `POST /mcp` | `tool`, `outcome` (`ok`, `error`, `quota_exceeded`), `user`, `client`, `ua_class`, `internal`, `duration_ms` |
 | `affiliate_link_emitted` | jeder monetarisierte Link in einer Tool-Antwort | `network` (`amazon_associates`, `ebay_epn`, …), `tool`, `host`, `internal`, `ua_class`, `user` |
 
-Datenschutz: `user`, `client` und `ip_hash` sind HMAC-SHA256-Hashes (16 Hex-Zeichen) mit Server-Salz, nie Klartext. `src`/UTM kommen aus der URL der Prüfseite (Referer, nur gleiche Origin, nur kurze Slugs).
+Datenschutz: `user` und `client` sind PBKDF2-HMAC-SHA256-Pseudonyme (4096 Iterationen, erst nach erfolgreicher Bearer-Anmeldung, je Prozess gecacht), `ip_hash` ist ein HMAC-SHA256-Hash; alle mit geheimem Server-Salz, 16 Hex-Zeichen, nie Klartext. `src`/UTM kommen aus der URL der Prüfseite (Referer, nur gleiche Origin, nur kurze Slugs).
 
 ## Kennzeichnung interner Läufe
 
