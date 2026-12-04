@@ -2970,3 +2970,240 @@ details[open] > summary .faq-icon::after {
   white-space: nowrap;
   flex-shrink: 0;
 }
+
+/* --- Item 965: shopping-first hero (promise + example dialog), uses, trust, connect section --- */
+.hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  align-items: center;
+  gap: 48px;
+}
+
+.hero-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: 26px;
+}
+
+.hero-cta-secondary {
+  color: var(--walspro-ink);
+  font-size: 15px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-color: rgba(var(--walspro-accent-rgb), 0.6);
+  text-underline-offset: 4px;
+}
+
+.hero-cta-secondary:hover {
+  color: #ffffff;
+  text-decoration-color: var(--walspro-accent);
+}
+
+.hero-cta-note {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: var(--walspro-muted);
+}
+
+.hero-dialog {
+  margin: 0;
+  padding: 20px;
+  border-radius: var(--walspro-radius-card);
+  border: 1px solid var(--walspro-border-strong);
+  background: var(--walspro-bg);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.hero-dialog-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--walspro-divider);
+}
+
+.hero-dialog-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--walspro-hint);
+}
+
+.hero-dialog-badge {
+  padding: 3px 10px;
+  border-radius: var(--walspro-radius-pill);
+  border: 1px solid var(--walspro-tone-warning-border);
+  background: var(--walspro-tone-warning-bg);
+  color: var(--walspro-tone-warning-fg);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.hero-dialog-ask {
+  margin: 16px 0 0 auto;
+  max-width: 85%;
+  width: fit-content;
+  padding: 10px 14px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--walspro-accent);
+  color: var(--walspro-on-accent);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.hero-dialog-intro {
+  margin: 14px 0 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--walspro-ink);
+}
+
+.hero-offers {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hero-offer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--walspro-border);
+  background: var(--walspro-surface);
+}
+
+.hero-offer-best {
+  border-color: var(--walspro-tone-positive-border);
+  background: var(--walspro-tone-positive-bg);
+}
+
+.hero-offer-shop {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hero-offer-shop strong {
+  font-size: 14.5px;
+  color: #ffffff;
+}
+
+.hero-offer-shop span {
+  font-size: 12.5px;
+  color: var(--walspro-muted);
+}
+
+.hero-offer-price {
+  font-size: 17px;
+  font-weight: 760;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-offer-link {
+  font-size: 13px;
+  font-weight: 650;
+  color: #ff6b7a;
+  white-space: nowrap;
+}
+
+.hero-dialog-cart {
+  margin: 12px 0 0;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--walspro-tone-positive-fg);
+}
+
+.hero-dialog-note {
+  margin-top: 10px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--walspro-hint);
+}
+
+.trust-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.trust-item {
+  padding: 22px;
+  border-radius: var(--walspro-radius-card);
+  border: 1px solid var(--walspro-border);
+  background: var(--walspro-bg-2);
+}
+
+.trust-item h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.trust-item h3::before {
+  content: "✓";
+  color: #ff6b7a;
+  font-weight: 800;
+}
+
+.trust-item p {
+  margin: 8px 0 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--walspro-muted);
+}
+
+.section-start .connect-card {
+  max-width: 760px;
+}
+
+.demo-cta > .btn-connect-primary {
+  margin-top: 18px;
+}
+
+@media (max-width: 1100px) {
+  .trust-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 960px) {
+  .hero-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+}
+
+@media (max-width: 620px) {
+  .trust-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero-dialog {
+    padding: 16px;
+  }
+
+  .hero-offer {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .hero-offer-link {
+    grid-column: 1 / -1;
+  }
+
+  .hero-cta-row .btn-connect-primary {
+    width: 100%;
+  }
+}

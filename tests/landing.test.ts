@@ -113,10 +113,10 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
 
     const de = await request(app).get("/?lang=de").expect(200);
     expect(de.headers["content-language"]).toBe("de");
-    expect(de.text).toContain("Lass Claude, ChatGPT &amp; Gemini");
-    expect(de.text).toContain("deinen Warenkorb füllen.");
+    expect(de.text).toContain("Günstiger einkaufen");
+    expect(de.text).toContain("mit einer Frage an deine KI.");
     expect(de.text).toContain(
-      "Sag deiner KI einfach, was du suchst – sie findet die passenden Produkte &amp; Größen in echten Online-Shops und gibt dir einen fertigen Warenkorb-Link. Du prüfst und bezahlst selbst."
+      "Frag Claude, ChatGPT oder Gemini nach einem Produkt: Du bekommst Preise aus mehreren Shops, aktuelle Deals, gebrauchte und refurbished Angebote und auf Wunsch einen fertigen Warenkorb-Link. Bestellen und bezahlen tust du selbst im Shop."
     );
     expect(de.text).toContain("In 30 Sekunden mit Claude, ChatGPT oder Gemini einkaufen");
     expect(de.text).toContain("KI Shopping Assistent");
@@ -132,19 +132,53 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     expect(de.text).toContain("npx -y shopcart-mcp");
 
     // Consumer sections come first; the developer section is the last one before the footer
-    const order = ['id="top"', 'id="demo"', 'id="how"', 'id="examples"', 'id="pricing"', 'id="faq"', 'id="developers"', "<footer"].map(
+    const order = [
+      'id="top"',
+      'id="uses"',
+      'id="trust"',
+      'id="demo"',
+      'id="how"',
+      'id="start"',
+      'id="shops"',
+      'id="examples"',
+      'id="pricing"',
+      'id="faq"',
+      'id="developers"',
+      "<footer"
+    ].map(
       (marker) => de.text.indexOf(marker)
     );
     expect(order.every((pos) => pos > 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
 
-    // Default Claude tab above the fold speaks pure shopper language (no developer jargon visible on initial load)
-    const hero = de.text.slice(de.text.indexOf('id="top"'), de.text.indexOf('id="demo"'));
-    const defaultClaudePanel = hero.slice(
-      hero.indexOf('id="connect-hero-panel-claude"'),
-      hero.indexOf('id="connect-hero-panel-chatgpt"')
-    );
-    expect(defaultClaudePanel).not.toMatch(/OAuth|npx|RFC|JSON|stdio|server\.json/);
+    // Hero speaks pure shopper language: no client tabs, no MCP/server jargon above the fold (Item 965)
+    const hero = de.text.slice(de.text.indexOf('id="top"'), de.text.indexOf('id="uses"'));
+    const heroVisible = hero.replace(/data-chips="[^"]*"/, "");
+    expect(heroVisible).not.toMatch(/MCP|OAuth|npx|RFC|JSON|stdio|server\.json|Endpoint|Connector|role="tab"/);
+    expect(hero).not.toContain("data-connect-switcher");
+    // 1-click Claude CTA stays in the hero with its analytics attributes
+    expect(hero).toContain('data-track-event="connect_ai_click" data-track-client="claude" data-track-location="hero"');
+    expect(hero).toContain('href="#start"');
+    // Concrete example dialog with result cards, clearly labelled as illustration (no fake live data)
+    expect(hero).toContain("Finde mir die günstigste Sony WH-1000XM5.");
+    expect(hero.match(/class="hero-offer[ "]/g)).toHaveLength(3);
+    expect(hero).toContain("Beispiel · Preise nur zur Veranschaulichung");
+    expect(hero).toContain("Beispielhafte Darstellung.");
+    expect(hero).toContain("Gratis: 20 Shop-Abfragen pro Tag");
+    expect(hero).toContain("kein Pay-to-Rank");
+
+    // Product use cases and trust section
+    const uses = de.text.slice(de.text.indexOf('id="uses"'), de.text.indexOf('id="trust"'));
+    for (const kicker of ["Neu oder gebraucht", "Deals", "Rabattcode", "Warenkorb-Link"]) {
+      expect(uses).toContain(kicker);
+    }
+    for (const id of ["new_vs_used", "deals", "discount_code", "cart_link"]) {
+      expect(uses).toContain(`data-track-prompt-id="shop_${id}_claude"`);
+      expect(uses).toContain(`data-track-prompt-id="shop_${id}_chatgpt"`);
+    }
+    const trust = de.text.slice(de.text.indexOf('id="trust"'), de.text.indexOf('id="demo"'));
+    expect(trust).toContain("Kein Shop kann sich eine bessere Platzierung kaufen");
+    expect(trust).toContain("Die KI kauft nie selbst");
 
     // Shopping moments on the wave instead of RFC codes; brand always lowercase
     expect(hero).toContain("Warenkorb bereit ✓");
@@ -154,12 +188,13 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
 
     const en = await request(app).get("/en").expect(200);
     expect(en.headers["content-language"]).toBe("en");
-    expect(en.text).toContain("Let Claude, ChatGPT &amp; Gemini");
-    expect(en.text).toContain("fill your shopping cart.");
+    expect(en.text).toContain("Shop smarter");
+    expect(en.text).toContain("with one question to your AI.");
     expect(en.text).toContain(
-      "Tell your AI what you&#39;re looking for — it finds real products, sizes, and prices in online stores and hands you a ready-to-review cart link. You stay in full control of checkout."
-        .replace("&#39;", "'")
+      "Ask Claude, ChatGPT, or Gemini about a product: you get prices from several stores, current deals, used and refurbished offers, and a ready-made cart link if you want one. You order and pay in the store yourself."
     );
+    expect(en.text).toContain("Find me the cheapest Sony WH-1000XM5.");
+    expect(en.text).toContain("Example · prices for illustration only");
     expect(en.text).toContain("Shop with Claude, ChatGPT, or Gemini in 30 seconds");
     expect(en.text).toContain("/guides/gemini-shopping-cart");
     expect(en.text).toContain("AI shopping assistant");
@@ -183,9 +218,11 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     // /en/guides overview route resolves cleanly for the EN "Other MCP clients" link
     await request(app).get("/en/guides").expect(200);
 
-    // Both hero and post-demo connect switchers are rendered cleanly
-    expect(de.text.match(/data-connect-switcher/g)).toHaveLength(2);
-    expect(en.text.match(/data-connect-switcher/g)).toHaveLength(2);
+    // One connect switcher, in the "So verbindest du es" section below the shopping story (Item 965)
+    expect(de.text.match(/data-connect-switcher/g)).toHaveLength(1);
+    expect(en.text.match(/data-connect-switcher/g)).toHaveLength(1);
+    expect(de.text).toContain("So verbindest du es");
+    expect(en.text).toContain("How to connect it");
 
     // Verify 4 accessible tabs per switcher, Claude active by default (SSR-visible), others hidden="until-found"
     for (const { html, lang } of [
@@ -193,7 +230,7 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
       { html: en.text, lang: "en" as const }
     ]) {
       const heroStart = html.indexOf('id="start"');
-      const heroEnd = html.indexOf('<ul class="trust-strip">');
+      const heroEnd = html.indexOf('id="shops"');
       const switcher = html.slice(heroStart, heroEnd);
 
       // 4 WAI-ARIA tabs with aria-controls & aria-selected
@@ -201,37 +238,37 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
       expect(switcher.match(/role="tabpanel"/g)).toHaveLength(4);
       expect(switcher).toContain('role="tablist"');
       expect(switcher).toContain(
-        'id="connect-hero-tab-claude" class="connect-tab" aria-selected="true" aria-controls="connect-hero-panel-claude" tabindex="0"'
+        'id="connect-start-tab-claude" class="connect-tab" aria-selected="true" aria-controls="connect-start-panel-claude" tabindex="0"'
       );
       expect(switcher).toContain(
-        'id="connect-hero-tab-chatgpt" class="connect-tab" aria-selected="false" aria-controls="connect-hero-panel-chatgpt" tabindex="-1"'
+        'id="connect-start-tab-chatgpt" class="connect-tab" aria-selected="false" aria-controls="connect-start-panel-chatgpt" tabindex="-1"'
       );
       expect(switcher).toContain(
-        'id="connect-hero-tab-cli" class="connect-tab" aria-selected="false" aria-controls="connect-hero-panel-cli" tabindex="-1"'
+        'id="connect-start-tab-cli" class="connect-tab" aria-selected="false" aria-controls="connect-start-panel-cli" tabindex="-1"'
       );
       expect(switcher).toContain(
-        'id="connect-hero-tab-other" class="connect-tab" aria-selected="false" aria-controls="connect-hero-panel-other" tabindex="-1"'
+        'id="connect-start-tab-other" class="connect-tab" aria-selected="false" aria-controls="connect-start-panel-other" tabindex="-1"'
       );
 
       // Default Claude panel is SSR-visible (not hidden), other 3 panels have hidden="until-found"
       expect(switcher).toContain(
-        '<div role="tabpanel" id="connect-hero-panel-claude" aria-labelledby="connect-hero-tab-claude">'
+        '<div role="tabpanel" id="connect-start-panel-claude" aria-labelledby="connect-start-tab-claude">'
       );
       expect(switcher.match(/hidden="until-found"/g)).toHaveLength(3);
 
       // Default Claude tab: 1 direct primary CTA to Claude Directory, free tier 20 calls/day, collapsed <details> for manual & .mcpb
       const claudePanel = switcher.slice(
-        switcher.indexOf('id="connect-hero-panel-claude"'),
-        switcher.indexOf('id="connect-hero-panel-chatgpt"')
+        switcher.indexOf('id="connect-start-panel-claude"'),
+        switcher.indexOf('id="connect-start-panel-chatgpt"')
       );
       expect(claudePanel).toContain('href="https://claude.ai/directory/shopcart-mcp"');
-      expect(claudePanel).toContain('data-track-event="connect_ai_click" data-track-client="claude" data-track-location="hero"');
+      expect(claudePanel).toContain('data-track-event="connect_ai_click" data-track-client="claude" data-track-location="one_click"');
       expect(claudePanel.match(/class="btn-connect-primary"/g)).toHaveLength(1);
       expect(claudePanel).toContain("<details class=\"connect-details\">");
       expect(claudePanel).not.toContain("<details class=\"connect-details\" open");
       expect(claudePanel).toContain('href="/downloads/shopcart-mcp.mcpb" download');
-      expect(claudePanel).toContain('data-track-event="download_mcpb" data-track-source="hero"');
-      expect(claudePanel).toContain('data-copy-target="connect-hero-url-claude"');
+      expect(claudePanel).toContain('data-track-event="download_mcpb" data-track-source="one_click"');
+      expect(claudePanel).toContain('data-copy-target="connect-start-url-claude"');
 
       if (lang === "de") {
         expect(claudePanel).toContain("<span>In Claude verbinden</span>");
@@ -251,26 +288,26 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
 
       // ChatGPT panel: endpoint + copy button + honest "In review" notice
       const chatgptPanel = switcher.slice(
-        switcher.indexOf('id="connect-hero-panel-chatgpt"'),
-        switcher.indexOf('id="connect-hero-panel-cli"')
+        switcher.indexOf('id="connect-start-panel-chatgpt"'),
+        switcher.indexOf('id="connect-start-panel-cli"')
       );
-      expect(chatgptPanel).toContain('id="connect-hero-url-chatgpt">https://shopcart.wals.pro/mcp</code>');
-      expect(chatgptPanel).toContain('data-copy-target="connect-hero-url-chatgpt"');
+      expect(chatgptPanel).toContain('id="connect-start-url-chatgpt">https://shopcart.wals.pro/mcp</code>');
+      expect(chatgptPanel).toContain('data-copy-target="connect-start-url-chatgpt"');
       expect(chatgptPanel).toContain("In review");
 
       // Cursor / Claude Code / CLI panel: compact npx command + copy button + claude mcp add + Cursor link
       const cliPanel = switcher.slice(
-        switcher.indexOf('id="connect-hero-panel-cli"'),
-        switcher.indexOf('id="connect-hero-panel-other"')
+        switcher.indexOf('id="connect-start-panel-cli"'),
+        switcher.indexOf('id="connect-start-panel-other"')
       );
-      expect(cliPanel).toContain('id="connect-hero-cmd-cli">npx -y shopcart-mcp</code>');
-      expect(cliPanel).toContain('data-copy-target="connect-hero-cmd-cli"');
+      expect(cliPanel).toContain('id="connect-start-cmd-cli">npx -y shopcart-mcp</code>');
+      expect(cliPanel).toContain('data-copy-target="connect-start-cmd-cli"');
       expect(cliPanel).toContain("claude mcp add --transport http shopcart https://shopcart.wals.pro/mcp");
 
       // Other MCP clients panel: endpoint + copy button + guides link
-      const otherPanel = switcher.slice(switcher.indexOf('id="connect-hero-panel-other"'));
-      expect(otherPanel).toContain('id="connect-hero-url-other">https://shopcart.wals.pro/mcp</code>');
-      expect(otherPanel).toContain('data-copy-target="connect-hero-url-other"');
+      const otherPanel = switcher.slice(switcher.indexOf('id="connect-start-panel-other"'));
+      expect(otherPanel).toContain('id="connect-start-url-other">https://shopcart.wals.pro/mcp</code>');
+      expect(otherPanel).toContain('data-copy-target="connect-start-url-other"');
       expect(otherPanel).toContain('role="status" aria-live="polite" data-copy-live');
 
       // Zero inline scripts, inline styles, or inline handlers
@@ -313,8 +350,8 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     const devSection = en.text.slice(en.text.indexOf('id="developers"'));
     expect(devSection).toContain(`href="${install.cursor.replace(/&/g, "&amp;")}"`);
     expect(devSection).toContain("Install in VS Code");
-    // Claude Desktop extension (.mcpb): inside collapsed <details> (hero + demo) and in developer section
-    expect(en.text.match(/href="\/downloads\/shopcart-mcp\.mcpb" download/g)).toHaveLength(3);
+    // Claude Desktop extension (.mcpb): inside collapsed <details> (connect section) and in developer section
+    expect(en.text.match(/href="\/downloads\/shopcart-mcp\.mcpb" download/g)).toHaveLength(2);
     await request(app).get("/downloads/shopcart-mcp.mcpb").expect(200);
   });
 

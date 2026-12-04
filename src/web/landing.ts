@@ -361,19 +361,18 @@ function getHeroChips(lang: Lang): Array<{ t: string; k: "item" | "price" | "rea
       ];
 }
 
-function renderConnectSwitcher(config: AppConfig, lang: Lang, slot: "hero" | "demo"): string {
+function renderConnectSwitcher(config: AppConfig, lang: Lang, slot: "start"): string {
   const de = lang === "de";
   const mcpUrl = `${config.appOrigin}/mcp`;
   const freeLimit = config.freeDailyLimit;
   const installLinks = buildInstallLinks(config);
   const copied = de ? "Kopiert ✓" : "Copied ✓";
-  const trackLocation = slot === "hero" ? "hero" : "one_click";
+  const trackLocation = "one_click";
   const guidesHref = de ? "/guides" : "/en/guides";
   const claudeCodeCmd = `claude mcp add --transport http shopcart ${mcpUrl}`;
 
   return `<div
     class="connect-card connect-card-${slot}"
-    ${slot === "hero" ? 'id="start"' : ""}
     data-connect-switcher
     data-tabs-root
   >
@@ -521,6 +520,146 @@ function renderSimulation(lang: Lang): string {
       </aside>
     </div>
   </div>`;
+}
+
+/**
+ * Hero example dialog (Item 965): one concrete shopping question with result cards.
+ * Shops are generic and prices are illustrative only — the card says so in plain words.
+ */
+export function getHeroDialog(lang: Lang): {
+  badge: string;
+  ask: string;
+  intro: string;
+  offers: Array<{ shop: string; condition: string; price: string; cta: string }>;
+  cart: string;
+  note: string;
+} {
+  if (lang === "de") {
+    return {
+      badge: "Beispiel · Preise nur zur Veranschaulichung",
+      ask: "Finde mir die günstigste Sony WH-1000XM5.",
+      intro: "Ich habe mehrere Shops und Gebraucht-Marktplätze geprüft. Die besten Treffer:",
+      offers: [
+        { shop: "Elektronik-Shop A", condition: "Neu · lieferbar", price: "279 €", cta: "Zum Shop" },
+        { shop: "Elektronik-Shop B", condition: "Neu · lieferbar", price: "289 €", cta: "Zum Shop" },
+        { shop: "Refurbished-Händler", condition: "Refurbished · sehr gut", price: "219 €", cta: "Zum Angebot" }
+      ],
+      cart: "Warenkorb-Link für Shop A bereit ✓",
+      note: "Beispielhafte Darstellung. Echte Shops, Preise und Links liefert deine KI live im Chat."
+    };
+  }
+  return {
+    badge: "Example · prices for illustration only",
+    ask: "Find me the cheapest Sony WH-1000XM5.",
+    intro: "I checked several stores and secondhand marketplaces. Best matches:",
+    offers: [
+      { shop: "Electronics store A", condition: "New · in stock", price: "€279", cta: "Go to store" },
+      { shop: "Electronics store B", condition: "New · in stock", price: "€289", cta: "Go to store" },
+      { shop: "Refurbished seller", condition: "Refurbished · very good", price: "€219", cta: "View offer" }
+    ],
+    cart: "Cart link for store A ready ✓",
+    note: "Illustration only. Your AI fetches real stores, prices, and links live in the chat."
+  };
+}
+
+function renderHeroDialog(lang: Lang): string {
+  const d = getHeroDialog(lang);
+  const de = lang === "de";
+  return `<figure class="hero-dialog" aria-label="${de ? "Beispiel-Dialog mit deiner KI" : "Example conversation with your AI"}">
+          <div class="hero-dialog-head">
+            <span class="hero-dialog-title">${de ? "Dein KI-Chat" : "Your AI chat"}</span>
+            <span class="hero-dialog-badge">${escapeHtml(d.badge)}</span>
+          </div>
+          <p class="hero-dialog-ask">${escapeHtml(d.ask)}</p>
+          <p class="hero-dialog-intro">${escapeHtml(d.intro)}</p>
+          <ul class="hero-offers">
+            ${d.offers
+              .map(
+                (o, idx) => `<li class="hero-offer${idx === 0 ? " hero-offer-best" : ""}">
+              <span class="hero-offer-shop"><strong>${escapeHtml(o.shop)}</strong><span>${escapeHtml(o.condition)}</span></span>
+              <span class="hero-offer-price">${escapeHtml(o.price)}</span>
+              <span class="hero-offer-link" aria-hidden="true">${escapeHtml(o.cta)} ↗</span>
+            </li>`
+              )
+              .join("\n            ")}
+          </ul>
+          <p class="hero-dialog-cart">${escapeHtml(d.cart)}</p>
+          <figcaption class="hero-dialog-note">${escapeHtml(d.note)}</figcaption>
+        </figure>`;
+}
+
+interface ShoppingUse {
+  id: string;
+  kicker: string;
+  title: string;
+  text: string;
+  ask: string;
+}
+
+/** Product-first use cases (Item 965): what a shopper gets, not which tool runs. */
+export function getShoppingUses(lang: Lang): ShoppingUse[] {
+  if (lang === "de") {
+    return [
+      {
+        id: "new_vs_used",
+        kicker: "Neu oder gebraucht",
+        title: "Lohnt sich gebraucht oder refurbished?",
+        text: "Deine KI stellt den Neupreis neben Angebote von Gebraucht-Marktplätzen und Refurbished-Händlern, mit Zustand und Link.",
+        ask: "Vergleiche ein neues iPhone 15 mit gebrauchten und refurbished Angeboten. Was lohnt sich mehr?"
+      },
+      {
+        id: "deals",
+        kicker: "Deals",
+        title: "Was ist gerade im Angebot?",
+        text: "Aktuelle Angebote zu einem Produkt oder einer Kategorie, mit Preis und Ersparnis statt Werbeversprechen.",
+        ask: "Welche Over-Ear-Kopfhörer mit Noise Cancelling sind gerade im Angebot?"
+      },
+      {
+        id: "discount_code",
+        kicker: "Rabattcode",
+        title: "Gibt es einen Code für den Shop?",
+        text: "Bevor du bezahlst, sucht deine KI nach öffentlich angebotenen Rabattcodes und Aktionen des Shops.",
+        ask: "Gibt es bei snocks.com gerade einen Rabattcode oder eine Aktion?"
+      },
+      {
+        id: "cart_link",
+        kicker: "Warenkorb-Link",
+        title: "Gefüllter Warenkorb, ein Klick",
+        text: "Größe und Menge sagst du im Chat. Du bekommst einen Link zum fertigen Warenkorb im Shop und bezahlst dort selbst.",
+        ask: "Leg mir bei snocks.com 2 Paar weiße Sneaker-Socken in Größe 43–46 in den Warenkorb und schick mir den Link."
+      }
+    ];
+  }
+  return [
+    {
+      id: "new_vs_used",
+      kicker: "New or used",
+      title: "Is used or refurbished worth it?",
+      text: "Your AI puts the new price next to offers from secondhand marketplaces and refurbished sellers, with condition and link.",
+      ask: "Compare a new iPhone 15 with used and refurbished offers. Which is the better deal?"
+    },
+    {
+      id: "deals",
+      kicker: "Deals",
+      title: "What is on sale right now?",
+      text: "Current deals for a product or a category, with price and savings instead of marketing promises.",
+      ask: "Which over-ear noise-cancelling headphones are on sale right now?"
+    },
+    {
+      id: "discount_code",
+      kicker: "Discount code",
+      title: "Is there a code for this store?",
+      text: "Before you pay, your AI looks for publicly offered discount codes and promotions of the store.",
+      ask: "Is there a discount code or promotion at snocks.com right now?"
+    },
+    {
+      id: "cart_link",
+      kicker: "Cart link",
+      title: "A filled cart, one click away",
+      text: "Tell your AI size and quantity in the chat. You get a link to the ready-made cart in the store and pay there yourself.",
+      ask: "Add 2 pairs of white sneaker socks in size 43–46 from snocks.com to a cart and send me the link."
+    }
+  ];
 }
 
 export function renderLandingPage(config: AppConfig, lang: Lang): string {
@@ -679,6 +818,48 @@ export function renderLandingPage(config: AppConfig, lang: Lang): string {
     })
     .join("\n        ");
 
+  const shoppingUsesHtml = getShoppingUses(lang)
+    .map((use) => {
+      const links = buildAiLinks(`${promptHead} ${taskTail(lang, use.ask)}`);
+      return `<article class="card usecase-card">
+          <span class="usecase-kicker">${escapeHtml(use.kicker)}</span>
+          <h3>${escapeHtml(use.title)}</h3>
+          <p>${escapeHtml(use.text)}</p>
+          <blockquote class="usecase-ask">${de ? "„" : "“"}${escapeHtml(use.ask)}${de ? "“" : "”"}</blockquote>
+          <div class="usecase-actions">
+            <a class="link-go" data-track-event="try_prompt_click" data-track-prompt-id="shop_${use.id}_claude" href="${escapeHtml(links.claude)}" target="_blank" rel="noopener">${
+              de ? "In Claude testen" : "Try in Claude"
+            } <span aria-hidden="true">↗</span></a>
+            <a class="link-go" data-track-event="try_prompt_click" data-track-prompt-id="shop_${use.id}_chatgpt" href="${escapeHtml(links.chatgpt)}" target="_blank" rel="noopener">${
+              de ? "In ChatGPT testen" : "Try in ChatGPT"
+            } <span aria-hidden="true">↗</span></a>
+          </div>
+        </article>`;
+    })
+    .join("\n        ");
+
+  const trustItems = de
+    ? [
+        ["Neutral sortiert", "Treffer werden nach Preis und Relevanz sortiert. Kein Shop kann sich eine bessere Platzierung kaufen, es gibt kein Pay-to-Rank. Bringt ein Link eine Provision, steht das offen im Ergebnis."],
+        ["Echte Preise, live", "Preise, Größen und Verfügbarkeit kommen live aus dem Shop, nicht aus veralteten Suchergebnissen."],
+        ["Die KI kauft nie selbst", "ShopCart kann nur suchen, vergleichen und Links bauen. Bestellen und bezahlen kannst nur du, im Shop."],
+        ["Keine Adresse, keine Zahlungsdaten", "Lieferadresse und Zahlung gibst du wie immer direkt im Shop ein, nie bei uns oder deiner KI."]
+      ]
+    : [
+        ["Neutral ranking", "Results are sorted by price and relevance. No store can buy a better spot, there is no pay-to-rank. If a link earns a commission, the result says so openly."],
+        ["Real prices, live", "Prices, sizes, and availability come live from the store, not from stale search results."],
+        ["The AI never buys for you", "ShopCart can only search, compare, and build links. Only you can order and pay, in the store."],
+        ["No address, no payment details", "You enter shipping and payment directly in the store as usual, never with us or your AI."]
+      ];
+  const trustHtml = trustItems
+    .map(
+      ([heading, text]) => `<div class="trust-item">
+          <h3>${escapeHtml(heading!)}</h3>
+          <p>${escapeHtml(text!)}</p>
+        </div>`
+    )
+    .join("\n        ");
+
   const howHtml = howTo.steps
     .map(
       (step, idx) => `<li class="how-step">
@@ -779,8 +960,8 @@ ${
     </a>
 
     <nav class="nav-links" aria-label="${de ? "Hauptnavigation" : "Main navigation"}">
-      <a class="hide-sm" href="#demo">Demo</a>
-      <a class="hide-sm" href="#how">${de ? "So funktioniert’s" : "How it works"}</a>
+      <a class="hide-sm" href="#uses">${de ? "Anwendungen" : "Use cases"}</a>
+      <a class="hide-sm" href="#start">${de ? "Verbinden" : "Connect"}</a>
       <a class="hide-sm" href="#shops">${de ? "Shops" : "Stores"}</a>
       <a class="hide-md" href="#examples">${de ? "Beispiele" : "Examples"}</a>
       <a class="hide-sm" href="#pricing">${de ? "Preise" : "Pricing"}</a>
@@ -811,53 +992,44 @@ ${
     </div>
     <div class="hero-fade" aria-hidden="true"></div>
 
-    <div class="wrap hero-inner">
+    <div class="wrap hero-inner hero-grid">
       <div class="hero-content" id="hero-content">
         <div class="eyebrow">
           <span class="eyebrow-dot" aria-hidden="true"></span>
-          <span>${de ? "Dein KI Shopping Assistent · kostenlos starten" : "Your AI shopping assistant · free to start"}</span>
+          <span>${de ? "Für Claude, ChatGPT &amp; Gemini · kostenlos starten" : "For Claude, ChatGPT &amp; Gemini · free to start"}</span>
         </div>
 
         <h1 class="hero-title">${
           de
-            ? `Lass Claude, ChatGPT &amp; Gemini <span class="title-accent">deinen Warenkorb füllen.</span>`
-            : `Let Claude, ChatGPT &amp; Gemini <span class="title-accent">fill your shopping cart.</span>`
+            ? `Günstiger einkaufen <span class="title-accent">mit einer Frage an deine KI.</span>`
+            : `Shop smarter <span class="title-accent">with one question to your AI.</span>`
         }</h1>
 
         <p class="hero-lead">${
           de
-            ? "Sag deiner KI einfach, was du suchst – sie findet die passenden Produkte &amp; Größen in echten Online-Shops und gibt dir einen fertigen Warenkorb-Link. Du prüfst und bezahlst selbst."
-            : "Tell your AI what you're looking for — it finds real products, sizes, and prices in online stores and hands you a ready-to-review cart link. You stay in full control of checkout."
+            ? "Frag Claude, ChatGPT oder Gemini nach einem Produkt: Du bekommst Preise aus mehreren Shops, aktuelle Deals, gebrauchte und refurbished Angebote und auf Wunsch einen fertigen Warenkorb-Link. Bestellen und bezahlen tust du selbst im Shop."
+            : "Ask Claude, ChatGPT, or Gemini about a product: you get prices from several stores, current deals, used and refurbished offers, and a ready-made cart link if you want one. You order and pay in the store yourself."
         }</p>
 
-        ${renderConnectSwitcher(config, lang, "hero")}
+        <div class="hero-cta-row">
+          <a class="btn-connect-primary" href="${CLAUDE_DIRECTORY_URL}" target="_blank" rel="noopener noreferrer" data-track-event="connect_ai_click" data-track-client="claude" data-track-location="hero">
+            <span>${de ? "In Claude ausprobieren" : "Try it in Claude"}</span><span class="btn-arrow" aria-hidden="true">↗</span>
+          </a>
+          <a class="hero-cta-secondary" href="#start">${de ? "ChatGPT, Gemini &amp; andere KIs ↓" : "ChatGPT, Gemini &amp; other AIs ↓"}</a>
+        </div>
+        <p class="hero-cta-note">${
+          de
+            ? `Gratis: ${config.freeDailyLimit} Shop-Abfragen pro Tag, ohne Kreditkarte.`
+            : `Free: ${config.freeDailyLimit} store lookups per day, no credit card.`
+        }</p>
 
         <ul class="trust-strip">
-          <li>${de ? "Du bezahlst immer selbst im Shop" : "You always pay in the store yourself"}</li>
+          <li>${de ? "Neutral, kein Pay-to-Rank" : "Neutral, no pay-to-rank"}</li>
+          <li>${de ? "Bestellen und zahlen nur du" : "Only you order and pay"}</li>
           <li>${de ? "Keine Zahlungsdaten bei uns" : "No payment details with us"}</li>
-          <li>${de ? "Kostenlos starten" : "Free to start"}</li>
         </ul>
-
-        <a class="hero-platforms hero-clients" href="#setup">
-          <span class="hero-platforms-label">${de ? "Für deine KI" : "Works in"}</span>
-          <span class="hero-platforms-list">
-            <span class="pill-featured">Claude</span>
-            <span class="pill-featured">ChatGPT</span>
-            <span class="pill-featured">Google Gemini</span>
-            <span>Gemini CLI</span>
-            <span>Cursor</span>
-            <span>Claude Code</span>
-            <span>Perplexity</span>
-          </span>
-        </a>
-
-        <a class="hero-platforms" href="#shops">
-          <span class="hero-platforms-label">${de ? "Funktioniert mit" : "Works with"}</span>
-          <span class="hero-platforms-list">${PLATFORM_NAMES.map((name) => `<span>${escapeHtml(name)}</span>`).join("")}<span>${
-            de ? "+ jeder Shop per Produktlink" : "+ any store via product link"
-          }</span></span>
-        </a>
       </div>
+      ${renderHeroDialog(lang)}
     </div>
 
     <button
@@ -868,6 +1040,37 @@ ${
       data-play-label="${de ? "Animation starten" : "Play animation"}"
       aria-label="${de ? "Animation pausieren" : "Pause animation"}"
     >❚❚</button>
+  </section>
+
+  <!-- Shopping use cases: product examples instead of tool names (Item 965) -->
+  <section id="uses" class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="section-kicker">${de ? "Was du damit machst" : "What you can do"}</span>
+        <h2 class="section-title">${de ? "Preise vergleichen, Deals finden, sparen" : "Compare prices, find deals, save money"}</h2>
+        <p class="section-sub">${
+          de
+            ? "Du fragst wie bei einer Verkäuferin oder einem Verkäufer, deine KI schaut in den Shops nach. Tippe ein Beispiel an, es öffnet sich fertig formuliert."
+            : "Ask like you would ask a sales assistant, and your AI checks the stores. Tap an example to open it fully worded."
+        }</p>
+      </div>
+      <div class="grid-2">
+        ${shoppingUsesHtml}
+      </div>
+    </div>
+  </section>
+
+  <!-- Trust: neutral, read-only, no payment data -->
+  <section id="trust" class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="section-kicker">${de ? "Vertrauen" : "Trust"}</span>
+        <h2 class="section-title">${de ? "Neutral und ohne Haken" : "Neutral, no strings attached"}</h2>
+      </div>
+      <div class="trust-grid">
+        ${trustHtml}
+      </div>
+    </div>
   </section>
 
   <!-- Demo video / live shopping example -->
@@ -909,7 +1112,7 @@ ${
 
       <div class="demo-cta">
         <h3 class="demo-cta-title">${de ? "Jetzt mit deinem eigenen Wunsch ausprobieren" : "Now try it with your own wish"}</h3>
-        ${renderConnectSwitcher(config, lang, "demo")}
+        <a class="btn-connect-primary" href="#start">${de ? "So verbindest du es ↓" : "How to connect it ↓"}</a>
       </div>
     </div>
   </section>
@@ -930,32 +1133,42 @@ ${
         ${howHtml}
       </ol>
 
-      <div class="control-strip">
-        <div class="control-item">
-          <h3>${de ? "Die KI kauft nie selbst" : "The AI never buys for you"}</h3>
-          <p>${
-            de
-              ? "ShopCart kann nur lesen: suchen, prüfen, Link bauen. Bestellen und bezahlen kannst nur du."
-              : "ShopCart can only read: search, check, build a link. Only you can order and pay."
-          }</p>
-        </div>
-        <div class="control-item">
-          <h3>${de ? "Keine Adresse, keine Zahlungsdaten" : "No address, no payment details"}</h3>
-          <p>${
-            de
-              ? "Lieferadresse und Zahlung gibst du wie immer direkt im Shop ein, nie bei uns oder deiner KI."
-              : "You enter shipping and payment directly in the store as usual, never with us or your AI."
-          }</p>
-        </div>
-        <div class="control-item">
-          <h3>${de ? "Echte Preise und Größen" : "Real prices and sizes"}</h3>
-          <p>${
-            de
-              ? "Preise, Varianten und Verfügbarkeit kommen live aus dem Shop, nicht aus veralteten Suchergebnissen."
-              : "Prices, variants, and availability come live from the store, not from stale search results."
-          }</p>
-        </div>
+    </div>
+  </section>
+
+  <!-- So verbindest du es: client tabs and technical setup, below the shopping story -->
+  <section id="start" class="section section-start">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="section-kicker">${de ? "So verbindest du es" : "How to connect it"}</span>
+        <h2 class="section-title">${de ? "Einmal verbinden, dann einfach fragen" : "Connect once, then just ask"}</h2>
+        <p class="section-sub">${
+          de
+            ? "Wähl deine KI. In Claude reicht ein Klick, für ChatGPT, Gemini und andere kopierst du eine Adresse in die Einstellungen."
+            : "Pick your AI. In Claude it takes one click; for ChatGPT, Gemini, and others you paste one address into the settings."
+        }</p>
       </div>
+      ${renderConnectSwitcher(config, lang, "start")}
+
+      <a class="hero-platforms hero-clients" href="#setup">
+        <span class="hero-platforms-label">${de ? "Für deine KI" : "Works in"}</span>
+        <span class="hero-platforms-list">
+          <span class="pill-featured">Claude</span>
+          <span class="pill-featured">ChatGPT</span>
+          <span class="pill-featured">Google Gemini</span>
+          <span>Gemini CLI</span>
+          <span>Cursor</span>
+          <span>Claude Code</span>
+          <span>Perplexity</span>
+        </span>
+      </a>
+
+      <a class="hero-platforms" href="#shops">
+        <span class="hero-platforms-label">${de ? "Funktioniert mit" : "Works with"}</span>
+        <span class="hero-platforms-list">${PLATFORM_NAMES.map((name) => `<span>${escapeHtml(name)}</span>`).join("")}<span>${
+          de ? "+ jeder Shop per Produktlink" : "+ any store via product link"
+        }</span></span>
+      </a>
     </div>
   </section>
 
