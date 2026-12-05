@@ -5,13 +5,13 @@ import { isPromoFreeProActive } from "../billing/quota.js";
 import {
   buildGuidesCsp,
   renderAnalyticsHead,
-  renderConsentBanner,
-  renderCookieSettingsFooterLink
+  renderConsentBanner
 } from "./analytics.js";
-import { renderFaviconHeadLinks, renderShopCartWordmark, renderSparkCartSvg } from "./brand.js";
+import { renderFaviconHeadLinks } from "./brand.js";
 import { ANSWER_PAGE_GUIDES } from "./guides-answer-pages.js";
 import { GEMINI_GUIDES } from "./guides-gemini.js";
 import { INSTINCT_GUIDES } from "./guides-instinct.js";
+import { renderSiteFooter, renderSiteHeader, renderSiteStylesheetLink, SITE_THEME_COLOR } from "./site-chrome.js";
 import {
   getComfortFeatures,
   getHandoffSentence,
@@ -1109,75 +1109,27 @@ export const GUIDE_DEFINITIONS: readonly GuideDefinition[] = [
   ...INSTINCT_GUIDES
 ];
 
-export const GUIDES_CSS = `:root {
-  color-scheme: dark;
-  --walspro-accent: #ff1f4d;
-  --walspro-accent-rgb: 255, 31, 77;
-  --walspro-on-accent: #000000;
-  --walspro-bg: #141414;
-  --walspro-bg-2: #0d0d0d;
-  --walspro-bg-deep: #090909;
-  --walspro-surface: #1a1a1a;
-  --walspro-surface-raised: #1e1e1e;
-  --walspro-border: #2a2a2a;
-  --walspro-divider: #242424;
-  --walspro-border-strong: #3a3a3a;
-  --walspro-ink: #e0e0e0;
-  --walspro-muted: #a7adb4;
-  --walspro-hint: #7e848e;
-  --walspro-tone-primary-fg: #ff6b7a;
-  --walspro-tone-primary-bg: rgba(var(--walspro-accent-rgb), 0.12);
-  --walspro-tone-primary-border: rgba(var(--walspro-accent-rgb), 0.3);
-  --walspro-font-display: "WALSPRO Display", "TTFirs Neue", "Inter", system-ui, sans-serif;
-  --walspro-font-body: "WALSPRO Body", "Inter", "Avenir Next", system-ui, sans-serif;
-  --walspro-font-mono: "SFMono-Regular", "Cascadia Code", "Liberation Mono", ui-monospace, monospace;
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html {
-  background-color: var(--walspro-bg-deep);
-}
-
-body {
-  margin: 0;
-  min-height: 100dvh;
-  font-family: var(--walspro-font-body);
-  background:
-    radial-gradient(58% 36% at 86% 0%, rgba(255, 31, 77, 0.09), transparent 60%),
-    radial-gradient(45% 30% at 14% 18%, rgba(255, 138, 91, 0.045), transparent 60%),
-    var(--walspro-bg);
-  color: var(--walspro-ink);
+export const GUIDES_CSS = `body {
   line-height: 1.68;
-  -webkit-font-smoothing: antialiased;
   overflow-x: clip;
 }
 
-:focus-visible {
-  outline: 2px solid var(--walspro-accent);
-  outline-offset: 2px;
-}
-
 a {
-  color: var(--walspro-tone-primary-fg);
+  color: var(--walspro-accent-fg);
 }
 
 a:hover {
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 code {
   font-family: var(--walspro-font-mono);
-  background: var(--walspro-bg-deep);
+  background: var(--walspro-bg-2);
   border: 1px solid var(--walspro-border);
   padding: 1px 6px;
   border-radius: 6px;
   font-size: 0.88em;
-  color: #f3f4f6;
+  color: var(--walspro-ink);
 }
 
 .wrap {
@@ -1188,7 +1140,7 @@ code {
 }
 
 .promo-bar {
-  background: linear-gradient(90deg, #0d0d0d 0%, #1c1014 35%, #241116 68%, #0d0d0d 100%);
+  background: var(--walspro-tone-primary-bg);
   border-bottom: 1px solid var(--walspro-tone-primary-border);
   font-size: 13px;
   color: var(--walspro-ink);
@@ -1204,8 +1156,9 @@ code {
 }
 
 .promo-pill {
-  background: var(--walspro-accent);
-  color: var(--walspro-on-accent);
+  background: var(--walspro-surface);
+  border: 1px solid var(--walspro-tone-primary-border);
+  color: var(--walspro-accent-fg);
   font-weight: 700;
   font-size: 11px;
   letter-spacing: 0.04em;
@@ -1215,96 +1168,13 @@ code {
 }
 
 .promo-cta {
-  color: #ffffff;
+  color: var(--walspro-accent-fg);
   font-weight: 600;
   text-decoration: none;
 }
 
 .promo-cta:hover {
   text-decoration: underline;
-}
-
-.site-header {
-  border-bottom: 1px solid var(--walspro-divider);
-  background: rgba(13, 13, 13, 0.88);
-  backdrop-filter: blur(10px);
-  position: sticky;
-  top: 0;
-  z-index: 20;
-}
-
-.nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding-block: 14px;
-  flex-wrap: wrap;
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  text-decoration: none;
-  color: #ffffff;
-  font-family: var(--walspro-font-display);
-  font-weight: 750;
-  font-size: 16px;
-}
-
-.brand img,
-.brand svg {
-  width: 26px;
-  height: 26px;
-  display: block;
-  flex-shrink: 0;
-}
-
-.brand-accent {
-  color: #ff2d59;
-}
-
-.brand-badge {
-  font-family: var(--walspro-font-mono);
-  font-size: 11px;
-  color: var(--walspro-tone-primary-fg);
-  background: var(--walspro-tone-primary-bg);
-  border: 1px solid var(--walspro-tone-primary-border);
-  padding: 2px 7px;
-  border-radius: 6px;
-}
-
-.nav-links {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  font-size: 13.5px;
-}
-
-.nav-links a {
-  text-decoration: none;
-  color: var(--walspro-muted);
-}
-
-.nav-links a:hover,
-.nav-links a[aria-current="page"] {
-  color: #ffffff;
-}
-
-.btn-nav {
-  padding: 6px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--walspro-border-strong);
-  background: var(--walspro-surface);
-  color: var(--walspro-ink);
-  font-weight: 600;
-}
-
-.btn-nav:hover {
-  border-color: var(--walspro-accent);
-  color: #ffffff;
 }
 
 main.guide-main {
@@ -1327,7 +1197,7 @@ main.guide-main {
 }
 
 .breadcrumbs a:hover {
-  color: #ffffff;
+  color: var(--walspro-ink);
   text-decoration: underline;
 }
 
@@ -1336,7 +1206,7 @@ main.guide-main {
   border: 1px solid var(--walspro-border);
   border-radius: 16px;
   padding: 34px 32px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 16px 48px rgba(23, 48, 42, 0.12);
 }
 
 .kicker-row {
@@ -1365,43 +1235,43 @@ main.guide-main {
   color: var(--walspro-muted);
 }
 
-h1 {
+:where(.guide-main) h1 {
   margin: 0 0 16px;
   font-family: var(--walspro-font-display);
   font-size: clamp(26px, 4vw, 36px);
   line-height: 1.18;
   letter-spacing: -0.025em;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
-h2 {
+:where(.guide-main) h2 {
   margin: 32px 0 12px;
   font-family: var(--walspro-font-display);
   font-size: clamp(19px, 2.5vw, 23px);
   line-height: 1.28;
   letter-spacing: -0.015em;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
-h3 {
+:where(.guide-main) h3 {
   margin: 20px 0 8px;
   font-family: var(--walspro-font-display);
   font-size: 16.5px;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
-p {
+:where(.guide-main) p {
   margin: 0 0 14px;
   font-size: 15.5px;
 }
 
 ul,
-ol {
+:where(.guide-main) ol {
   margin: 0 0 16px;
   padding-left: 22px;
 }
 
-li {
+:where(.guide-main) li {
   margin: 8px 0;
   font-size: 15px;
 }
@@ -1417,7 +1287,7 @@ li {
 
 .article-tldr p {
   margin: 0;
-  color: #f3f4f6;
+  color: var(--walspro-ink);
 }
 
 .seasonal-note {
@@ -1483,20 +1353,20 @@ li {
 }
 
 .btn-primary:hover {
-  background: #ff3b63;
+  background: var(--walspro-accent-hover);
   color: var(--walspro-on-accent);
   transform: translateY(-1px);
 }
 
 .btn-secondary {
   background: var(--walspro-surface-raised);
-  color: #ffffff;
+  color: var(--walspro-ink);
   border: 1px solid var(--walspro-border-strong);
 }
 
 .btn-secondary:hover {
   border-color: var(--walspro-accent);
-  color: #ffffff;
+  color: var(--walspro-ink);
   transform: translateY(-1px);
 }
 
@@ -1523,7 +1393,7 @@ li {
 }
 
 .takeaway {
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 /* Responsive Data Table (Modern Web Guidance: sticky headers + container-query stacked layout) */
@@ -1563,7 +1433,7 @@ li {
   text-align: left;
   padding: 11px 14px;
   background: var(--walspro-surface-raised);
-  color: #ffffff;
+  color: var(--walspro-ink);
   font-weight: 700;
   border-bottom: 1px solid var(--walspro-border-strong);
 }
@@ -1585,7 +1455,7 @@ li {
   position: sticky;
   inset-inline-start: 0;
   background: var(--walspro-surface);
-  color: #ffffff;
+  color: var(--walspro-ink);
   font-weight: 600;
 }
 
@@ -1653,7 +1523,7 @@ li {
   cursor: pointer;
   font-weight: 650;
   font-size: 15px;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .accordion summary::-webkit-details-marker {
@@ -1751,7 +1621,7 @@ li {
   margin: 6px 0 8px;
   font-size: 17px;
   line-height: 1.3;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .guide-card p {
@@ -1774,52 +1644,6 @@ li {
   border-radius: 12px;
   font-size: 13px;
   color: var(--walspro-muted);
-}
-
-.site-footer {
-  border-top: 1px solid var(--walspro-divider);
-  padding: 26px 0 42px;
-  background: var(--walspro-bg-2);
-}
-
-.foot-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
-.foot-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  color: var(--walspro-ink);
-}
-
-.foot-brand svg {
-  width: 20px;
-  height: 20px;
-  display: block;
-  flex-shrink: 0;
-}
-
-.foot-links {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-  font-size: 13px;
-}
-
-.foot-links a {
-  color: var(--walspro-muted);
-  text-decoration: none;
-}
-
-.foot-links a:hover {
-  color: #ffffff;
 }
 
 @media (max-width: 640px) {
@@ -1897,60 +1721,8 @@ function renderPromoBar(config: AppConfig, lang: Lang): string {
 </div>`;
 }
 
-function renderHeader(config: AppConfig, lang: Lang, switchHref: string, currentPath: string): string {
-  const de = lang === "de";
-  const otherLang: Lang = de ? "en" : "de";
-  const isOverview = currentPath === "/guides";
-  return `<header class="site-header">
-  <div class="wrap nav">
-    <a class="brand" href="/?lang=${lang}">
-      ${renderSparkCartSvg({ size: 26, className: "brand-logo" })}
-      ${renderShopCartWordmark("MCP")}
-      <span class="brand-badge">&gt; MCP_</span>
-    </a>
-    <nav class="nav-links" aria-label="${de ? "Hauptnavigation" : "Main navigation"}">
-      <a href="/?lang=${lang}">${de ? "Startseite" : "Home"}</a>
-      <a href="${de ? "/check" : "/en/check"}">${de ? "Shop prüfen" : "Check store"}</a>
-      <a href="/guides?lang=${lang}"${isOverview ? ' aria-current="page"' : ""}>Guides</a>
-      <a href="${de ? "/for-merchants" : "/en/for-merchants"}">${de ? "Für Shops" : "For merchants"}</a>
-      <a href="/billing?lang=${lang}">${de ? "Konto &amp; Billing" : "Account &amp; Billing"}</a>
-      <a href="${escapeHtml(config.repoUrl)}" target="_blank" rel="noopener noreferrer">GitHub</a>
-      <a class="btn-nav" href="${escapeHtml(switchHref)}" hreflang="${otherLang}">${de ? "EN" : "DE"}</a>
-    </nav>
-  </div>
-</header>`;
-}
-
 function renderFooter(config: AppConfig, lang: Lang): string {
-  const de = lang === "de";
-  return `<footer class="site-footer">
-  <div class="wrap">
-    <div class="foot-row">
-      <div class="foot-brand">
-        ${renderSparkCartSvg({ size: 20, className: "foot-mark" })}
-        <span><strong>Shop<span class="brand-accent">Cart</span> MCP</strong> · by <a href="https://wals.pro" target="_blank" rel="noopener noreferrer">wals.pro</a></span>
-      </div>
-      <div class="foot-links">
-        <a href="${de ? "/check" : "/en/check"}">${de ? "Shop prüfen" : "Check store"}</a>
-        <a href="/guides?lang=${lang}">Guides</a>
-        <a href="${de ? "/for-merchants" : "/en/for-merchants"}">${de ? "Für Shops" : "For merchants"}</a>
-        <a href="/billing?lang=${lang}">${de ? "Konto &amp; Billing" : "Account &amp; Billing"}</a>
-        <a href="/privacy?lang=${lang}">${de ? "Datenschutz" : "Privacy"}</a>
-        <a href="/terms?lang=${lang}">${de ? "Nutzungsbedingungen" : "Terms"}</a>
-        <a href="/sitemap.xml">Sitemap</a>
-        <a href="https://wals.pro/policies/legal-notice" target="_blank" rel="noopener noreferrer">${
-          de ? "Impressum" : "Legal Notice"
-        }</a>
-        ${renderCookieSettingsFooterLink(config, lang)}
-      </div>
-    </div>
-    <p class="disclaimer">${
-      de
-        ? escapeHtml(getTrademarkDisclaimer("de"))
-        : escapeHtml(getTrademarkDisclaimer("en"))
-    }</p>
-  </div>
-</footer>`;
+  return renderSiteFooter(config, lang, { extraTechLinksHtml: '<li><a href="/sitemap.xml">Sitemap</a></li>' });
 }
 
 function renderOneClickButtons(
@@ -2216,8 +1988,8 @@ export function renderGuidePage(config: AppConfig, guide: GuideDefinition): stri
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#141414">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="${SITE_THEME_COLOR}">
 ${renderFaviconHeadLinks()}
 <title>${escapeHtml(guide.metaTitle)}</title>
 <meta name="description" content="${escapeHtml(guide.metaDescription)}">
@@ -2236,6 +2008,7 @@ ${renderFaviconHeadLinks()}
 <meta name="twitter:title" content="${escapeHtml(guide.metaTitle)}">
 <meta name="twitter:description" content="${escapeHtml(guide.metaDescription)}">
 <meta name="twitter:image" content="${escapeHtml(ogImage)}">
+${renderSiteStylesheetLink(config)}
 <link rel="stylesheet" href="/assets/guides.css?v=${encodeURIComponent(config.version)}">
 ${renderAnalyticsHead(config, { lang: guide.lang, pageType: "guide" })}
 <script type="application/ld+json">${safeJsonLd(articleLd)}</script>
@@ -2244,7 +2017,7 @@ ${renderAnalyticsHead(config, { lang: guide.lang, pageType: "guide" })}
 </head>
 <body>
 ${renderPromoBar(config, guide.lang)}
-${renderHeader(config, guide.lang, switchHref, guide.path)}
+${renderSiteHeader({ lang: guide.lang, switchHref })}
 
 <main class="guide-main">
   <div class="wrap">
@@ -2412,8 +2185,8 @@ export function renderGuidesOverviewPage(config: AppConfig, lang: Lang): string 
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#141414">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="${SITE_THEME_COLOR}">
 ${renderFaviconHeadLinks()}
 <title>${escapeHtml(metaTitle)}</title>
 <meta name="description" content="${escapeHtml(metaDescription)}">
@@ -2432,13 +2205,14 @@ ${renderFaviconHeadLinks()}
 <meta name="twitter:title" content="${escapeHtml(metaTitle)}">
 <meta name="twitter:description" content="${escapeHtml(metaDescription)}">
 <meta name="twitter:image" content="${escapeHtml(ogImage)}">
+${renderSiteStylesheetLink(config)}
 <link rel="stylesheet" href="/assets/guides.css?v=${encodeURIComponent(config.version)}">
 ${renderAnalyticsHead(config, { lang, pageType: "guides_index" })}
 <script type="application/ld+json">${safeJsonLd(collectionLd)}</script>
 </head>
 <body>
 ${renderPromoBar(config, lang)}
-${renderHeader(config, lang, `/guides?lang=${otherLang}`, "/guides")}
+${renderSiteHeader({ lang, switchHref: `/guides?lang=${otherLang}` })}
 
 <main class="guide-main">
   <div class="wrap">

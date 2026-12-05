@@ -1,35 +1,4 @@
-:root {
-  color-scheme: dark;
-  --walspro-accent: #ff1f4d;
-  --walspro-accent-rgb: 255, 31, 77;
-  --walspro-on-accent: #000000;
-  --walspro-bg: #141414;
-  --walspro-bg-deep: #090909;
-  --walspro-surface: #1a1a1a;
-  --walspro-surface-raised: #202020;
-  --walspro-border: #2a2a2a;
-  --walspro-divider: #242424;
-  --walspro-border-strong: #3c3c3c;
-  --walspro-ink: #e0e0e0;
-  --walspro-muted: #a7adb4;
-  --walspro-hint: #7e848e;
-  --walspro-positive-fg: #7bd88f;
-  --walspro-positive-bg: rgba(76, 175, 80, 0.12);
-  --walspro-positive-border: rgba(76, 175, 80, 0.32);
-  --walspro-info-fg: #64b5f6;
-  --walspro-info-bg: rgba(33, 150, 243, 0.12);
-  --walspro-info-border: rgba(33, 150, 243, 0.3);
-  --walspro-warn-fg: #ffb454;
-  --walspro-warn-bg: rgba(255, 152, 0, 0.12);
-  --walspro-warn-border: rgba(255, 152, 0, 0.3);
-  --walspro-primary-fg: #ff6b7a;
-  --walspro-primary-bg: rgba(255, 31, 77, 0.12);
-  --walspro-primary-border: rgba(255, 31, 77, 0.32);
-  --walspro-font-display: "WALSPRO Display", "TTFirs Neue", "Inter", system-ui, sans-serif;
-  --walspro-font-body: "WALSPRO Body", "Inter", "Avenir Next", system-ui, sans-serif;
-  --walspro-font-mono: "SFMono-Regular", "Cascadia Code", "Liberation Mono", ui-monospace, monospace;
-}
-
+/* Page styles for /stores; loaded after /assets/site.css (tokens, base, header, footer). */
 *,
 *::before,
 *::after {
@@ -47,7 +16,7 @@ body {
   min-height: 100dvh;
   font-family: var(--walspro-font-body);
   background:
-    radial-gradient(56% 32% at 86% 0%, rgba(255, 31, 77, 0.1), transparent 60%),
+    radial-gradient(56% 32% at 86% 0%, rgba(11, 122, 97, 0.08), transparent 60%),
     var(--walspro-bg);
   color: var(--walspro-ink);
   line-height: 1.55;
@@ -90,23 +59,6 @@ code {
   display: none !important;
 }
 
-.skip-link {
-  position: absolute;
-  left: 12px;
-  top: -64px;
-  z-index: 60;
-  padding: 10px 16px;
-  border-radius: 12px;
-  background: var(--walspro-accent);
-  color: var(--walspro-on-accent);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.skip-link:focus {
-  top: 12px;
-}
-
 .wrap {
   width: 100%;
   max-width: 1180px;
@@ -116,7 +68,7 @@ code {
 
 /* --- Promo Bar --- */
 .promo-bar {
-  background: linear-gradient(90deg, #0d0d0d 0%, #1c1014 35%, #241116 68%, #0d0d0d 100%);
+  background: var(--walspro-tone-primary-bg);
   border-bottom: 1px solid var(--walspro-primary-border);
   padding: 8px 0;
   font-size: 13px;
@@ -136,7 +88,7 @@ code {
   border-radius: 999px;
   background: var(--walspro-primary-bg);
   border: 1px solid var(--walspro-primary-border);
-  color: #ff8a96;
+  color: var(--walspro-accent-fg);
   font-weight: 700;
   font-size: 11px;
   letter-spacing: 0.06em;
@@ -144,83 +96,10 @@ code {
 }
 
 .promo-cta {
-  color: #ff8a96;
+  color: var(--walspro-accent-fg);
   font-weight: 650;
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-/* --- Header --- */
-.site-header {
-  position: sticky;
-  top: 0;
-  z-index: 25;
-  background: rgba(9, 9, 9, 0.88);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-bottom: 1px solid var(--walspro-divider);
-}
-
-.nav {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 64px;
-  flex-wrap: wrap;
-  padding-block: 10px;
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  text-decoration: none;
-  font-family: var(--walspro-font-display);
-  font-weight: 700;
-  font-size: 18px;
-}
-
-.brand-accent {
-  color: var(--walspro-accent);
-}
-
-.brand-badge {
-  font-family: var(--walspro-font-mono);
-  font-size: 11px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  background: var(--walspro-primary-bg);
-  border: 1px solid var(--walspro-primary-border);
-  color: var(--walspro-primary-fg);
-}
-
-.nav-links {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-  font-size: 14px;
-}
-
-.nav-links a {
-  text-decoration: none;
-  color: var(--walspro-muted);
-  transition: color 0.15s ease;
-}
-
-.nav-links a:hover,
-.nav-links a[aria-current="page"] {
-  color: #ffffff;
-}
-
-.btn-nav {
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--walspro-border-strong);
-  font-weight: 600;
-  font-size: 12px;
-  color: var(--walspro-ink) !important;
 }
 
 /* --- Main Hero --- */
@@ -265,7 +144,7 @@ code {
   font-size: clamp(1.75rem, 3.2vw, 2.6rem);
   line-height: 1.15;
   letter-spacing: -0.02em;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .hero-lead {
@@ -284,7 +163,7 @@ code {
   gap: 16px 24px;
   padding: 20px 24px;
   border-radius: 16px;
-  background: linear-gradient(135deg, rgba(255, 31, 77, 0.12), rgba(26, 26, 26, 0.96) 55%);
+  background: linear-gradient(135deg, rgba(11, 122, 97, 0.1), rgba(255, 255, 255, 0.96) 55%);
   border: 1px solid var(--walspro-primary-border);
 }
 
@@ -296,7 +175,7 @@ code {
 .merchant-cta-copy h2 {
   margin: 0 0 4px;
   font-size: 1.1rem;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .merchant-cta-copy p {
@@ -362,7 +241,7 @@ code {
   border-radius: 10px;
   border: 1px solid var(--walspro-border-strong);
   background: var(--walspro-bg-deep);
-  color: #ffffff;
+  color: var(--walspro-ink);
   font: inherit;
   font-size: max(1rem, 0.95em);
 }
@@ -424,7 +303,7 @@ code {
 }
 
 .btn-filter-reset:hover {
-  color: #ffffff;
+  color: var(--walspro-ink);
   border-color: var(--walspro-ink);
 }
 
@@ -461,7 +340,7 @@ code {
 .cat-chip.is-active {
   background: var(--walspro-primary-bg);
   border-color: var(--walspro-accent);
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .cat-count {
@@ -471,7 +350,7 @@ code {
   min-width: 22px;
   padding: 1px 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(23, 48, 42, 0.08);
   font-size: 0.76rem;
   color: var(--walspro-muted);
 }
@@ -497,7 +376,7 @@ code {
 .results-status {
   margin: 0;
   font-weight: 650;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .results-api-hint {
@@ -545,7 +424,7 @@ code {
   margin: 0;
   font-size: 1.06rem;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--walspro-ink);
   line-height: 1.25;
 }
 
@@ -623,7 +502,7 @@ code {
 }
 
 .badge-country {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(23, 48, 42, 0.06);
   border: 1px solid var(--walspro-border-strong);
   color: var(--walspro-ink);
 }
@@ -635,7 +514,7 @@ code {
 }
 
 .badge-cap-link {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgba(23, 48, 42, 0.04);
   border: 1px solid var(--walspro-border);
   color: var(--walspro-muted);
 }
@@ -684,13 +563,13 @@ code {
 
 .store-btn-secondary:hover {
   border-color: var(--walspro-ink);
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .store-btn-primary {
   border: 1px solid var(--walspro-primary-border);
   background: var(--walspro-primary-bg);
-  color: #ff8a96;
+  color: var(--walspro-accent-fg);
 }
 
 .store-btn-primary:hover {
@@ -710,7 +589,7 @@ code {
 
 .empty-state h3 {
   margin: 0 0 8px;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .empty-state p {
@@ -730,7 +609,7 @@ code {
 .index-notice h2 {
   margin: 0 0 8px;
   font-size: 1.05rem;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .index-notice p {
@@ -741,51 +620,6 @@ code {
 
 .index-notice a {
   color: var(--walspro-primary-fg);
-}
-
-/* --- Footer --- */
-.site-footer {
-  border-top: 1px solid var(--walspro-divider);
-  background: var(--walspro-bg-deep);
-  padding: 28px 0 36px;
-  font-size: 13px;
-  color: var(--walspro-muted);
-}
-
-.foot-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 14px;
-}
-
-.foot-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.foot-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-}
-
-.foot-links a {
-  text-decoration: none;
-  color: var(--walspro-muted);
-}
-
-.foot-links a:hover {
-  color: #ffffff;
-}
-
-.disclaimer {
-  margin: 0;
-  font-size: 12px;
-  color: var(--walspro-hint);
 }
 
 @media (max-width: 960px) {

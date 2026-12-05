@@ -178,6 +178,13 @@ describe("Storefront Self-Check Pages (/check & /en/check), Navigation, SEO & CS
     expect(de.text).toContain('href="/en/check" hreflang="en"');
     expect(de.text).toContain('src="/assets/store-check.js');
     expect(de.text).toContain('href="/assets/store-check.css');
+    // Shared light site chrome (Item 1056)
+    expect(de.text).toContain('<meta name="color-scheme" content="light">');
+    expect(de.text).toContain('href="/assets/site.css');
+    expect(de.text).not.toContain("/assets/landing.css");
+    expect(de.text.indexOf("/assets/site.css")).toBeLessThan(de.text.indexOf("/assets/store-check.css"));
+    expect(de.text).toContain('class="sh-header"');
+    expect(de.text).toContain('class="sh-footer"');
     expect(de.text).toContain('data-page-type="store_check"');
 
     // Independence disclaimer & subtle optional wals.pro footer note

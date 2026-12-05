@@ -14,12 +14,11 @@ import { SsrfError } from "../security/ssrf.js";
 import {
   buildStoreCheckCsp,
   renderAnalyticsHead,
-  renderConsentBanner,
-  renderCookieSettingsFooterLink
+  renderConsentBanner
 } from "./analytics.js";
-import { renderFaviconHeadLinks, renderShopCartWordmark, renderSparkCartSvg } from "./brand.js";
+import { renderFaviconHeadLinks } from "./brand.js";
 import { formatPromoEnd, serializeJsonLd } from "./content.js";
-import { getTrademarkDisclaimer } from "./platforms.js";
+import { renderSiteFooter, renderSiteHeader, renderSiteStylesheetLink, SITE_THEME_COLOR } from "./site-chrome.js";
 import {
   extractTrustedClientKey,
   INDEPENDENCE_DISCLAIMER,
@@ -158,7 +157,6 @@ export function renderStoreCheckPage(config: AppConfig, lang: Lang): string {
   const origin = config.appOrigin;
   const assetVersion = encodeURIComponent(config.version);
   const canonicalUrl = de ? `${origin}/check` : `${origin}/en/check`;
-  const otherLang: Lang = de ? "en" : "de";
   const otherPath = de ? "/en/check" : "/check";
   const ogImage = `${origin}/icon-512.png`;
   const promoActive = isPromoFreeProActive(config);
@@ -194,8 +192,8 @@ export function renderStoreCheckPage(config: AppConfig, lang: Lang): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#090909">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="${SITE_THEME_COLOR}">
 ${renderFaviconHeadLinks()}
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(description)}">
@@ -214,7 +212,7 @@ ${renderFaviconHeadLinks()}
 <meta name="twitter:title" content="${escapeHtml(title)}">
 <meta name="twitter:description" content="${escapeHtml(description)}">
 <meta name="twitter:image" content="${escapeHtml(ogImage)}">
-<link rel="stylesheet" href="/assets/landing.css?v=${assetVersion}">
+${renderSiteStylesheetLink(config)}
 <link rel="stylesheet" href="/assets/store-check.css?v=${assetVersion}">
 <script defer src="/assets/store-check.js?v=${assetVersion}"></script>
 ${renderAnalyticsHead(config, { lang, pageType: "store_check", promoActive })}
@@ -224,28 +222,7 @@ ${renderAnalyticsHead(config, { lang, pageType: "store_check", promoActive })}
 <a class="skip-link" href="#check-main">${de ? "Direkt zum Shop-Check" : "Skip to store check"}</a>
 ${promoBarHtml}
 
-<header class="site-header">
-  <div class="wrap nav">
-    <a class="brand" href="/?lang=${lang}">
-      ${renderSparkCartSvg({ size: 28, className: "brand-logo" })}
-      ${renderShopCartWordmark()}
-    </a>
-
-    <nav class="nav-links" aria-label="${de ? "Hauptnavigation" : "Main navigation"}">
-      <a class="hide-sm" href="/?lang=${lang}">${de ? "Startseite" : "Home"}</a>
-      <a class="hide-sm nav-active" href="${de ? "/check" : "/en/check"}" aria-current="page">${de ? "Shop prüfen" : "Check store"}</a>
-      <a class="hide-sm" href="/guides?lang=${lang}">${de ? "Ratgeber" : "Guides"}</a>
-      <a class="hide-md" href="/?lang=${lang}#shops">${de ? "Shops" : "Stores"}</a>
-      <a class="hide-md" href="/?lang=${lang}#pricing">${de ? "Preise" : "Pricing"}</a>
-      <div class="nav-actions">
-        <a class="btn-nav" href="/billing?lang=${lang}">${de ? "Konto" : "Account"}</a>
-        <a class="btn-nav btn-lang" href="${otherPath}" hreflang="${otherLang}" aria-label="${
-          de ? "Switch to English" : "Auf Deutsch wechseln"
-        }">${de ? "EN" : "DE"}</a>
-      </div>
-    </nav>
-  </div>
-</header>
+${renderSiteHeader({ lang, switchHref: otherPath })}
 
 <main id="check-main" class="sc-check-main">
   <section class="sc-check-hero">
@@ -365,7 +342,7 @@ ${promoBarHtml}
             <button
               type="submit"
               id="sc-submit-btn"
-              class="btn-launch btn-launch-primary sc-submit-btn"
+              class="btn btn-primary btn-launch btn-launch-primary sc-submit-btn"
               data-idle-label="${de ? "Shop jetzt prüfen" : "Check store now"}"
               data-loading-label="${de ? "Prüfe öffentlichen Shop …" : "Checking public store …"}"
             >${de ? "Shop jetzt prüfen" : "Check store now"}</button>
@@ -445,29 +422,7 @@ ${promoBarHtml}
   </section>
 </main>
 
-<footer class="site-footer">
-  <div class="wrap">
-    <div class="foot-row">
-      <div class="foot-brand">
-        ${renderSparkCartSvg({ size: 20, className: "foot-mark" })}
-        <span><strong>Shop<span class="brand-accent">Cart</span></strong> · by <a href="https://wals.pro" target="_blank" rel="noopener noreferrer">wals.pro</a></span>
-      </div>
-      <div class="foot-links">
-        <a href="/?lang=${lang}">${de ? "Startseite" : "Home"}</a>
-        <a href="${de ? "/check" : "/en/check"}">${de ? "Shop prüfen" : "Check store"}</a>
-        <a href="/guides?lang=${lang}">${de ? "Ratgeber" : "Guides"}</a>
-        <a href="/billing?lang=${lang}">${de ? "Konto &amp; Abo" : "Account &amp; billing"}</a>
-        <a href="/privacy?lang=${lang}">${de ? "Datenschutz" : "Privacy"}</a>
-        <a href="/terms?lang=${lang}">${de ? "Nutzungsbedingungen" : "Terms"}</a>
-        <a href="https://wals.pro/policies/legal-notice" target="_blank" rel="noopener noreferrer">${
-          de ? "Impressum" : "Legal Notice"
-        }</a>
-        ${renderCookieSettingsFooterLink(config, lang)}
-      </div>
-    </div>
-    <p class="disclaimer">${escapeHtml(getTrademarkDisclaimer(lang))}</p>
-  </div>
-</footer>
+${renderSiteFooter(config, lang)}
 ${renderConsentBanner(config, lang)}
 </body>
 </html>`;

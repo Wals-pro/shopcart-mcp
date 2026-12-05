@@ -7,6 +7,7 @@ import {
   renderCookieSettingsFooterLink
 } from "./analytics.js";
 import { renderFaviconHeadLinks, renderShopCartWordmark, renderSparkCartSvg } from "./brand.js";
+import { renderSiteFooter, renderSiteHeader, renderSiteStylesheetLink } from "./site-chrome.js";
 import {
   CLAUDE_DIRECTORY_URL,
   CONNECT_SETTINGS_URLS,
@@ -661,19 +662,6 @@ export function renderLandingPage(config: AppConfig, lang: Lang): string {
     )
     .join("\n        ");
 
-  const navItems = de
-    ? [
-        ["#kategorien", "Entdecken"],
-        ["#deals", "Deals"],
-        ["#so-gehts", "So geht’s"],
-        ["#faq", "Fragen"]
-      ]
-    : [
-        ["#kategorien", "Browse"],
-        ["#deals", "Deals"],
-        ["#so-gehts", "How it works"],
-        ["#faq", "FAQ"]
-      ];
 
   return `<!doctype html>
 <html lang="${lang}">
@@ -698,6 +686,7 @@ ${renderFaviconHeadLinks()}
 <meta property="og:image" content="${escapeHtml(`${origin}/icon-512.png`)}">
 <meta property="og:locale" content="${de ? "de_DE" : "en_US"}">
 <meta name="twitter:card" content="summary">
+${renderSiteStylesheetLink(config)}
 <link rel="stylesheet" href="/assets/home.css?v=${assetVersion}">
 <script defer src="/assets/hero-flow.js?v=${assetVersion}"></script>
 ${renderAnalyticsHead(config, { lang, pageType: "landing", promoActive })}
@@ -706,23 +695,7 @@ ${renderAnalyticsHead(config, { lang, pageType: "landing", promoActive })}
 <body class="home">
 <a class="skip-link" href="#main">${de ? "Direkt zum Inhalt" : "Skip to content"}</a>
 
-<header class="site-header">
-  <div class="wrap header-row">
-    <a class="logo" href="/?lang=${lang}" aria-label="ShopCart ${de ? "Startseite" : "home"}">
-      ${renderSparkCartSvg({ size: 34, className: "logo-mark" })}
-      <span>Shop<span class="brand-accent">Cart</span></span>
-    </a>
-    <nav class="main-nav" aria-label="${de ? "Hauptnavigation" : "Main navigation"}">
-      <ul>
-        ${navItems.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join("\n        ")}
-      </ul>
-    </nav>
-    <div class="header-actions">
-      <a class="lang-switch" href="/?lang=${otherLang}" hreflang="${otherLang}" lang="${otherLang}" aria-label="${de ? "Switch to English" : "Auf Deutsch wechseln"}">${otherLang.toUpperCase()}</a>
-      ${claudeCta("hero", de ? "Ausprobieren" : "Try it", "btn btn-primary btn-small header-cta")}
-    </div>
-  </div>
-</header>
+${renderSiteHeader({ lang, onHome: true, switchHref: `/?lang=${otherLang}`, ctaLocation: "hero" })}
 
 <main id="main">
   <!-- Hero: shop window -->
@@ -921,42 +894,11 @@ ${renderAnalyticsHead(config, { lang, pageType: "landing", promoActive })}
   </section>
 </main>
 
-<footer class="site-footer">
-  <div class="wrap foot-grid">
-    <div class="foot-brand">
-      <a class="logo" href="/?lang=${lang}">${renderSparkCartSvg({ size: 28, className: "logo-mark" })}<span>Shop<span class="brand-accent">Cart</span></span></a>
-      <p>${de ? "Ein Projekt von" : "A project by"} <a href="https://wals.pro" target="_blank" rel="noopener noreferrer">wals.pro</a></p>
-    </div>
-    <nav class="foot-col" aria-label="${de ? "Für Shops und Technik" : "For stores and tech"}">
-      <h2>${de ? "Für Shops &amp; Technik" : "For stores &amp; tech"}</h2>
-      <ul>
-        <li><a href="${de ? "/check" : "/en/check"}">${de ? "Shop prüfen" : "Check store"}</a></li>
-        <li><a href="${de ? "/for-merchants" : "/en/for-merchants"}">${de ? "Für Shops" : "For merchants"}</a></li>
-        <li><a href="${escapeHtml(config.repoUrl)}" target="_blank" rel="noopener noreferrer">${de ? "Für Entwickler (GitHub)" : "For developers (GitHub)"}</a></li>
-        <li><a href="${guidesHref}">${de ? "Anleitungen &amp; Ratgeber" : "Guides"}</a></li>
-        <li><a href="/llms.txt">llms.txt</a></li>
-      </ul>
-    </nav>
-    <nav class="foot-col" aria-label="${de ? "Konto und Rechtliches" : "Account and legal"}">
-      <h2>${de ? "Konto &amp; Rechtliches" : "Account &amp; legal"}</h2>
-      <ul>
-        <li><a href="/billing?lang=${lang}">${de ? "Konto &amp; Abo" : "Account &amp; billing"}</a></li>
-        <li><a href="/privacy?lang=${lang}">${de ? "Datenschutz" : "Privacy"}</a></li>
-        <li><a href="/terms?lang=${lang}">${de ? "Nutzungsbedingungen" : "Terms"}</a></li>
-        <li><a href="https://wals.pro/policies/legal-notice" target="_blank" rel="noopener noreferrer">${de ? "Impressum" : "Legal notice"}</a></li>
-        <li><a href="/.well-known/security.txt">security.txt</a></li>
-        ${cookieLink ? `<li>${cookieLink}</li>` : ""}
-      </ul>
-    </nav>
-  </div>
-  <div class="wrap">
-    <p class="disclaimer">${
-      de
-        ? `${escapeHtml(getTrademarkDisclaimer("de"))} Alle Produkte und Preise auf dieser Seite sind Beispiele mit frei gewählten Preisen, keine echten Angebote. In Antworten genannte Shops und Marken dienen nur als Beispiele; es besteht keine Partnerschaft. Preise und Verfügbarkeit können sich ändern.`
-        : `${escapeHtml(getTrademarkDisclaimer("en"))} All products and prices on this page are examples with made-up prices, not real offers. Stores and brands mentioned in answers are examples only; no partnership exists. Prices and availability may change.`
-    }</p>
-  </div>
-</footer>
+${renderSiteFooter(config, lang, {
+  disclaimerHtml: de
+    ? `${escapeHtml(getTrademarkDisclaimer("de"))} Alle Produkte und Preise auf dieser Seite sind Beispiele mit frei gewählten Preisen, keine echten Angebote. In Antworten genannte Shops und Marken dienen nur als Beispiele; es besteht keine Partnerschaft. Preise und Verfügbarkeit können sich ändern.`
+    : `${escapeHtml(getTrademarkDisclaimer("en"))} All products and prices on this page are examples with made-up prices, not real offers. Stores and brands mentioned in answers are examples only; no partnership exists. Prices and availability may change.`
+})}
 ${renderConsentBanner(config, lang)}
 </body>
 </html>`;

@@ -86,10 +86,19 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     const css = await request(app).get("/assets/home.css").expect(200);
     expect(css.headers["content-type"]).toContain("text/css");
     expect(css.headers["x-content-type-options"]).toBe("nosniff");
-    expect(css.text).toContain(":focus-visible");
     expect(css.text).toContain("prefers-reduced-motion");
 
-    // landing.css stays untouched for the store-check pages
+    // Shared corporate design (tokens, focus ring, header/footer) comes from site.css
+    for (const page of [de, en]) {
+      expect(page.text).toMatch(/<link rel="stylesheet" href="\/assets\/site\.css\?v=[^"]+">\s*<link rel="stylesheet" href="\/assets\/home\.css/);
+    }
+    const siteCss = await request(app).get("/assets/site.css").expect(200);
+    expect(siteCss.headers["content-type"]).toContain("text/css");
+    expect(siteCss.headers["x-content-type-options"]).toBe("nosniff");
+    expect(siteCss.text).toContain(":focus-visible");
+    expect(siteCss.text).toContain("color-scheme: light");
+
+    // legacy landing.css is still served (no page links it since /check moved to site.css)
     const legacyCss = await request(app).get("/assets/landing.css").expect(200);
     expect(legacyCss.text).toContain("--walspro-accent: #ff1f4d");
 
@@ -103,7 +112,8 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     expect(logoText).toContain('fill="#FF1F4D"');
 
     const billing = await request(app).get("/billing?lang=de").expect(200);
-    expect(billing.text).toContain("--walspro-accent:#ff1f4d");
+    expect(billing.text).toContain("--walspro-accent: var(--teal);");
+    expect(billing.text).toContain('class="sh-footer"');
   });
 
   it("is a B2C shop window: 4 nav items, product showcase, example chips, categories, deals, steps, trust; B2B only in the footer", async () => {
@@ -120,7 +130,7 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     expect(de.text).toContain("Neu oder gebraucht?");
 
     const order = [
-      'class="site-header"',
+      'class="sh-header"',
       'id="top"',
       'id="fragen-beispiele"',
       'id="kategorien"',
@@ -141,7 +151,7 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     expect(hero).toContain("BLACKFRIDAY");
 
     // Exactly 4 menu items, no B2B links in the header
-    const header = de.text.slice(de.text.indexOf('class="site-header"'), de.text.indexOf("</header>"));
+    const header = de.text.slice(de.text.indexOf('class="sh-header"'), de.text.indexOf("</header>"));
     const nav = header.slice(header.indexOf("<nav"), header.indexOf("</nav>"));
     expect(nav.match(/<li>/g)).toHaveLength(4);
     for (const label of ["Entdecken", "Deals", "So geht’s", "Fragen"]) expect(nav).toContain(`>${label}</a>`);
@@ -195,7 +205,7 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     expect(en.text).toContain("Free: 20 lookups a day");
     expect(en.text).toContain("Cart link ready");
     expect(en.text).toContain("Examples with made-up prices");
-    const enNav = en.text.slice(en.text.indexOf('<nav class="main-nav"'), en.text.indexOf("</nav>"));
+    const enNav = en.text.slice(en.text.indexOf('<nav class="sh-nav"'), en.text.indexOf("</nav>"));
     expect(enNav.match(/<li>/g)).toHaveLength(4);
     expect(en.text).toContain('href="/en/check">Check store</a>');
 

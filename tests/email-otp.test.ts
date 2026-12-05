@@ -80,21 +80,22 @@ async function startOAuthFlow(app: ReturnType<typeof createApp>, lang: "de" | "e
 }
 
 describe("Passwordless Email OTP + Magic Link Authentication", () => {
-  it("renders wals.pro dark-mode UI without password fields on /oauth/authorize and /billing/login", async () => {
+  it("renders the light site UI without password fields on /oauth/authorize and /billing/login", async () => {
     const { app } = makeOtpTestApp();
     const oauth = await startOAuthFlow(app, "de");
 
-    expect(oauth.html).toContain("--walspro-bg:#141414");
-    expect(oauth.html).toContain("--walspro-surface:#1a1a1a");
-    expect(oauth.html).toContain("--walspro-accent:#ff1f4d");
-    expect(oauth.html).toContain("--walspro-on-accent:#000000");
-    expect(oauth.html).toContain('<meta name="color-scheme" content="dark">');
+    expect(oauth.html).toContain("--bg: #f4fbf8;");
+    expect(oauth.html).toContain("--walspro-accent: var(--teal);");
+    expect(oauth.html).toContain("--walspro-on-accent: #ffffff;");
+    expect(oauth.html).toContain('<meta name="color-scheme" content="light">');
+    expect(oauth.html).not.toContain("#ff1f4d");
     expect(oauth.html).not.toContain('type="password"');
     expect(oauth.html).toContain("Code per E-Mail senden");
 
     const billing = await request(app).get("/billing/login?lang=en").expect(200);
-    expect(billing.text).toContain("--walspro-accent:#ff1f4d");
-    expect(billing.text).toContain("--walspro-on-accent:#000000");
+    expect(billing.text).toContain("--walspro-accent: var(--teal);");
+    expect(billing.text).toContain('<meta name="color-scheme" content="light">');
+    expect(billing.text).toContain('class="sh-header"');
     expect(billing.text).not.toContain('type="password"');
     expect(billing.text).toContain("Send sign-in code");
   });
