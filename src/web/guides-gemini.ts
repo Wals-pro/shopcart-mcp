@@ -247,7 +247,7 @@ export const GEMINI_GUIDES: readonly GuideDefinition[] = [
       {
         question: "Kann Google Gemini über ShopCart MCP automatisch bestellen oder bezahlen?",
         answer:
-          "Nein. Alle sechs Werkzeuge von ShopCart MCP sind strikt read-only. Gemini prüft Produkte, Varianten, Preise und Versandregeln und übergibt dir einen geprüften Warenkorb- oder Produktlink. Du prüfst alles selbst im Browser und bezahlst direkt beim Online-Shop."
+          "Nein. Zehn der elf Werkzeuge von ShopCart MCP sind strikt read-only, und create_cart_link erzeugt nur Warenkorb-Links, ohne zu bestellen oder zu bezahlen. Gemini prüft Produkte, Varianten, Preise und Versandregeln und übergibt dir einen geprüften Warenkorb- oder Produktlink. Du prüfst alles selbst im Browser und bezahlst direkt beim Online-Shop."
       },
       {
         question: "In welchen Online-Shops kann Google Gemini Warenkörbe bauen?",
@@ -515,7 +515,7 @@ export const GEMINI_GUIDES: readonly GuideDefinition[] = [
       {
         question: "Can Google Gemini place orders or charge my card automatically?",
         answer:
-          "No. All six tools in ShopCart MCP are strictly read-only. Gemini checks live stock, sizes, prices, and policies and hands you a verified cart or product link so you review and pay directly on the store's own website."
+          "No. Ten of the 11 tools in ShopCart MCP are strictly read-only, and create_cart_link only builds cart links without ordering or paying. Gemini checks live stock, sizes, prices, and policies and hands you a verified cart or product link so you review and pay directly on the store's own website."
       },
       {
         question: "Which online stores work with Google Gemini and ShopCart MCP?",
