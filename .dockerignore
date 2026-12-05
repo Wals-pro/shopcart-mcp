@@ -15,3 +15,4 @@ coverage
 *credentials*.json
 SECURITY.md
 .DS_Store
+docs/
