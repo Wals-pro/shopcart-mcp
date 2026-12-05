@@ -1,6 +1,6 @@
-/* ShopCart MCP — Dark-Mode EU/AT DSGVO Consent Banner & Footer Trigger
+/* ShopCart MCP — Light EU/AT DSGVO Consent Banner & Footer Trigger
  * Strict external stylesheet (zero inline styles).
- * Uses canonical wals.pro Obsidian surfaces (#141414 / #1a1a1a) + #ff1f4d accent.
+ * Uses the shared light site palette (site.css: #ffffff surface, #17302a ink, #0b7a61 teal).
  * Equal-weight buttons with zero dark patterns.
  */
 
@@ -15,11 +15,11 @@ dialog#sc-consent-banner {
   max-width: 100%;
   margin: 0 auto;
   padding: 0;
-  border: 1px solid #343434;
+  border: 1px solid #d6e7e0;
   border-radius: 16px;
-  background: rgba(24, 24, 24, 0.97);
-  color: #e6e6e6;
-  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.98);
+  color: #17302a;
+  box-shadow: 0 22px 60px rgba(23, 48, 42, 0.18), 0 0 0 1px rgba(23, 48, 42, 0.04);
   font-family: "WALSPRO Body", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   line-height: 1.5;
   overflow: hidden;
@@ -35,7 +35,7 @@ dialog#sc-consent-banner::before {
   display: block;
   height: 3px;
   width: 100%;
-  background: linear-gradient(90deg, #ff1f4d 0%, #ff6b7a 55%, #ff8a5b 100%);
+  background: linear-gradient(90deg, #075c49 0%, #0b7a61 55%, #4fbf9f 100%);
 }
 
 .sc-consent-inner {
@@ -62,8 +62,8 @@ dialog#sc-consent-banner::before {
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: #ff1f4d;
-  box-shadow: 0 0 10px rgba(255, 31, 77, 0.65);
+  background: #0b7a61;
+  box-shadow: 0 0 10px rgba(11, 122, 97, 0.45);
   flex-shrink: 0;
 }
 
@@ -72,7 +72,7 @@ dialog#sc-consent-banner::before {
   font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: #ffffff;
+  color: #17302a;
 }
 
 .sc-consent-close {
@@ -83,10 +83,10 @@ dialog#sc-consent-banner::before {
   width: 28px;
   height: 28px;
   padding: 0;
-  border: 1px solid #383838;
+  border: 1px solid #d6e7e0;
   border-radius: 8px;
-  background: #141414;
-  color: #c8cdd3;
+  background: #ffffff;
+  color: #4f625b;
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
@@ -98,18 +98,18 @@ dialog#sc-consent-banner::before {
 }
 
 .sc-consent-close:hover {
-  border-color: #666666;
-  color: #ffffff;
+  border-color: #0b7a61;
+  color: #17302a;
 }
 
 .sc-consent-desc {
   margin: 0;
   font-size: 13.5px;
-  color: #c2c6cc;
+  color: #4f625b;
 }
 
 .sc-consent-link {
-  color: #ff6b7a;
+  color: #075c49;
   text-decoration: underline;
   text-underline-offset: 2px;
   font-weight: 500;
@@ -117,7 +117,7 @@ dialog#sc-consent-banner::before {
 }
 
 .sc-consent-link:hover {
-  color: #ffffff;
+  color: #17302a;
 }
 
 .sc-consent-actions {
@@ -147,34 +147,34 @@ dialog#sc-consent-banner::before {
 }
 
 .sc-consent-btn-essential {
-  background: #242424;
-  color: #f5f5f5;
-  border: 1.5px solid #595959;
+  background: #ffffff;
+  color: #17302a;
+  border: 1.5px solid #4f625b;
 }
 
 .sc-consent-btn-essential:hover {
-  background: #2e2e2e;
-  border-color: #888888;
-  color: #ffffff;
+  background: #eaf6f1;
+  border-color: #17302a;
+  color: #17302a;
 }
 
 .sc-consent-btn-accept {
-  background: #242424;
-  color: #ffffff;
-  border: 1.5px solid #ff1f4d;
+  background: #ffffff;
+  color: #17302a;
+  border: 1.5px solid #0b7a61;
 }
 
 .sc-consent-btn-accept:hover {
-  background: #ff1f4d;
-  border-color: #ff1f4d;
-  color: #000000;
+  background: #0b7a61;
+  border-color: #0b7a61;
+  color: #ffffff;
 }
 
 .sc-consent-btn:focus-visible,
 .sc-consent-close:focus-visible,
 .sc-consent-link:focus-visible,
 .sc-cookie-settings-btn:focus-visible {
-  outline: 2px solid #ff1f4d;
+  outline: 2px solid #1d4ed8;
   outline-offset: 2px;
 }
 
@@ -188,7 +188,7 @@ dialog#sc-consent-banner::before {
   font: inherit;
   font-size: inherit;
   line-height: inherit;
-  color: var(--walspro-muted, #a7adb4);
+  color: var(--walspro-muted, #4f625b);
   cursor: pointer;
   text-decoration: none;
 }
@@ -200,7 +200,7 @@ dialog#sc-consent-banner::before {
 }
 
 .sc-cookie-settings-btn:hover {
-  color: #ffffff;
+  color: var(--walspro-ink, #17302a);
 }
 
 @media (max-width: 720px) {

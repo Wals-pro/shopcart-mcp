@@ -112,7 +112,8 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     expect(logoText).toContain('fill="#FF1F4D"');
 
     const billing = await request(app).get("/billing?lang=de").expect(200);
-    expect(billing.text).toContain("--walspro-accent:#ff1f4d");
+    expect(billing.text).toContain("--walspro-accent: var(--teal);");
+    expect(billing.text).toContain('class="sh-footer"');
   });
 
   it("is a B2C shop window: 4 nav items, product showcase, example chips, categories, deals, steps, trust; B2B only in the footer", async () => {

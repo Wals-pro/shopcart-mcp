@@ -1,11 +1,8 @@
 import type { AppConfig } from "../config.js";
 import { escapeHtml, type Lang } from "../auth/pages.js";
-import {
-  renderAnalyticsHead,
-  renderConsentBanner,
-  renderCookieSettingsFooterLink
-} from "./analytics.js";
-import { renderFaviconHeadLinks, renderShopCartWordmark, renderSparkCartSvg } from "./brand.js";
+import { renderAnalyticsHead, renderConsentBanner } from "./analytics.js";
+import { renderFaviconHeadLinks } from "./brand.js";
+import { SITE_CSS_PATH, SITE_THEME_COLOR, renderSiteFooter, renderSiteHeader } from "./site-chrome.js";
 import { getTrademarkDisclaimer } from "./platforms.js";
 
 function renderLegalShell(
@@ -19,39 +16,29 @@ function renderLegalShell(
   const otherLang = de ? "en" : "de";
   const version = encodeURIComponent(config?.version ?? "0.6.0");
   const analyticsHead = config ? renderAnalyticsHead(config, { lang, pageType: "legal" }) : "";
-  const cookieSettings = config ? renderCookieSettingsFooterLink(config, lang, { separator: " · " }) : "";
   const consentBanner = config ? renderConsentBanner(config, lang) : "";
   return `<!doctype html>
 <html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#141414">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="${SITE_THEME_COLOR}">
 ${renderFaviconHeadLinks()}
 <title>${escapeHtml(title)} — ShopCart MCP</title>
+<link rel="stylesheet" href="${SITE_CSS_PATH}?v=${version}">
 <link rel="stylesheet" href="/assets/legal.css?v=${version}">
 ${analyticsHead}
 </head>
 <body>
+<a class="skip-link" href="#main">${de ? "Zum Inhalt springen" : "Skip to content"}</a>
+${renderSiteHeader({ lang, switchHref: `${path}?lang=${otherLang}` })}
 <div class="wrap">
-  <div class="top">
-    <a class="brand" href="/?lang=${lang}">${renderSparkCartSvg({ size: 26, className: "brand-logo" })}${renderShopCartWordmark("MCP")}</a>
-    <nav class="nav">
-      <a href="/?lang=${lang}">${de ? "Startseite" : "Home"}</a>
-      <a href="${de ? "/for-merchants" : "/en/for-merchants"}">${de ? "Für Shops" : "For merchants"}</a>
-      <a href="${de ? "/check" : "/en/check"}">${de ? "Shop prüfen" : "Check store"}</a>
-      <a href="/billing?lang=${lang}">${de ? "Konto & Billing" : "Billing"}</a>
-      <a href="/privacy?lang=${lang}">${de ? "Datenschutz" : "Privacy"}</a>
-      <a href="/terms?lang=${lang}">${de ? "Nutzungsbedingungen" : "Terms"}</a>
-      <a href="${escapeHtml(path)}?lang=${otherLang}">${de ? "English" : "Deutsch"}</a>
-    </nav>
-  </div>
-  <main class="card">
+  <main id="main" class="card">
     ${bodyHtml}
   </main>
-  <p class="foot-note">ShopCart MCP · by <a href="https://wals.pro" target="_blank" rel="noopener noreferrer">wals.pro</a>${cookieSettings}</p>
 </div>
+${config ? renderSiteFooter(config, lang) : ""}
 ${consentBanner}
 </body>
 </html>`;

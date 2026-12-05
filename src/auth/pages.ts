@@ -5,6 +5,7 @@ import {
   renderCookieSettingsFooterLink
 } from "../web/analytics.js";
 import { renderFaviconHeadLinks, renderShopCartWordmark, renderSparkCartSvg } from "../web/brand.js";
+import { SITE_CSS, SITE_THEME_COLOR } from "../web/site-chrome.js";
 
 export type Lang = "de" | "en";
 
@@ -32,32 +33,7 @@ export function escapeHtml(input: string): string {
     .replace(/'/g, "&#39;");
 }
 
-export const WALSPRO_DARK_CSS = `
-:root {
-  color-scheme:dark;
-  --walspro-bg:#141414;
-  --walspro-surface:#1a1a1a;
-  --walspro-surface-2:#222222;
-  --walspro-border:#2e2e2e;
-  --walspro-border-strong:#444444;
-  --walspro-text:#f5f5f5;
-  --walspro-muted:#a3a3a3;
-  --walspro-accent:#ff1f4d;
-  --walspro-accent-hover:#ff3b63;
-  --walspro-on-accent:#000000;
-  --walspro-ok-bg: rgba(34, 197, 94, 0.14);
-  --walspro-ok-border: rgba(34, 197, 94, 0.34);
-  --walspro-ok-text: #86efac;
-  --walspro-warn-bg: rgba(245, 158, 11, 0.14);
-  --walspro-warn-border: rgba(245, 158, 11, 0.36);
-  --walspro-warn-text: #fcd34d;
-  --walspro-err-bg: rgba(255, 31, 77, 0.14);
-  --walspro-err-border: rgba(255, 31, 77, 0.42);
-  --walspro-err-text: #ff9eb2;
-  --walspro-mono: ui-monospace, "SFMono-Regular", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --walspro-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-  accent-color: var(--walspro-accent);
-}
+export const WALSPRO_AUTH_CSS = `
 *, *::before, *::after { box-sizing: border-box; }
 html { background: var(--walspro-bg); }
 body {
@@ -65,7 +41,7 @@ body {
   min-height: 100dvh;
   font-family: var(--walspro-sans);
   background:
-    radial-gradient(60% 45% at 50% 0%, rgba(255, 31, 77, 0.10), transparent 65%),
+    radial-gradient(60% 45% at 50% 0%, rgba(11, 122, 97, 0.10), transparent 65%),
     var(--walspro-bg);
   color: var(--walspro-text);
   line-height: 1.5;
@@ -84,7 +60,7 @@ body {
   border: 1px solid var(--walspro-border);
   border-radius: 16px;
   padding: 28px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 20px 50px rgba(23, 48, 42, 0.15);
   position: relative;
   overflow: hidden;
 }
@@ -123,7 +99,7 @@ body {
   flex-shrink: 0;
 }
 .brand-accent {
-  color: #ff2d59;
+  color: var(--walspro-accent-fg);
 }
 .brand-sub {
   color: var(--walspro-muted);
@@ -135,7 +111,7 @@ body {
   height: 10px;
   border-radius: 50%;
   background: var(--walspro-accent);
-  box-shadow: 0 0 12px rgba(255, 31, 77, 0.6);
+  box-shadow: 0 0 12px rgba(11, 122, 97, 0.35);
   flex-shrink: 0;
 }
 .lang {
@@ -173,13 +149,13 @@ body {
 .steps li[aria-current="step"] {
   border-color: var(--walspro-accent);
   color: var(--walspro-text);
-  background: rgba(255, 31, 77, 0.12);
+  background: rgba(11, 122, 97, 0.12);
 }
 h1 {
   font-size: 21px;
   margin: 0 0 6px;
   letter-spacing: -0.02em;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 .sub {
   font-size: 14px;
@@ -281,7 +257,7 @@ input.otp-input {
   min-height: 54px;
   padding: 10px 16px;
 }
-input::placeholder { color: #737373; }
+input::placeholder { color: var(--walspro-hint); }
 input:focus-visible,
 button:focus-visible,
 a:focus-visible {
@@ -527,11 +503,11 @@ export function renderAuthorizePage(p: AuthorizePageParams): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#141414">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="${SITE_THEME_COLOR}">
 ${renderFaviconHeadLinks()}
 <title>${escapeHtml(title)}</title>
-<style>${WALSPRO_DARK_CSS}</style>
+<style>${SITE_CSS}${WALSPRO_AUTH_CSS}</style>
 ${analyticsHead}
 </head>
 <body class="auth-body">
@@ -651,11 +627,11 @@ export function renderMagicLinkResultPage(p: MagicLinkResultPageParams): string 
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#141414">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="${SITE_THEME_COLOR}">
 ${renderFaviconHeadLinks()}
 <title>${escapeHtml(heading)} — ShopCart MCP</title>
-<style>${WALSPRO_DARK_CSS}</style>
+<style>${SITE_CSS}${WALSPRO_AUTH_CSS}</style>
 ${analyticsHead}
 </head>
 <body class="auth-body">

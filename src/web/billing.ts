@@ -15,14 +15,14 @@ import {
   ensureUserByEmail,
   normalizeEmail
 } from "../auth/email-otp.js";
-import { WALSPRO_DARK_CSS, detectLang, escapeHtml, type Lang } from "../auth/pages.js";
+import { WALSPRO_AUTH_CSS, detectLang, escapeHtml, type Lang } from "../auth/pages.js";
 import {
   buildBillingCsp,
   renderAnalyticsHead,
-  renderConsentBanner,
-  renderCookieSettingsFooterLink
+  renderConsentBanner
 } from "./analytics.js";
-import { renderFaviconHeadLinks, renderShopCartWordmark, renderSparkCartSvg } from "./brand.js";
+import { renderFaviconHeadLinks } from "./brand.js";
+import { SITE_CSS, SITE_THEME_COLOR, renderSiteFooter, renderSiteHeader } from "./site-chrome.js";
 import { extractTrustedClientKey } from "./store-check-core.js";
 import { SESSION_COOKIE } from "../auth/router.js";
 import { getBerlinDayKey, getEffectiveEntitlement, isPromoFreeProActive } from "../billing/quota.js";
@@ -75,7 +75,7 @@ async function getLoggedInUser(req: Request, store: StorageBackend): Promise<Use
 const BILLING_EXTRA_CSS = `
 .wrap {
   max-width: 560px;
-  margin: 36px auto;
+  margin: 36px auto 56px;
   padding: 0 20px;
 }
 .wrap .card {
@@ -104,7 +104,7 @@ const BILLING_EXTRA_CSS = `
   font-size: 20px;
   font-weight: 750;
   margin-block-start: 2px;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 .endpoint-mono {
   font-family: var(--walspro-mono);
@@ -130,30 +130,22 @@ function renderBillingShell(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#141414">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="${SITE_THEME_COLOR}">
 ${renderFaviconHeadLinks()}
 <title>${escapeHtml(title)} — ShopCart MCP</title>
-<style>${WALSPRO_DARK_CSS}${BILLING_EXTRA_CSS}</style>
+<style>${SITE_CSS}${WALSPRO_AUTH_CSS}${BILLING_EXTRA_CSS}</style>
 ${renderAnalyticsHead(config, { lang, pageType: "billing", promoActive })}
 </head>
 <body>
+<a class="skip-link" href="#main">${de ? "Zum Inhalt springen" : "Skip to content"}</a>
+${renderSiteHeader({ lang, switchHref: `${langHrefPath}?lang=${otherLang}` })}
 <div class="wrap">
-  <div class="top">
-    <a class="brand" href="/?lang=${lang}">${renderSparkCartSvg({ size: 24, className: "brand-logo" })}${renderShopCartWordmark("MCP")} <span class="brand-sub">by wals.pro</span></a>
-    <a class="lang" href="${escapeHtml(langHrefPath)}?lang=${otherLang}">${de ? "English" : "Deutsch"}</a>
-  </div>
-  <main>
+  <main id="main">
     ${bodyHtml}
   </main>
-  <p class="foot">
-    <a href="/?lang=${lang}">${de ? "Startseite" : "Home"}</a> ·
-    <a href="${de ? "/check" : "/en/check"}">${de ? "Shop prüfen" : "Check store"}</a> ·
-    <a href="/privacy?lang=${lang}">${de ? "Datenschutz" : "Privacy Policy"}</a> ·
-    <a href="/terms?lang=${lang}">${de ? "Nutzungsbedingungen" : "Terms"}</a> ·
-    <a href="https://wals.pro/policies/legal-notice" target="_blank" rel="noopener">${de ? "Impressum" : "Legal Notice"}</a>${renderCookieSettingsFooterLink(config, lang, { separator: " · " })}
-  </p>
 </div>
+${renderSiteFooter(config, lang)}
 ${renderConsentBanner(config, lang)}
 </body>
 </html>`;
