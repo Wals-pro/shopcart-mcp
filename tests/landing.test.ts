@@ -95,6 +95,7 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
 
     const js = await request(app).get("/assets/hero-flow.js").expect(200);
     expect(js.headers["content-type"]).toContain("application/javascript");
+    expect(js.headers["x-content-type-options"]).toBe("nosniff");
     expect(js.text).not.toContain("window.prompt");
 
     const logo = await request(app).get("/logo.svg").expect(200);
@@ -174,6 +175,13 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
 
     const cats = de.text.slice(de.text.indexOf('id="kategorien"'), de.text.indexOf('id="deals"'));
     expect(cats.match(/data-track-prompt-id="category_[a-z]+_claude"/g)).toHaveLength(6);
+
+    // Outbound prompt links send no referrer (run-68 hardening), like every other external link
+    for (const section of [chips, cats]) {
+      const anchors = section.match(/<a [^>]*target="_blank"[^>]*>/g) ?? [];
+      expect(anchors.length).toBeGreaterThan(0);
+      for (const a of anchors) expect(a).toContain('rel="noopener noreferrer"');
+    }
 
     // ChatGPT / Gemini path lands on the connect switcher in "So geht’s"
     expect(hero).toContain('href="#so-gehts">ChatGPT / Gemini</a>');

@@ -10,8 +10,6 @@ import { renderFaviconHeadLinks, renderShopCartWordmark, renderSparkCartSvg } fr
 import {
   CLAUDE_DIRECTORY_URL,
   CONNECT_SETTINGS_URLS,
-  EXAMPLE_PRICES_VERIFIED_DE,
-  EXAMPLE_PRICES_VERIFIED_EN,
   buildAiLinks,
   buildInstallLinks,
   buildJsonLd,
@@ -334,33 +332,6 @@ export function getSimScenarios(lang: Lang): SimScenario[] {
   return [snocks, kernenergie, purelei];
 }
 
-/** Shopping moments that drift along the hero wave (rendered on canvas by hero-flow.js). */
-function getHeroChips(lang: Lang): Array<{ t: string; k: "item" | "price" | "ready" | "link" }> {
-  return lang === "de"
-    ? [
-        { t: "2× SNOCKS Gr. 43–46", k: "item" },
-        { t: "Sneaker Socken · 22,49 €", k: "price" },
-        { t: "Größe verfügbar ✓", k: "ready" },
-        { t: "KERNenergie Geschenkset · 24,95 €", k: "price" },
-        { t: "Geschenk unter 50 €", k: "item" },
-        { t: "Warenkorb bereit ✓", k: "ready" },
-        { t: "PURELEI Kette · Gold", k: "item" },
-        { t: "Checkout-Link", k: "link" },
-        { t: "Black-Friday-Preis geprüft ✓", k: "ready" }
-      ]
-    : [
-        { t: "2× SNOCKS size 43–46", k: "item" },
-        { t: "SNOCKS bundle · €67.47", k: "price" },
-        { t: "Size in stock ✓", k: "ready" },
-        { t: "Allbirds Wool Runner · size 10", k: "item" },
-        { t: "Holiday gift under $50", k: "item" },
-        { t: "Cart ready ✓", k: "ready" },
-        { t: "Wool Runner NZ · $110.00", k: "price" },
-        { t: "Checkout link", k: "link" },
-        { t: "Black Friday price checked ✓", k: "ready" }
-      ];
-}
-
 function renderConnectSwitcher(config: AppConfig, lang: Lang, slot: "hero" | "demo"): string {
   const de = lang === "de";
   const mcpUrl = `${config.appOrigin}/mcp`;
@@ -458,68 +429,6 @@ function renderConnectSwitcher(config: AppConfig, lang: Lang, slot: "hero" | "de
     </div>
 
     <span class="visually-hidden" role="status" aria-live="polite" data-copy-live></span>
-  </div>`;
-}
-
-function renderSimulation(lang: Lang): string {
-  const de = lang === "de";
-  const scenarios = getSimScenarios(lang);
-  const first = scenarios[0]!;
-  const verified = de ? EXAMPLE_PRICES_VERIFIED_DE : EXAMPLE_PRICES_VERIFIED_EN;
-
-  return `<div class="media-frame media-frame-sim">
-    <div class="sim-player" id="sim-player" data-phase="3" data-sim="${escapeHtml(JSON.stringify(scenarios))}">
-      <div class="sim-chat">
-        <div class="sim-chat-head">
-          <span class="sim-avatar" aria-hidden="true">${de ? "KI" : "AI"}</span>
-          <span>${de ? "Dein KI-Assistent · mit ShopCart verbunden" : "Your AI assistant · connected to ShopCart"}</span>
-        </div>
-        <div class="sim-msg sim-msg-user" id="sim-user">${escapeHtml(first.user)}</div>
-        <ol class="sim-steps" id="sim-steps" aria-live="polite">
-          ${first.steps
-            .map(
-              (step) => `<li class="sim-step" data-state="done">
-            <span class="sim-step-icon" aria-hidden="true"></span>
-            <span class="sim-step-label">${escapeHtml(step.label)}</span>
-            <span class="sim-step-meta">${escapeHtml(step.meta)}</span>
-          </li>`
-            )
-            .join("\n          ")}
-        </ol>
-        <div class="sim-msg sim-msg-ai" id="sim-answer" data-show="true">${escapeHtml(first.answer)}</div>
-      </div>
-
-      <aside class="sim-cart" id="sim-cart" data-ready="true" aria-label="${de ? "Beispiel-Warenkorb" : "Example cart"}">
-        <div class="sim-cart-head">
-          <span class="sim-cart-title">${de ? "Dein Warenkorb" : "Your cart"}</span>
-          <span class="sim-cart-shop" id="sim-shop">${escapeHtml(first.shop)}</span>
-        </div>
-        <ul class="sim-cart-items" id="sim-items">
-          ${first.items
-            .map(
-              (item) => `<li class="sim-cart-item" data-show="true">
-            <span class="sim-cart-qty">${escapeHtml(item.qty)}</span>
-            <span class="sim-cart-info"><span class="sim-cart-name">${escapeHtml(item.name)}</span><span class="sim-cart-meta">${escapeHtml(item.variant)}</span></span>
-            <span class="sim-cart-price">${escapeHtml(item.price)}</span>
-          </li>`
-            )
-            .join("\n          ")}
-        </ul>
-        <p class="sim-cart-empty">${de ? "Dein Warenkorb füllt sich gleich …" : "Your cart is about to fill up …"}</p>
-        <div class="sim-cart-total">
-          <span>${de ? "Zwischensumme" : "Subtotal"}</span>
-          <strong id="sim-total">${escapeHtml(first.total)}</strong>
-        </div>
-        <a class="sim-cart-link" id="sim-link" href="${escapeHtml(first.cartUrl)}" target="_blank" rel="noopener noreferrer">
-          <span id="sim-link-label">${escapeHtml(first.cta)}</span><span aria-hidden="true">↗</span>
-        </a>
-        <p class="sim-cart-note">${
-          de
-            ? `Du prüfst und bezahlst selbst im Shop. Beispielpreise vom ${verified}, Preise und Verfügbarkeit können sich ändern.`
-            : `You review and pay in the store yourself. Example prices as of ${verified}; prices and availability may change.`
-        }</p>
-      </aside>
-    </div>
   </div>`;
 }
 
@@ -692,13 +601,13 @@ export function renderLandingPage(config: AppConfig, lang: Lang): string {
 
   const chipsHtml = getPromptChips(lang)
     .map(
-      (chip) => `<li><a class="chip" href="${escapeHtml(promptLink(chip.ask))}" target="_blank" rel="noopener" data-track-event="try_prompt_click" data-track-prompt-id="chip_${chip.id}_claude"><span aria-hidden="true">${chip.emoji}</span> ${escapeHtml(chip.label)}</a></li>`
+      (chip) => `<li><a class="chip" href="${escapeHtml(promptLink(chip.ask))}" target="_blank" rel="noopener noreferrer" data-track-event="try_prompt_click" data-track-prompt-id="chip_${chip.id}_claude"><span aria-hidden="true">${chip.emoji}</span> ${escapeHtml(chip.label)}</a></li>`
     )
     .join("\n          ");
 
   const categoriesHtml = getCategoryTiles(lang)
     .map(
-      (cat) => `<li><a class="cat-tile tone-${cat.tone}" href="${escapeHtml(promptLink(cat.ask))}" target="_blank" rel="noopener" data-track-event="try_prompt_click" data-track-prompt-id="category_${cat.id}_claude">
+      (cat) => `<li><a class="cat-tile tone-${cat.tone}" href="${escapeHtml(promptLink(cat.ask))}" target="_blank" rel="noopener noreferrer" data-track-event="try_prompt_click" data-track-prompt-id="category_${cat.id}_claude">
             <span class="cat-emoji" aria-hidden="true">${cat.emoji}</span>
             <strong>${escapeHtml(cat.name)}</strong>
             <span class="cat-hint">${escapeHtml(cat.hint)}</span>
