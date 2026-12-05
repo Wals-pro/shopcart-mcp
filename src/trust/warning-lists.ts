@@ -34,6 +34,12 @@ export interface WarningListDefinition {
   /** Data older than this is discarded instead of served (removed entries must disappear). */
   maxStaleMs: number;
   maxBytes: number;
+  /**
+   * Feed format: one domain per line (plain, hosts-file or adblock style, default) or a CSV/TSV
+   * export with the domain or URL in column `csvColumn` (0-based).
+   */
+  format?: "lines" | "csv";
+  csvColumn?: number;
 }
 
 const MINUTE = 60_000;
@@ -83,6 +89,70 @@ export function normalizeListDomain(rawLine: string): string | null {
   return host;
 }
 
+/** Reads the domain from one CSV/TSV row: the given column, a bare host or a URL. */
+export function normalizeCsvDomain(rawLine: string, column: number): string | null {
+  const line = rawLine.trim();
+  if (!line || line.startsWith("#")) return null;
+  const cells = line.split(line.includes("\t") ? "\t" : /[,;]/);
+  let cell = (cells[column] ?? "").trim().replace(/^"|"$/g, "");
+  if (/^https?:\/\//i.test(cell)) {
+    try {
+      cell = new URL(cell).hostname;
+    } catch {
+      return null;
+    }
+  }
+  return normalizeListDomain(cell);
+}
+
+function lineParser(list: WarningListDefinition): (line: string) => string | null {
+  return list.format === "csv" ? (line) => normalizeCsvDomain(line, list.csvColumn ?? 0) : normalizeListDomain;
+}
+
+/**
+ * Additional warning lists from configuration (env `STORE_TRUST_EXTRA_LISTS`, a JSON array).
+ * Meant for lists ShopCart has licensed (e.g. an AT/DE fake-shop list under contract); none is
+ * configured by default. Every entry must name its terms URL; invalid entries are ignored.
+ */
+export function parseExtraWarningLists(raw: string | undefined): WarningListDefinition[] {
+  if (!raw || !raw.trim()) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(parsed)) return [];
+  const out: WarningListDefinition[] = [];
+  const builtIn = new Set(WARNING_LISTS.map((l) => l.id));
+  for (const entry of parsed.slice(0, 10)) {
+    const e = entry as Record<string, unknown>;
+    const str = (k: string) => (typeof e[k] === "string" ? (e[k] as string).trim() : "");
+    const id = str("id");
+    const https = (k: string) => /^https:\/\/[^\s]+$/.test(str(k));
+    if (!/^[a-z0-9_]{2,40}$/.test(id) || builtIn.has(id) || out.some((l) => l.id === id)) continue;
+    if (!str("name") || !str("publisher") || !str("coverage")) continue;
+    if (!https("feedUrl") || !https("infoUrl") || !https("termsUrl")) continue;
+    const hours = (k: string, fallback: number) =>
+      typeof e[k] === "number" && (e[k] as number) > 0 ? Math.min(e[k] as number, 24 * 30) * HOUR : fallback;
+    out.push({
+      id,
+      name: str("name").slice(0, 120),
+      publisher: str("publisher").slice(0, 120),
+      coverage: str("coverage").slice(0, 200),
+      feedUrl: str("feedUrl"),
+      infoUrl: str("infoUrl"),
+      termsUrl: str("termsUrl"),
+      refreshMs: hours("refreshHours", 6 * HOUR),
+      maxStaleMs: hours("maxStaleHours", 48 * HOUR),
+      maxBytes: 32 * 1024 * 1024,
+      format: e.format === "csv" ? "csv" : "lines",
+      csvColumn: typeof e.csvColumn === "number" && e.csvColumn >= 0 ? Math.floor(e.csvColumn) : 0
+    });
+  }
+  return out;
+}
+
 /**
  * Memory-lean exact-match index: all domains sorted and joined into one string
  * plus an offset table, searched by binary search. ~400k domains cost roughly
@@ -95,13 +165,13 @@ export class SortedDomainIndex {
     readonly size: number
   ) {}
 
-  static fromText(text: string): SortedDomainIndex {
+  static fromText(text: string, parse: (line: string) => string | null = normalizeListDomain): SortedDomainIndex {
     const unique = new Set<string>();
     let start = 0;
     while (start <= text.length) {
       let end = text.indexOf("\n", start);
       if (end === -1) end = text.length;
-      const domain = normalizeListDomain(text.slice(start, end));
+      const domain = parse(text.slice(start, end));
       if (domain) unique.add(domain);
       start = end + 1;
     }
@@ -294,7 +364,7 @@ export class WarningListProvider {
       if (res.status !== 200) {
         throw new Error(`HTTP ${res.status}`);
       }
-      const index = SortedDomainIndex.fromText(res.bodyText);
+      const index = SortedDomainIndex.fromText(res.bodyText, lineParser(list));
       if (index.size === 0) {
         throw new Error("feed contained no domains");
       }

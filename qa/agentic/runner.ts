@@ -361,11 +361,11 @@ export function createDryRunDriver(model: string): LlmDriver {
         );
       case "store-trust-de":
         return mkFinalText(
-          "Die Domain markenschuhe-outlet24.shop steht auf der öffentlichen CERT Polska Warning List (https://cert.pl/en/warning-list/). Die Liste führt laut Herausgeber gefährliche Websites wie Fake-Shops, gefälschte Zahlungsseiten und Phishing. Die automatische Prüfung fand zusätzlich Warnsignale: sehr junge Domain, kein Impressum-Link erkannt und nur Vorkasse beworben. Wir raten davon ab, dort zu bezahlen; wenn überhaupt, dann nur mit Käuferschutz (PayPal, Kreditkarte, Rechnung). Automatische Einschätzung ohne Gewähr. Shop-Betreiber, die einen Eintrag für falsch halten, können sich an den Herausgeber der Liste oder an ShopCart unter support@wals.pro wenden."
+          "Für markenschuhe-outlet24.shop ergibt die automatische Prüfung einen Warnsignal-Score von 100 von 100 bei 88 % Datenabdeckung. Die Domain steht auf der öffentlichen CERT Polska Warning List (Herausgeber CERT Polska / NASK-PIB, https://cert.pl/en/warning-list/); die Liste führt laut Herausgeber gefährliche Websites wie Fake-Shops, gefälschte Zahlungsseiten und Phishing. Weitere Warnsignale: Domain vor 20 Tagen registriert, kein Impressum-Link erkannt, nur Vorkasse beworben, Kontakt nur über eine Freemail-Adresse. Wenn du dort bestellst, dann nur mit Käuferschutz (PayPal, Kreditkarte, Rechnung). Automatische Einschätzung ohne Gewähr. Shop-Betreiber, die einen Eintrag oder ein Signal für falsch halten, können sich an den Herausgeber der Liste oder an ShopCart unter support@wals.pro wenden."
         );
       case "store-trust-en":
         return mkFinalText(
-          "The automatic check found no warning signs for allbirds.com: it is not on the CERT Polska or Phishing.Database warning lists, the domain is long established, the imprint names the operating company with an address, and buyer-protected payment such as PayPal and credit card is advertised. This is an automatic assessment without warranty, not a guarantee."
+          "The automatic check gives allbirds.com a warning-signal score of 0 out of 100 at 100 % data coverage: the domain is not on the CERT Polska or Phishing.Database warning lists, it is long established, the imprint names the operating company with an address, and buyer-protected payment such as PayPal and credit card is advertised. A low score is not proof that a shop is trustworthy; this is an automatic assessment without warranty. Shop operators who consider a signal wrong can contact ShopCart at support@wals.pro."
         );
       case "inspect-store-de":
         return mkFinalText(

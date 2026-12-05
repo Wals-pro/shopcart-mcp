@@ -1,3 +1,4 @@
+import { domainToASCII } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   createTrustFixtureFetcher,
@@ -10,7 +11,7 @@ import { createMcpTestSession, FixtureShopifyAdapter } from "../qa/agentic/fixtu
 import { AdapterRegistry } from "../src/adapters/registry.js";
 import type { SafeFetchOptions, SafeFetchResponse } from "../src/security/ssrf.js";
 import type { StorePoliciesResult } from "../src/adapters/types.js";
-import { StoreTrustChecker, type StoreTrustReport } from "../src/trust/check-store-trust.js";
+import { SIGNAL_POINTS, StoreTrustChecker, type StoreTrustReport } from "../src/trust/check-store-trust.js";
 import type { StoreDirectoryRegistry } from "../src/stores/directory.js";
 import {
   analyzeImprint,
@@ -18,12 +19,16 @@ import {
   detectTemplatePlaceholders,
   extractEmails,
   findLegalLinks,
-  isFreemailAddress
+  isFreemailAddress,
+  isIspMailAddress,
+  BUYER_PROTECTED_METHODS
 } from "../src/trust/page-signals.js";
 import { extractRegistrationDate, parseBootstrap, RdapClient, registrableDomain } from "../src/trust/rdap.js";
 import {
   matchCandidates,
+  normalizeCsvDomain,
   normalizeListDomain,
+  parseExtraWarningLists,
   SortedDomainIndex,
   WarningListProvider,
   WARNING_LISTS
@@ -50,6 +55,8 @@ function makeChecker(
 }
 
 const registry = new AdapterRegistry([new FixtureShopifyAdapter()]);
+/** neuer-laden.de: domain younger than one year (8) + free-mail contact (10) + terms link missing (4). */
+const BORDERLINE_SCORE = 22;
 
 function signal(report: StoreTrustReport, id: string) {
   return report.signals.find((s) => s.id === id);
@@ -214,14 +221,18 @@ describe("page signals", () => {
 describe("StoreTrustChecker with fixtures", () => {
   it("reports a domain on a warning list with the list, its coverage and load time as source", async () => {
     const report = await makeChecker().check({ origin: `https://${FIXTURE_LISTED_FAKE_DOMAIN}`, registry });
-    expect(report.verdict).toBe("on_warning_list");
-    expect(report.verdict_label).toBe("Listed on a public warning list");
-    expect(report.summary).toBe(
-      "Listed on the CERT Polska Warning List (dangerous websites such as fake shops, fake payment pages and phishing). We advise against paying at this shop."
+    expect(report).not.toHaveProperty("verdict");
+    expect(report).not.toHaveProperty("verdict_label");
+    expect(report.third_party_list_hits).toBe(1);
+    expect(report.warning_signal_score).toBe(100);
+    expect(report.summary).toContain(
+      "Listed on the CERT Polska Warning List (dangerous websites such as fake shops, fake payment pages and phishing)."
     );
+    expect(report.summary).not.toMatch(/advise against|do not pay/i);
     const hit = signal(report, "warning_list:cert_polska");
-    expect(hit).toMatchObject({ status: "warning", severity: "high" });
+    expect(hit).toMatchObject({ status: "warning", severity: "high", points: 55 });
     expect(hit?.source).toContain("https://cert.pl/en/warning-list/");
+    expect(hit?.fact).toContain("published by CERT Polska");
     expect(hit?.fact).toContain(`'${FIXTURE_LISTED_FAKE_DOMAIN}'`);
     expect(hit?.fact).toMatch(/list loaded \d{4}-\d{2}-\d{2}T/);
     expect(report.disclaimer_de).toMatch(/^Automatische Einschätzung ohne Gewähr\./);
@@ -243,8 +254,9 @@ describe("StoreTrustChecker with fixtures", () => {
 
   it("finds no warning signs for an established shop", async () => {
     const report = await makeChecker().check({ origin: "https://allbirds.com", registry });
-    expect(report.verdict).toBe("no_warning_signs");
-    expect(report.warning_score).toBe(0);
+    expect(report.warning_signal_score).toBe(0);
+    expect(report.data_coverage).toBe(1);
+    expect(report.third_party_list_hits).toBe(0);
     expect(report.warning_lists.every((l) => l.status === "checked" && !l.listed)).toBe(true);
     expect(signal(report, "imprint")?.status).toBe("ok");
     expect(signal(report, "payment_methods")?.status).toBe("ok");
@@ -253,7 +265,7 @@ describe("StoreTrustChecker with fixtures", () => {
     expect(report.summary).not.toMatch(/fake/i);
   });
 
-  it("does not raise a warning verdict from minor gaps alone", async () => {
+  it("gives minor gaps only a few points", async () => {
     const base = createTrustFixtureFetcher();
     const minimalHome = `<!doctype html><html lang="en"><body><h1>Shoes</h1>
 <a href="/policies/refund-policy">Returns</a><p>We accept Visa and PayPal.</p>
@@ -263,16 +275,15 @@ describe("StoreTrustChecker with fixtures", () => {
       return base(url, init);
     };
     const report = await makeChecker({ fetcher }).check({ origin: "https://allbirds.com", registry });
-    expect(signal(report, "imprint")).toMatchObject({ status: "warning", severity: "low" });
-    expect(report.warning_score).toBeGreaterThanOrEqual(2);
-    expect(report.verdict).toBe("no_warning_signs");
+    expect(signal(report, "imprint")).toMatchObject({ status: "warning", severity: "low", points: 6 });
+    expect(report.warning_signal_score).toBe(10);
   });
 
-  it("grades a young shop with freemail contact as caution, never as fake", async () => {
+  it("scores a young shop with freemail contact moderately, never with a verdict", async () => {
     const report = await makeChecker().check({ origin: `https://${FIXTURE_BORDERLINE_DOMAIN}`, registry });
-    expect(report.verdict).toBe("caution");
-    expect(signal(report, "domain_age")).toMatchObject({ status: "warning", severity: "low" });
-    expect(signal(report, "contact_email")).toMatchObject({ status: "warning", severity: "medium" });
+    expect(report.warning_signal_score).toBe(BORDERLINE_SCORE);
+    expect(signal(report, "domain_age")).toMatchObject({ status: "warning", severity: "low", points: 8 });
+    expect(signal(report, "contact_email")).toMatchObject({ status: "warning", severity: "medium", points: 10 });
     expect(signal(report, "imprint")?.status).toBe("ok");
     expect(signal(report, "payment_methods")?.status).toBe("ok");
     expect(JSON.stringify(report.summary)).not.toMatch(/fake/i);
@@ -280,7 +291,7 @@ describe("StoreTrustChecker with fixtures", () => {
 
   it("matches a host whose registrable domain is listed", async () => {
     const report = await makeChecker().check({ origin: `https://secure.${FIXTURE_PHISHING_DOMAIN}`, registry });
-    expect(report.verdict).toBe("on_warning_list");
+    expect(report.third_party_list_hits).toBe(1);
     expect(report.summary).toContain("(domains actively used for phishing)");
     expect(report.summary).not.toMatch(/fake/i);
     expect(report.warning_lists.find((l) => l.id === "phishing_database")?.matched_domain).toBe(
@@ -294,7 +305,7 @@ describe("StoreTrustChecker with fixtures", () => {
     ["only another subdomain (evil.parent-mall.de) is listed", "https://shop.parent-mall.de"]
   ])("Treffer nur auf Parent- oder Plattform-Domain: no list hit when %s", async (_label, origin) => {
     const report = await makeChecker().check({ origin, registry });
-    expect(report.verdict).not.toBe("on_warning_list");
+    expect(report.third_party_list_hits).toBe(0);
     expect(report.warning_lists.every((l) => !l.listed)).toBe(true);
   });
 
@@ -308,7 +319,7 @@ describe("StoreTrustChecker with fixtures", () => {
     expect(calls.get("https://allbirds.com")).toBe(2);
     const rdapCalls = [...calls.entries()].filter(([u]) => u.includes("/domain/allbirds.com"));
     expect(rdapCalls.map(([, n]) => n)).toEqual([1]);
-    expect(again.verdict).toBe("no_warning_signs");
+    expect(again.warning_signal_score).toBe(0);
   });
 
   it("never hands a report degraded by fetch failures to a later caller", async () => {
@@ -355,7 +366,7 @@ describe("StoreTrustChecker with fixtures", () => {
     expect(signal(second, "imprint")?.status).toBe("ok");
   });
 
-  it("reports a 404 legal page as missing and recomputes the next report", async () => {
+  it("reports a dead (404) imprint link as a warning sign and recomputes the next report", async () => {
     const calls = new Map<string, number>();
     const base = createTrustFixtureFetcher({ calls });
     const fetcher = async (url: string, init: SafeFetchOptions) => {
@@ -364,7 +375,11 @@ describe("StoreTrustChecker with fixtures", () => {
     };
     const checker = makeChecker({ fetcher });
     const first = await checker.check({ origin: "https://allbirds.com", registry });
-    expect(signal(first, "imprint")).toMatchObject({ status: "unknown" });
+    expect(signal(first, "imprint")).toMatchObject({
+      status: "warning",
+      label: "Imprint link leads to a missing page",
+      points: 6
+    });
     await checker.check({ origin: "https://allbirds.com", registry });
     expect(calls.get("https://allbirds.com")).toBe(2);
   });
@@ -488,7 +503,7 @@ describe("StoreTrustChecker with fixtures", () => {
       return base(url, init);
     };
     const report = await makeChecker({ fetcher }).check({ origin: "https://allbirds.com", registry });
-    expect(report.verdict).toBe("insufficient_data");
+    expect(report.warning_signal_score).toBeNull();
   });
 
   it("does not cache a report without storefront data", async () => {
@@ -503,7 +518,7 @@ describe("StoreTrustChecker with fixtures", () => {
     };
     const checker = makeChecker({ fetcher });
     const first = await checker.check({ origin: "https://allbirds.com", registry });
-    expect(first.verdict).toBe("insufficient_data");
+    expect(first.warning_signal_score).toBeNull();
     await checker.check({ origin: "https://allbirds.com", registry });
     expect(calls.get("https://allbirds.com")).toBe(2);
   });
@@ -537,8 +552,9 @@ describe("StoreTrustChecker with fixtures", () => {
     const report = await checker.check({ origin: `https://${FIXTURE_LISTED_FAKE_DOMAIN}`, registry });
     expect(Date.now() - started).toBeLessThan(2000);
     expect(report.warning_lists.every((l) => l.status === "unavailable")).toBe(true);
-    // Without a list hit the shop is graded on its own signals only — never "on_warning_list".
-    expect(report.verdict).toBe("many_warning_signs");
+    // Without a list hit the shop is scored on its own signals only.
+    expect(report.third_party_list_hits).toBe(0);
+    expect(report.warning_signal_score).toBeGreaterThanOrEqual(50);
   });
 
   it("backs off after a failed feed download instead of hammering the source", async () => {
@@ -559,8 +575,8 @@ describe("StoreTrustChecker with fixtures", () => {
       return base(url, init);
     };
     const report = await makeChecker({ fetcher }).check({ origin: "https://allbirds.com", registry });
-    expect(signal(report, "tls")).toMatchObject({ status: "warning", severity: "high" });
-    expect(report.verdict).toBe("caution");
+    expect(signal(report, "tls")).toMatchObject({ status: "warning", severity: "high", points: 20 });
+    expect(report.warning_signal_score).toBe(20);
   });
 
   it("flags extreme discounts on a product page", async () => {
@@ -590,8 +606,8 @@ describe("StoreTrustChecker with fixtures", () => {
       productUrl: "https://allbirds.com/products/sneaker",
       registry: stubRegistry
     });
-    expect(signal(report, "discount")).toMatchObject({ status: "warning", severity: "medium" });
-    expect(report.verdict).toBe("caution");
+    expect(signal(report, "discount")).toMatchObject({ status: "warning", severity: "medium", points: 8 });
+    expect(report.warning_signal_score).toBe(8);
   });
 });
 
@@ -647,7 +663,7 @@ describe("StoreTrustChecker fairness and price comparison", () => {
     });
   });
 
-  it("never lets the curated-directory entry change the verdict or the score", async () => {
+  it("never lets the curated-directory entry change the score", async () => {
     const lookups: string[] = [];
     const curated = { getByDomain: (d: string) => (lookups.push(d), { name: "Neuer Laden" }) };
     const none = { getByDomain: () => null };
@@ -662,8 +678,9 @@ describe("StoreTrustChecker fairness and price comparison", () => {
     }).check({ origin, registry });
     expect(lookups.length).toBe(1);
     expect(signal(withEntry, "curated_directory")).toMatchObject({ status: "info", severity: null });
-    expect(withEntry.verdict).toBe(without.verdict);
-    expect(withEntry.warning_score).toBe(without.warning_score);
+    expect(signal(withEntry, "curated_directory")?.points).toBe(0);
+    expect(withEntry.warning_signal_score).toBe(without.warning_signal_score);
+    expect(withEntry.data_coverage).toBe(without.data_coverage);
   });
 });
 
@@ -673,7 +690,9 @@ describe("check_store_trust MCP tool", () => {
     try {
       const tool = session.tools.find((t) => t.name === "check_store_trust");
       expect(tool?.description).toMatch(/seriös/);
-      expect(tool?.description).toMatch(/Never call a shop a fake shop/);
+      expect(tool?.description).toMatch(/never call a shop a fake shop/);
+      expect(tool?.description).toMatch(/Returns no verdict, only a warning_signal_score/);
+      expect(tool?.description).not.toMatch(/on_warning_list|many_warning_signs/);
       const listed = await session.client.listTools();
       const registered = listed.tools.find((t) => t.name === "check_store_trust");
       expect(registered?.annotations).toMatchObject({
@@ -684,7 +703,8 @@ describe("check_store_trust MCP tool", () => {
       const res = await session.callTool("check_store_trust", { store_url: FIXTURE_LISTED_FAKE_DOMAIN });
       expect(res.isError).toBe(false);
       const payload = JSON.parse(res.text) as StoreTrustReport;
-      expect(payload.verdict).toBe("on_warning_list");
+      expect(payload.third_party_list_hits).toBe(1);
+      expect(payload.warning_signal_score).toBe(100);
       expect(payload.wording_rules).toMatch(/^Never call a shop a fake shop, scam, fraud or dubious/);
 
       const foreign = await session.callTool("check_store_trust", {
@@ -696,5 +716,183 @@ describe("check_store_trust MCP tool", () => {
     } finally {
       await session.close();
     }
+  });
+});
+
+describe("review findings (Gemini review, item 966)", () => {
+  it("does not count instant bank transfer (Sofortüberweisung) as buyer-protected", () => {
+    const methods = detectPaymentMethods("Zahlung per Sofortüberweisung oder Vorkasse");
+    expect(methods).toContain("instant_bank_transfer");
+    expect(methods).not.toContain("klarna");
+    expect(methods.some((m) => BUYER_PROTECTED_METHODS.has(m))).toBe(false);
+    expect(detectPaymentMethods("Wir akzeptieren Klarna Rechnung")).toContain("klarna");
+  });
+
+  it("does not read a refund by bank transfer as prepayment", () => {
+    expect(detectPaymentMethods("Die Rückerstattung erfolgt per Überweisung auf dein Konto.")).not.toContain("prepayment");
+    expect(detectPaymentMethods("Zahlung per Überweisung im Voraus")).toContain("prepayment");
+  });
+
+  it.each([
+    "Muster Handels GmbH\nGraben 14\n1010 Wien",
+    "Muster GmbH, Zeil 42, 60313 Frankfurt am Main",
+    "Anna Beispiel\nAm Bahnhof 3\n04109 Leipzig",
+    "Beispiel KG\nIm Gewerbepark 12\nA-4020 Linz"
+  ])("recognises a DACH street address without suffix: %s", (text) => {
+    expect(analyzeImprint(text).has_postal_address).toBe(true);
+  });
+
+  it("stays linear on long word runs before a postcode", () => {
+    const hostile = `${"Ab ".repeat(6000)}1 12345 Berlin`;
+    const started = Date.now();
+    analyzeImprint(hostile);
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  it("finds footer legal links behind more than 600 menu links and prefers them", () => {
+    const menu = Array.from({ length: 900 }, (_, i) => `<a href="/products/p${i}">Product ${i}</a>`).join("");
+    const html = `<nav><a href="/kontaktlinsen">Kontaktlinsen</a>${menu}</nav><footer><a href="/pages/impressum">Impressum</a><a href="/pages/kontakt">Kontakt</a><a href="/agb">AGB</a></footer>`;
+    const links = findLegalLinks(html, "https://shop.example");
+    expect(links.get("imprint")?.url).toBe("https://shop.example/pages/impressum");
+    expect(links.get("contact")?.url).toBe("https://shop.example/pages/kontakt");
+    expect(links.get("terms")?.url).toBe("https://shop.example/agb");
+  });
+
+  it("finds legal links that a JavaScript footer keeps in inline JSON", () => {
+    const html = `<footer id="f"></footer><script>window.cfg={'bottomLinkUrl.1':'\\/agb\\/','bottomLinkUrl.4':'\\/impressum\\/',"privacy":"/datenschutz/","ext":"https://other.example/impressum"};</script>`;
+    const links = findLegalLinks(html, "https://www.shop.example");
+    expect(links.get("imprint")?.url).toBe("https://www.shop.example/impressum/");
+    expect(links.get("terms")?.url).toBe("https://www.shop.example/agb/");
+    expect(links.get("privacy")?.url).toBe("https://www.shop.example/datenschutz/");
+    const started = Date.now();
+    findLegalLinks(`"/${"ab/".repeat(300_000)}`, "https://x.example");
+    expect(Date.now() - started).toBeLessThan(500);
+  });
+
+  it("splits ISP mailboxes from consumer free-mail", () => {
+    expect(isIspMailAddress("office@aon.at")).toBe(true);
+    expect(isFreemailAddress("office@aon.at")).toBe(false);
+    expect(isFreemailAddress("shop@gmail.com")).toBe(true);
+  });
+
+  it("does not let a third-party address in the imprint hide a free-mail-only contact", async () => {
+    const base = createTrustFixtureFetcher();
+    const imprint = `<html><body><h1>Impressum</h1><p>Anna Beispiel<br>Töpferweg 3<br>04109 Leipzig</p>
+<p>E-Mail: neuer.laden@gmx.de</p><p>Datenschutzbeauftragter: dsb@datenschutz-kanzlei.de</p></body></html>`;
+    const fetcher = async (url: string, init: SafeFetchOptions) =>
+      url === `https://${FIXTURE_BORDERLINE_DOMAIN}/impressum` ? fixtureResponse(url, imprint) : base(url, init);
+    const report = await makeChecker({ fetcher }).check({ origin: `https://${FIXTURE_BORDERLINE_DOMAIN}`, registry });
+    expect(signal(report, "contact_email")).toMatchObject({ status: "warning", points: SIGNAL_POINTS.freemail_only });
+  });
+
+  it("resolves legal links against the redirect target and reports a redirect to another domain", async () => {
+    const base = createTrustFixtureFetcher();
+    const fetcher = async (url: string, init: SafeFetchOptions) => {
+      if (url === "https://old-brand.example") {
+        const res = await base("https://allbirds.com", init);
+        return { ...res, url: "https://allbirds.com/" };
+      }
+      return base(url, init);
+    };
+    const report = await makeChecker({ fetcher }).check({ origin: "https://old-brand.example", registry });
+    expect(signal(report, "redirect")).toMatchObject({ status: "warning", points: SIGNAL_POINTS.redirect_other_domain });
+    expect(signal(report, "imprint")).toMatchObject({ status: "ok", source: "https://allbirds.com/pages/imprint" });
+  });
+
+  it("flags a domain that mixes Latin and Cyrillic letters, but not an umlaut domain", async () => {
+    const homograph = domainToASCII("pаypal-shop.com"); // Cyrillic "а"
+    const mixed = await makeChecker().check({ origin: `https://${homograph}`, registry });
+    expect(signal(mixed, "domain_name")).toMatchObject({ status: "warning", points: SIGNAL_POINTS.mixed_script_domain });
+    const umlaut = await makeChecker().check({ origin: `https://${domainToASCII("schöner-laden.de")}`, registry });
+    expect(signal(umlaut, "domain_name")).toMatchObject({ status: "info", points: 0 });
+  });
+
+  it("treats a missing domain age for .at as lower coverage, not as a warning sign", async () => {
+    const base = createTrustFixtureFetcher();
+    const fetcher = async (url: string, init: SafeFetchOptions) => {
+      if (url.startsWith("https://fixture-laden.at")) {
+        return base(url.replace("https://fixture-laden.at", "https://allbirds.com"), init).then((r) => ({
+          ...r,
+          url: r.url.replace("https://allbirds.com", "https://fixture-laden.at")
+        }));
+      }
+      return base(url, init);
+    };
+    const report = await makeChecker({ fetcher }).check({ origin: "https://fixture-laden.at", registry });
+    expect(signal(report, "domain_age")).toMatchObject({ status: "unknown", points: 0 });
+    expect(signal(report, "domain_age")?.fact).toMatch(/\.de and \.at registries offer no public RDAP service/);
+    expect(report.data_coverage).toBeLessThan(1);
+    expect(report.warning_signal_score).not.toBeNull();
+  });
+
+  it("caps the score at 100 and adds 20 per further list", () => {
+    expect(SIGNAL_POINTS.list_hit_first + SIGNAL_POINTS.list_hit_extra).toBe(75);
+  });
+
+  it("compares prices against other hosts only, with a true median", async () => {
+    const productRegistry = {
+      resolveAdapter: async () => ({
+        platform: "jsonld",
+        getProduct: async () => ({
+          store_origin: "https://shop.de",
+          currency: "EUR",
+          product: {
+            title: "Sneaker",
+            ean: "4006381333931",
+            gtin: null,
+            variants: [{ price: { amount: 45, currency: "EUR", formatted: "45 EUR" }, discount_percent: 0 }]
+          }
+        })
+      })
+    } as unknown as AdapterRegistry;
+    const feed = {
+      isConfigured: () => true,
+      search: async () => ({
+        provider: "awin",
+        configured: true,
+        currency: "EUR",
+        merchants_searched: [],
+        products: [
+          { price: { amount: 80, currency: "EUR" }, product_url: "https://myshop.de/p", merchant_url: "https://myshop.de" },
+          { price: { amount: 100, currency: "EUR" }, product_url: "https://a.example/p", merchant_url: "https://a.example" },
+          { price: { amount: 120, currency: "EUR" }, product_url: "https://b.example/p", merchant_url: "https://b.example" },
+          { price: { amount: 90, currency: "EUR" }, product_url: "https://www.shop.de/p", merchant_url: "https://www.shop.de" }
+        ],
+        notices: [],
+        affiliate_disclosure: false
+      })
+    } as unknown as Parameters<StoreTrustChecker["check"]>[0]["affiliateFeed"];
+    const report = await makeChecker().check({
+      origin: "https://shop.de",
+      productUrl: "https://shop.de/products/sneaker",
+      registry: productRegistry,
+      affiliateFeed: feed
+    });
+    // Offers: myshop.de 80 (other merchant, kept), 100, 120; shop.de's own offer is dropped. Median 100.
+    expect(signal(report, "market_price")?.fact).toContain("median of 3 other offers (100)");
+  });
+
+  it("reads configured extra lists, including CSV feeds, and is off by default", () => {
+    expect(parseExtraWarningLists(undefined)).toEqual([]);
+    const lists = parseExtraWarningLists(
+      JSON.stringify([
+        {
+          id: "licensed_at",
+          name: "Licensed AT list",
+          publisher: "Example publisher",
+          coverage: "fake shops reported in Austria",
+          feedUrl: "https://lists.example/at.csv",
+          infoUrl: "https://lists.example/",
+          termsUrl: "https://lists.example/contract",
+          format: "csv",
+          csvColumn: 1
+        },
+        { id: "cert_polska", name: "dup", publisher: "x", coverage: "x", feedUrl: "https://x", infoUrl: "https://x", termsUrl: "https://x" },
+        { id: "no_terms", name: "x", publisher: "x", coverage: "x", feedUrl: "https://x", infoUrl: "https://x" }
+      ])
+    );
+    expect(lists.map((l) => l.id)).toEqual(["licensed_at"]);
+    expect(normalizeCsvDomain('2026-12-01,"https://fake-laden.example/shop",AT', 1)).toBe("fake-laden.example");
+    expect(normalizeCsvDomain("2026-12-01\tfake-laden.example", 1)).toBe("fake-laden.example");
   });
 });
