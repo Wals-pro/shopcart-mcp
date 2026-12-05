@@ -185,7 +185,7 @@ const CORE_GUIDES: readonly GuideDefinition[] = [
         heading: "Datenschutz und Sicherheit: Warum Read-Only entscheidend ist",
         paragraphs: [
           "Niemand möchte, dass eine KI eigenmächtig Kreditkarten belastet oder versteckte Textanweisungen in fremden Produktbeschreibungen ausführt. ShopCart MCP löst beides auf Architekturebene.",
-          "Alle sechs Werkzeuge sind technisch als rein lesend markiert und verarbeiten weder Bestellungen noch Shop-Logins oder Zahlungsdaten. Ein eingebauter Filter bereinigt HTML und unsichtbare Steuerzeichen aus Shop-Texten (Prompt-Injection-Schutz), während DNS-gepinnte SSRF-Regeln interne Netze sperren. Der gehostete Dienst läuft in der EU (Google Cloud, europe-west1) und speichert keine Chat-Verläufe."
+          "Elf der zwölf Werkzeuge sind technisch als rein lesend markiert; create_cart_link erzeugt nur Warenkorb-Links. Keines verarbeitet Bestellungen, Shop-Logins oder Zahlungsdaten. Ein eingebauter Filter bereinigt HTML und unsichtbare Steuerzeichen aus Shop-Texten (Prompt-Injection-Schutz), während DNS-gepinnte SSRF-Regeln interne Netze sperren. Der gehostete Dienst läuft in der EU (Google Cloud, europe-west1) und speichert keine Chat-Verläufe."
         ],
         takeaway:
           "Fazit: Claude übernimmt Recherche und Warenkorb-Bau, während Datenschutz und Kaufentscheidung zu 100 % bei dir bleiben."
@@ -430,7 +430,7 @@ const CORE_GUIDES: readonly GuideDefinition[] = [
       {
         question: "Nutzt ChatGPT MCP?",
         answer:
-          "Ja. ChatGPT unterstützt Custom Remote MCP Connectors mit Streamable HTTP und OAuth 2.1. Nach dem Hinzufügen von https://shopcart.wals.pro/mcp greift ChatGPT direkt auf die sechs Read-Only-Shopping-Tools von ShopCart MCP zu."
+          "Ja. ChatGPT unterstützt Custom Remote MCP Connectors mit Streamable HTTP und OAuth 2.1. Nach dem Hinzufügen von https://shopcart.wals.pro/mcp greift ChatGPT direkt auf die 12 Shopping-Tools von ShopCart MCP zu (11 strikt read-only plus create_cart_link, das nur Warenkorb-Links erzeugt)."
       },
       {
         question: "Warum behaupten manche Suchergebnisse, ChatGPT könne keinen Warenkorb erstellen?",
@@ -717,7 +717,7 @@ const CORE_GUIDES: readonly GuideDefinition[] = [
       {
         heading: "How Claude builds a verified shopping cart in four read-only steps",
         paragraphs: [
-          "ShopCart MCP uses the open Model Context Protocol (MCP) to give Claude six focused read-only tools. Four of them form the core path to a cart; two more read sale collections and shipping and return policies on Shopify stores. Instead of scraping HTML guesses, the server reads structured catalog endpoints live and builds an official cart permalink."
+          "ShopCart MCP uses the open Model Context Protocol (MCP) to give Claude 12 focused hosted tools: 11 strictly read-only plus create_cart_link, which only builds cart links and never orders or pays. Four of them form the core path to a cart; the others find stores, compare prices, surface deals and discount codes, and read sale collections and shipping and return policies. Instead of scraping HTML guesses, the server reads structured catalog endpoints live and builds an official cart permalink."
         ],
         orderedSteps: [
           {
@@ -803,7 +803,7 @@ const CORE_GUIDES: readonly GuideDefinition[] = [
         heading: "Security and privacy: why read-only cart permalinks matter",
         paragraphs: [
           "Handing credit cards or merchant passwords to an autonomous agent creates unnecessary risk. ShopCart MCP eliminates that surface completely by stopping at the merchant's official cart page.",
-          "All six tools carry read-only MCP annotations and never submit orders, collect shipping addresses, or store chat transcripts. Under the hood, the server strips HTML and invisible Unicode characters from third-party catalog text to defend against prompt injection and enforces DNS-pinned SSRF controls. Hosted accounts run in the EU (Google Cloud europe-west1)."
+          "Eleven of the 12 tools carry read-only MCP annotations, create_cart_link only builds cart links, and none of them submit orders, collect shipping addresses, or store chat transcripts. Under the hood, the server strips HTML and invisible Unicode characters from third-party catalog text to defend against prompt injection and enforces DNS-pinned SSRF controls. Hosted accounts run in the EU (Google Cloud europe-west1)."
         ],
         takeaway:
           "Takeaway: Claude handles research and cart assembly, while privacy and final checkout remain 100 percent under your control."
@@ -1022,7 +1022,7 @@ const CORE_GUIDES: readonly GuideDefinition[] = [
       {
         heading: "Read-only architecture, EU hosting, and transparent pricing",
         paragraphs: [
-          "ShopCart MCP never stores payment cards, shipping addresses, merchant logins, or chat transcripts. All six tools are read-only, sanitized against prompt injection, and protected by DNS-pinned SSRF guards on EU infrastructure (Google Cloud europe-west1).",
+          "ShopCart MCP never stores payment cards, shipping addresses, merchant logins, or chat transcripts. 11 of its 12 tools are strictly read-only and create_cart_link only builds cart links; all are sanitized against prompt injection, and protected by DNS-pinned SSRF guards on EU infrastructure (Google Cloud europe-west1).",
           "The hosted Free tier includes 20 tool calls/day permanently with zero credit card required. Hosted Pro is €9/month (500 calls/day, cancel anytime), and the MIT open-source CLI (npx -y shopcart-mcp) is free and unlimited locally."
         ],
         takeaway:
@@ -1057,7 +1057,7 @@ const CORE_GUIDES: readonly GuideDefinition[] = [
       {
         question: "Does ChatGPT use MCP?",
         answer:
-          "Yes. ChatGPT supports custom remote MCP connectors over Streamable HTTP with OAuth 2.1. Paste https://shopcart.wals.pro/mcp into ChatGPT's connector settings and sign in to unlock all six read-only shopping tools."
+          "Yes. ChatGPT supports custom remote MCP connectors over Streamable HTTP with OAuth 2.1. Paste https://shopcart.wals.pro/mcp into ChatGPT's connector settings and sign in to unlock all 12 shopping tools (11 strictly read-only plus create_cart_link, which only builds cart links)."
       },
       {
         question: "Is AI shopping cart building with ShopCart MCP free and legit?",

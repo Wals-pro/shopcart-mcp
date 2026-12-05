@@ -65,7 +65,7 @@ describe("Instinct & Autonomous Agent support (DE/EN guides, #setup tab, /SKILL.
     );
   });
 
-  it("renders the Instinct / CLI setup tab inside #setup on both DE and EN landing pages", async () => {
+  it("keeps Instinct / CLI setup on the guide pages and links them from the consumer home page", async () => {
     const app = makeApp();
 
     for (const [lang, guidePath] of [
@@ -73,16 +73,13 @@ describe("Instinct & Autonomous Agent support (DE/EN guides, #setup tab, /SKILL.
       ["en", "/guides/instinct-shopping-cart"]
     ] as const) {
       const res = await request(app).get(`/?lang=${lang}`).expect(200);
-      expect(res.text).toContain('id="setup"');
-      expect(res.text).toContain('id="tab-instinct"');
-      expect(res.text).toContain('aria-labelledby="tab-instinct"');
-      expect(res.text).toContain("Instinct / CLI");
-      expect(res.text).toContain("npx -y shopcart-mcp inspect &#39;snocks.com&#39;");
-      expect(res.text).toContain("Open Instinct");
-      expect(res.text).toContain("MewCP");
-      expect(res.text).toContain("Agensi");
-      expect(res.text).toContain(`href="${guidePath}"`);
-      expect(res.text).toContain('href="/SKILL.md"');
+      // Item 965: developer/agent setup moved off the consumer home page.
+      expect(res.text).not.toContain('id="tab-instinct"');
+      expect(res.text).toContain(`href="/guides?lang=${lang}"`);
+
+      const guide = await request(app).get(guidePath).expect(200);
+      expect(guide.text).toContain("npx -y shopcart-mcp");
+      expect(guide.text).toContain("/SKILL.md");
     }
   });
 

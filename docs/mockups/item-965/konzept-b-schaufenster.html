@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShopCart – Konzept B: Schaufenster</title>
+<style>
+  :root {
+    --bg: #f4fbf8; --card: #ffffff; --ink: #17302a; --muted: #5d7069; --line: #dcebe5;
+    --teal: #0e9f7e; --teal-dark: #0b7f65; --peach: #ffd9c2; --lemon: #fff3b0; --lilac: #e9e1ff;
+    --sky: #d9ecff; --pink: #ffe0ea; --deal: #ff5a5f; --radius: 26px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Quicksand", "Avenir Next", "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.5; }
+  a { color: inherit; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+  header { background: #fff; border-bottom: 1px solid var(--line); }
+  .nav { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 72px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 22px; text-decoration: none; }
+  .logo-mark { width: 40px; height: 40px; border-radius: 50%; background: var(--teal); display: grid; place-items: center; color: #fff; font-size: 20px; }
+  .nav-links { display: flex; gap: 26px; font-weight: 700; color: var(--muted); }
+  .nav-links a { text-decoration: none; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px; padding: 0 28px; border-radius: 999px; font-weight: 800; font-size: 17px; text-decoration: none; border: 2px solid transparent; }
+  .btn-primary { background: var(--teal); color: #fff; box-shadow: 0 10px 24px rgba(14, 159, 126, 0.28); }
+  .btn-ghost { background: #fff; border-color: var(--line); }
+  .btn-small { min-height: 42px; padding: 0 18px; font-size: 15px; }
+
+  .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; padding: 56px 0 40px; }
+  .kicker { display: inline-block; background: var(--lemon); border-radius: 999px; padding: 6px 14px; font-weight: 800; font-size: 14px; }
+  .hero h1 { font-size: clamp(36px, 4.6vw, 58px); line-height: 1.08; margin: 16px 0 0; letter-spacing: -0.02em; }
+  .hero h1 span { color: var(--teal); }
+  .hero .lead { font-size: 19px; color: var(--muted); margin: 16px 0 0; max-width: 520px; }
+  .cta-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 26px; }
+  .free { margin-top: 14px; font-weight: 700; font-size: 15px; color: var(--muted); }
+
+  .showcase { position: relative; height: 520px; }
+  .float { position: absolute; background: #fff; border-radius: 24px; padding: 16px; width: 220px; box-shadow: 0 20px 44px rgba(23, 48, 42, 0.12); }
+  .float .img { height: 110px; border-radius: 18px; display: grid; place-items: center; font-size: 58px; }
+  .float h4 { margin: 10px 0 2px; font-size: 16px; }
+  .float .meta { font-size: 13px; color: var(--muted); }
+  .tag { display: inline-flex; align-items: baseline; gap: 8px; margin-top: 8px; }
+  .tag .now { font-weight: 900; font-size: 22px; }
+  .tag .was { color: var(--muted); text-decoration: line-through; font-size: 15px; }
+  .deal { position: absolute; top: -10px; right: -10px; background: var(--deal); color: #fff; font-weight: 900; border-radius: 999px; padding: 6px 12px; font-size: 14px; transform: rotate(8deg); }
+  .f1 { left: 2%; top: 0; transform: rotate(-2deg); } .f2 { right: 2%; top: 30px; transform: rotate(3deg); } .f3 { left: 30%; top: 262px; transform: rotate(-1deg); }
+  .cart-bubble { position: absolute; right: 0; bottom: 70px; background: var(--ink); color: #fff; border-radius: 999px; padding: 12px 18px; font-weight: 800; display: flex; gap: 10px; align-items: center; }
+  .example-note { position: absolute; left: 0; bottom: 0; font-size: 13px; color: var(--muted); }
+
+  section.block { margin-top: 64px; }
+  .block-head { display: flex; justify-content: space-between; align-items: end; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .block-head h2 { margin: 0; font-size: 30px; }
+  .block-head p { margin: 4px 0 0; color: var(--muted); }
+  .pill-ex { background: var(--lemon); border-radius: 999px; padding: 5px 12px; font-weight: 800; font-size: 13px; }
+
+  .cats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+  .cat { border-radius: var(--radius); padding: 20px 14px; text-align: center; font-weight: 800; }
+  .cat .e { font-size: 44px; display: block; margin-bottom: 8px; }
+  .cat small { display: block; font-weight: 600; color: var(--muted); font-size: 13px; margin-top: 2px; }
+
+  .deals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .dcard { background: #fff; border-radius: var(--radius); padding: 16px; border: 1.5px solid var(--line); position: relative; }
+  .dcard .img { height: 130px; border-radius: 18px; display: grid; place-items: center; font-size: 60px; }
+  .dcard h3 { margin: 12px 0 2px; font-size: 17px; }
+  .dcard .meta { font-size: 13.5px; color: var(--muted); }
+  .dcard .deal { top: 12px; right: 12px; transform: none; }
+
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .cmp { border-radius: var(--radius); padding: 24px; display: flex; gap: 18px; align-items: center; }
+  .cmp .e { font-size: 64px; }
+  .cmp h3 { margin: 0; font-size: 20px; }
+  .cmp p { margin: 4px 0 0; color: var(--muted); }
+  .cmp .price { font-size: 28px; font-weight: 900; margin-top: 6px; }
+
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .step { background: #fff; border-radius: var(--radius); padding: 24px; border: 1.5px solid var(--line); }
+  .step .e { font-size: 36px; }
+  .step h3 { margin: 10px 0 4px; }
+  .step p { margin: 0; color: var(--muted); }
+
+  .trust { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .trust div { background: #fff; border-radius: 20px; padding: 18px; border: 1.5px solid var(--line); font-weight: 700; }
+  .trust div span { display: block; font-size: 26px; }
+
+  .final { margin-top: 64px; background: var(--teal); color: #fff; border-radius: 34px; padding: 40px; text-align: center; }
+  .final h2 { margin: 0; font-size: 32px; }
+  .final p { margin: 8px 0 0; opacity: 0.9; }
+  .final .btn-primary { background: #fff; color: var(--teal-dark); }
+  .final .btn-ghost { background: transparent; border-color: rgba(255,255,255,0.6); color: #fff; }
+  .final .cta-row { justify-content: center; }
+
+  footer { margin-top: 72px; background: #fff; border-top: 1px solid var(--line); padding: 36px 0; color: var(--muted); font-size: 15px; }
+  .foot { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 24px; }
+  .foot h4 { margin: 0 0 10px; color: var(--ink); }
+  .foot a { display: block; text-decoration: none; margin: 4px 0; }
+  .mock-flag { position: fixed; right: 12px; bottom: 12px; background: var(--ink); color: #fff; font-size: 12px; padding: 6px 10px; border-radius: 8px; opacity: 0.8; }
+
+  @media (max-width: 960px) {
+    .nav-links { display: none; }
+    .hero { grid-template-columns: minmax(0, 1fr); }
+    .cats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .deals, .trust { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .compare, .steps, .foot { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 560px) {
+    .wrap { padding: 0 16px; }
+    .nav .btn { display: none; }
+    .hero { padding-top: 28px; gap: 28px; }
+    .hero .lead { font-size: 17px; }
+    .cta-row .btn { width: 100%; }
+    .showcase { height: 500px; }
+    .float { width: 168px; padding: 12px; }
+    .float .img { height: 80px; font-size: 44px; }
+    .f1 { left: 0; top: 0; } .f2 { right: 0; top: 24px; } .f3 { left: 50%; top: 232px; margin-left: -84px; }
+    .cart-bubble { right: auto; left: 50%; transform: translateX(-50%); bottom: 30px; font-size: 14px; white-space: nowrap; }
+    .cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .deals, .trust { grid-template-columns: minmax(0, 1fr); }
+    .cmp .e { font-size: 48px; }
+    .final { padding: 28px 18px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <a class="logo" href="#"><span class="logo-mark">🛍️</span>ShopCart</a>
+    <nav class="nav-links"><a href="#kategorien">Entdecken</a><a href="#deals">Deals</a><a href="#so">So geht’s</a><a href="#faq">Fragen</a></nav>
+    <a class="btn btn-primary btn-small" href="#">In Claude ausprobieren</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <span class="kicker">🛍️ Dein Einkaufshelfer im Chat</span>
+      <h1>Gute Preise finden, <span>ohne Tab-Chaos.</span></h1>
+      <p class="lead">Sag deiner KI, was du willst. Sie vergleicht Shops, zeigt Deals und Gebrauchtes und packt dir den Warenkorb.</p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="#">In Claude ausprobieren ↗</a>
+        <a class="btn btn-ghost" href="#">ChatGPT / Gemini</a>
+      </div>
+      <div class="free">Gratis: 20 Abfragen pro Tag · Du bezahlst immer selbst im Shop</div>
+    </div>
+    <div class="showcase" aria-label="Beispiel-Produkte">
+      <div class="float f1">
+        <div class="img" style="background:var(--sky)">🎧</div>
+        <h4>Kopfhörer</h4><div class="meta">Shop A · neu</div>
+        <div class="tag"><span class="now">179 €</span><span class="was">219 €</span></div>
+        <span class="deal">Deal</span>
+      </div>
+      <div class="float f2">
+        <div class="img" style="background:var(--peach)">👟</div>
+        <h4>Laufschuhe</h4><div class="meta">Shop B · Größe 42 lieferbar</div>
+        <div class="tag"><span class="now">89 €</span></div>
+      </div>
+      <div class="float f3">
+        <div class="img" style="background:var(--lilac)">📱</div>
+        <h4>Smartphone</h4><div class="meta">Refurbished · sehr gut</div>
+        <div class="tag"><span class="now">349 €</span><span class="was">neu 499 €</span></div>
+      </div>
+      <div class="cart-bubble">🛒 Warenkorb-Link fertig</div>
+      <div class="example-note">Beispiele mit frei gewählten Preisen</div>
+    </div>
+  </section>
+
+  <section class="block" id="kategorien">
+    <div class="block-head"><div><h2>Wonach suchst du?</h2><p>Tippe eine Kategorie an, deine KI übernimmt die Suche.</p></div></div>
+    <div class="cats">
+      <div class="cat" style="background:var(--sky)"><span class="e">🎧</span>Technik<small>Kopfhörer, Handys</small></div>
+      <div class="cat" style="background:var(--peach)"><span class="e">👟</span>Mode<small>Schuhe, Socken</small></div>
+      <div class="cat" style="background:var(--lemon)"><span class="e">☕</span>Küche<small>Kaffee, Geräte</small></div>
+      <div class="cat" style="background:var(--pink)"><span class="e">🎁</span>Geschenke<small>nach Budget</small></div>
+      <div class="cat" style="background:var(--lilac)"><span class="e">♻️</span>Gebraucht<small>und refurbished</small></div>
+      <div class="cat" style="background:#dff5e9"><span class="e">🧸</span>Kinder<small>Spielzeug, Bücher</small></div>
+    </div>
+  </section>
+
+  <section class="block" id="deals">
+    <div class="block-head"><div><h2>So sehen Deals aus</h2><p>Vorher-Preis, jetzt-Preis, direkt zum Shop.</p></div><span class="pill-ex">Beispiel · Preise frei gewählt</span></div>
+    <div class="deals">
+      <div class="dcard"><div class="img" style="background:var(--sky)">⌚</div><span class="deal">Deal</span><h3>Smartwatch</h3><div class="meta">Shop A · lieferbar</div><div class="tag"><span class="now">129 €</span><span class="was">159 €</span></div></div>
+      <div class="dcard"><div class="img" style="background:var(--lemon)">☕</div><span class="deal">Deal</span><h3>Siebträger-Maschine</h3><div class="meta">Shop C · lieferbar</div><div class="tag"><span class="now">299 €</span><span class="was">349 €</span></div></div>
+      <div class="dcard"><div class="img" style="background:var(--peach)">🧥</div><span class="deal">Code</span><h3>Winterjacke</h3><div class="meta">Shop D · mit Rabattcode</div><div class="tag"><span class="now">119 €</span><span class="was">139 €</span></div></div>
+      <div class="dcard"><div class="img" style="background:var(--pink)">🧸</div><h3>Kuscheltier-Set</h3><div class="meta">Shop E · Geschenk unter 30 €</div><div class="tag"><span class="now">24 €</span></div></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><div><h2>Neu oder gebraucht?</h2><p>Deine KI zeigt beides nebeneinander. Du entscheidest.</p></div><span class="pill-ex">Beispiel</span></div>
+    <div class="compare">
+      <div class="cmp" style="background:#fff;border:1.5px solid var(--line)"><span class="e">💻</span><div><h3>Laptop, neu</h3><p>Shop A · mit Garantie</p><div class="price">899 €</div></div></div>
+      <div class="cmp" style="background:var(--lilac)"><span class="e">💻</span><div><h3>Laptop, refurbished</h3><p>Refurbished-Händler · wie neu</p><div class="price">649 €</div></div></div>
+    </div>
+  </section>
+
+  <section class="block" id="so">
+    <div class="block-head"><div><h2>In drei Schritten</h2></div></div>
+    <div class="steps">
+      <div class="step"><div class="e">🔗</div><h3>Einmal verbinden</h3><p>In Claude ein Klick. ChatGPT und Gemini gehen auch.</p></div>
+      <div class="step"><div class="e">💬</div><h3>Wunsch sagen</h3><p>„Finde mir günstige Laufschuhe in 42.“</p></div>
+      <div class="step"><div class="e">🛒</div><h3>Selbst bezahlen</h3><p>Warenkorb-Link öffnen, prüfen, im Shop zahlen.</p></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="trust">
+      <div><span>⚖️</span>Neutral sortiert, kein Pay-to-Rank</div>
+      <div><span>🙋</span>Bestellen und zahlen nur du</div>
+      <div><span>🔒</span>Keine Zahlungsdaten bei uns</div>
+      <div><span>🇪🇺</span>Gehostet in der EU</div>
+    </div>
+  </section>
+
+  <section class="final">
+    <h2>Bereit für deinen ersten Preisvergleich?</h2>
+    <p>Gratis starten, 20 Abfragen pro Tag.</p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="#">In Claude ausprobieren ↗</a>
+      <a class="btn btn-ghost" href="#">ChatGPT / Gemini</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <div><strong style="color:var(--ink)">ShopCart</strong> · von wals.pro<br>Einkaufen mit Claude, ChatGPT und Gemini.</div>
+    <div><h4>Für Shops &amp; Technik</h4><a href="#">Shop prüfen</a><a href="#">Für Shops</a><a href="#">Für Entwickler</a><a href="#">Alle KI-Apps verbinden</a></div>
+    <div><h4>Rechtliches</h4><a href="#">Datenschutz</a><a href="#">AGB</a><a href="#">Impressum</a></div>
+  </div>
+</footer>
+<div class="mock-flag">Mockup Konzept B · Item 965</div>
+</body>
+</html>

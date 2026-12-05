@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /**
- * Playwright E2E & visual verification suite for the ShopCart Landingpage Connect-UX redesign
- * (Item #86 — `/` DE & `/en` EN).
+ * Playwright E2E & visual verification suite for the ShopCart consumer home page
+ * (Item #86 Connect-UX, updated for Item 965 "Schaufenster" — `/` DE & `/en` EN).
  *
  * Boots the compiled Express app on an ephemeral localhost port (zero external network calls),
  * verifies Desktop (1440x900) & Mobile (390x844 and 375x812) rendering, WAI-ARIA tabs,
  * mouse + keyboard navigation (ArrowRight/ArrowLeft/Home/End), single visible primary CTA,
+ * 4-item header nav, shop-window cards without badge overlap, tracked example chips that open
+ * Claude with a prefilled prompt, visible keyboard focus,
  * collapsed <details> disclosure, clipboard copy feedback + live region, zero console/page/CSP
  * errors, zero horizontal overflow, and saves after-screenshots to SCREENSHOT_DIR.
  *
@@ -125,6 +127,15 @@ async function startServer() {
   };
 }
 
+async function waitUntil(check, label, timeoutMs = 5000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await check()) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error(`Timed out waiting for ${label}`);
+}
+
 async function verifyLanding({
   browser,
   origin,
@@ -139,7 +150,7 @@ async function verifyLanding({
   const context = await browser.newContext({
     viewport,
     locale: lang === "de" ? "de-DE" : "en-US",
-    colorScheme: "dark",
+    colorScheme: "light",
     deviceScaleFactor: dpr
   });
   const page = await context.newPage();
@@ -203,17 +214,76 @@ async function verifyLanding({
     `${route} (${viewportName}) horizontal overflow: ${overflow.scrollWidth} > ${overflow.innerWidth}`
   );
 
+  // Item 965: B2C shop window — 4 menu items, no promo bar, no B2B links above the footer
+  assert.equal(await page.locator(".main-nav li").count(), 4, `${route} (${viewportName}) must have exactly 4 menu items`);
+  assert.equal(await page.locator(".promo-bar").count(), 0, `${route} (${viewportName}) must not render a promo bar`);
+  const b2bAboveFooter = await page.evaluate(() =>
+    [...document.querySelectorAll("header a, main a")]
+      .map((a) => a.getAttribute("href") || "")
+      .filter((href) => /^\/(en\/)?(check|for-merchants)\b/.test(href))
+  );
+  assert.deepEqual(b2bAboveFooter, [], `${route} (${viewportName}) B2B links must stay in the footer`);
+  assert(await page.locator('footer a[href$="check"]').count(), `${route} (${viewportName}) footer must link the store check`);
+
+  // "Warenkorb-Link fertig" badge and deal badges never cover card text; nothing is clipped
+  const overlaps = await page.evaluate(() => {
+    const hits = [];
+    const box = (el) => el.getBoundingClientRect();
+    const meet = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+    const cart = document.querySelector(".cart-ready");
+    for (const t of document.querySelectorAll(".showcase .prod-card h3, .showcase .prod-card p, .showcase .deal-badge")) {
+      if (meet(box(cart), box(t))) hits.push(`cart-ready/${t.textContent.trim()}`);
+    }
+    for (const badge of document.querySelectorAll(".deal-badge")) {
+      for (const t of badge.closest(".prod-card").querySelectorAll("h3, p")) {
+        if (meet(box(badge), box(t))) hits.push(`badge/${t.textContent.trim()}`);
+      }
+    }
+    for (const el of document.querySelectorAll(".showcase *, .chip, .cat-tile, .deal-card *")) {
+      const r = box(el);
+      if (r.width && (r.right > window.innerWidth + 1 || r.left < -1)) hits.push(`offscreen/${el.className}`);
+    }
+    return hits;
+  });
+  assert.deepEqual(overlaps, [], `${route} (${viewportName}) overlapping or clipped shop-window content`);
+
+  // Emoji products expose an accessible name
+  const unnamedEmoji = await page.locator('.prod-img [role="img"]:not([aria-label])').count();
+  assert.equal(unnamedEmoji, 0, `${route} (${viewportName}) emoji products need aria-label`);
+
+  // Example chips: >= 5, tracked as try_prompt_click, open Claude with a prefilled prompt
+  const chips = page.locator(".chip-list a.chip");
+  assert((await chips.count()) >= 5, `${route} (${viewportName}) expected at least 5 example chips`);
+  for (let i = 0; i < (await chips.count()); i++) {
+    const chip = chips.nth(i);
+    assert.equal(await chip.getAttribute("data-track-event"), "try_prompt_click");
+    assert.match(await chip.getAttribute("data-track-prompt-id"), /^chip_[a-z0-9_-]+_claude$/);
+    assert.match(await chip.getAttribute("href"), /^https:\/\/claude\.ai\/new\?q=/);
+  }
+
+  // Keyboard focus is visible on the first chip
+  await chips.nth(1).focus();
+  await page.keyboard.press("Shift+Tab");
+  assert.equal(await chips.first().evaluate((el) => el === document.activeElement), true);
+  const focusOutline = await chips.first().evaluate((el) => getComputedStyle(el).outlineStyle);
+  assert.notEqual(focusOutline, "none", `${route} (${viewportName}) chips need a visible focus outline`);
+
+  // Hero Claude CTA keeps the connect_ai_click hero tracking
+  const heroCta = page.locator('section.hero a[data-track-event="connect_ai_click"]');
+  assert.equal(await heroCta.getAttribute("href"), CLAUDE_DIRECTORY_URL);
+  assert.equal(await heroCta.getAttribute("data-track-location"), "hero");
+
   const switcher = page.locator("#start");
   const tabs = switcher.locator('[role="tab"]');
   const panels = switcher.locator('[role="tabpanel"]');
   assert.equal(await tabs.count(), 4, `${route} (${viewportName}) must render 4 client tabs`);
   assert.equal(await panels.count(), 4, `${route} (${viewportName}) must render 4 tabpanels`);
 
-  // Single-row tablist check (no multi-row wrapping)
-  const tabTops = await tabs.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+  // Tabs may wrap on small screens but must never leave the viewport
+  const tabRights = await tabs.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().right)));
   assert(
-    Math.max(...tabTops) - Math.min(...tabTops) <= 2,
-    `${route} (${viewportName}) tabs must stay on a single row, got tops: ${JSON.stringify(tabTops)}`
+    Math.max(...tabRights) <= viewport.width,
+    `${route} (${viewportName}) tabs must stay inside the viewport, got rights: ${JSON.stringify(tabRights)}`
   );
 
   // Default state: Claude tab active, 1 visible primary CTA, collapsed <details>, 20 calls/day
@@ -268,6 +338,7 @@ async function verifyLanding({
   if (screenshotName) {
     fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
     await page.locator("section.hero").screenshot({ path: path.join(SCREENSHOT_DIR, screenshotName) });
+    await page.locator("#so-gehts").screenshot({ path: path.join(SCREENSHOT_DIR, screenshotName.replace(".png", "-connect.png")) });
   }
 
   // Expand <details> and verify manual URL + .mcpb download link become visible
@@ -277,7 +348,7 @@ async function verifyLanding({
   assert.equal(await claudePanel.locator("#connect-hero-url-claude").isVisible(), true);
 
   if (captureSecondaryStates) {
-    await page.locator("section.hero").screenshot({
+    await page.locator("#so-gehts").screenshot({
       path: path.join(SCREENSHOT_DIR, "after-de-desktop-details-open.png")
     });
   }
@@ -305,22 +376,20 @@ async function verifyLanding({
     if (step.tab === "#connect-hero-tab-chatgpt") {
       assert((await page.locator(step.panel).innerText()).includes("In review"));
       if (captureSecondaryStates) {
-        await page.locator("section.hero").screenshot({
+        await page.locator("#so-gehts").screenshot({
           path: path.join(SCREENSHOT_DIR, "after-de-desktop-tabs-chatgpt.png")
         });
       }
       // Verify copy button feedback + accessible live region
       const copyBtn = page.locator(`${step.panel} [data-copy-target]`);
       await copyBtn.click();
-      await page.waitForFunction(
-        (sel) => document.querySelector(sel)?.getAttribute("data-copied") === "true",
-        `${step.panel} [data-copy-target]`
-      );
+      // Poll via locators: page.waitForFunction needs 'unsafe-eval', which the strict CSP blocks
+      await waitUntil(async () => (await copyBtn.getAttribute("data-copied")) === "true", "copy feedback");
       const expectedCopied = lang === "de" ? "Kopiert ✓" : "Copied ✓";
       assert.equal((await copyBtn.innerText()).trim(), expectedCopied);
-      await page.waitForFunction(
-        (expected) => document.querySelector("#start [data-copy-live]")?.textContent === expected,
-        expectedCopied
+      await waitUntil(
+        async () => (await page.locator("#start [data-copy-live]").textContent()) === expectedCopied,
+        "copy live region"
       );
     }
 

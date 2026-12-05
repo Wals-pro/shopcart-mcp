@@ -129,13 +129,13 @@ export const GEMINI_GUIDES: readonly GuideDefinition[] = [
       {
         heading: "Weg 2: Gemini CLI & Antigravity — 1-Befehl-Extension oder settings.json",
         paragraphs: [
-          "Entwicklerinnen, Entwickler und Power-User in der Gemini CLI oder Antigravity verbinden ShopCart MCP am schnellsten mit einem einzigen Befehl. Das Repository enthält das offizielle Manifest gemini-extension.json samt GEMINI.md-Arbeitsanweisung.",
+          "Entwicklerinnen, Entwickler und Power-User in der Gemini CLI oder Antigravity verbinden ShopCart MCP am schnellsten mit einem einzigen Befehl. Das Repository enthält das offizielle Manifest gemini-extension.json samt Gemini-Arbeitsanweisung (docs/gemini-user-prompt.md).",
           "Wer den Server lieber manuell in ~/.gemini/settings.json (oder projektbezogen in .gemini/settings.json) einträgt, muss eine wichtige Besonderheit der Gemini CLI beachten: Verwende immer den Schlüssel \"httpUrl\": \"https://shopcart.wals.pro/mcp\" zusammen mit \"authProviderType\": \"dynamic_discovery\". Wenn stattdessen \"url\" eingetragen wird, interpretiert die Gemini CLI den Endpunkt als veraltetes SSE und die Verbindung schlägt fehl."
         ],
         orderedSteps: [
           {
             lead: "Option A — 1-Befehl GitHub-Extension:",
-            text: "Führe gemini extensions install https://github.com/Wals-pro/shopcart-mcp im Terminal aus. Damit werden Remote-MCP-Server und GEMINI.md automatisch eingerichtet."
+            text: "Führe gemini extensions install https://github.com/Wals-pro/shopcart-mcp im Terminal aus. Damit werden Remote-MCP-Server und die Gemini-Nutzungsanleitung automatisch eingerichtet."
           },
           {
             lead: "Option B — Direkter CLI-Befehl:",
@@ -247,7 +247,7 @@ export const GEMINI_GUIDES: readonly GuideDefinition[] = [
       {
         question: "Kann Google Gemini über ShopCart MCP automatisch bestellen oder bezahlen?",
         answer:
-          "Nein. Alle sechs Werkzeuge von ShopCart MCP sind strikt read-only. Gemini prüft Produkte, Varianten, Preise und Versandregeln und übergibt dir einen geprüften Warenkorb- oder Produktlink. Du prüfst alles selbst im Browser und bezahlst direkt beim Online-Shop."
+          "Nein. Elf der zwölf Werkzeuge von ShopCart MCP sind strikt read-only, und create_cart_link erzeugt nur Warenkorb-Links, ohne zu bestellen oder zu bezahlen. Gemini prüft Produkte, Varianten, Preise und Versandregeln und übergibt dir einen geprüften Warenkorb- oder Produktlink. Du prüfst alles selbst im Browser und bezahlst direkt beim Online-Shop."
       },
       {
         question: "In welchen Online-Shops kann Google Gemini Warenkörbe bauen?",
@@ -397,13 +397,13 @@ export const GEMINI_GUIDES: readonly GuideDefinition[] = [
       {
         heading: "Path 2: Gemini CLI & Antigravity (1-Command Extension or settings.json)",
         paragraphs: [
-          "If you use Gemini CLI or Antigravity, you can install ShopCart MCP in a single command. The GitHub repository ships a valid gemini-extension.json manifest alongside a tailored GEMINI.md shopping workflow guide.",
+          "If you use Gemini CLI or Antigravity, you can install ShopCart MCP in a single command. The GitHub repository ships a valid gemini-extension.json manifest alongside a tailored shopping workflow guide (docs/gemini-user-prompt.md).",
           "If you prefer manual configuration in ~/.gemini/settings.json (or project-local .gemini/settings.json), remember one critical detail: always use \"httpUrl\": \"https://shopcart.wals.pro/mcp\" and \"authProviderType\": \"dynamic_discovery\". Do not use \"url\" — Gemini CLI treats \"url\" as legacy SSE and will fail to connect."
         ],
         orderedSteps: [
           {
             lead: "Option A — 1-command GitHub extension:",
-            text: "Run gemini extensions install https://github.com/Wals-pro/shopcart-mcp in your terminal to install both the remote MCP server and GEMINI.md automatically."
+            text: "Run gemini extensions install https://github.com/Wals-pro/shopcart-mcp in your terminal to install both the remote MCP server and the Gemini usage instructions automatically."
           },
           {
             lead: "Option B — Direct CLI registration:",
@@ -515,7 +515,7 @@ export const GEMINI_GUIDES: readonly GuideDefinition[] = [
       {
         question: "Can Google Gemini place orders or charge my card automatically?",
         answer:
-          "No. All six tools in ShopCart MCP are strictly read-only. Gemini checks live stock, sizes, prices, and policies and hands you a verified cart or product link so you review and pay directly on the store's own website."
+          "No. Eleven of the 12 tools in ShopCart MCP are strictly read-only, and create_cart_link only builds cart links without ordering or paying. Gemini checks live stock, sizes, prices, and policies and hands you a verified cart or product link so you review and pay directly on the store's own website."
       },
       {
         question: "Which online stores work with Google Gemini and ShopCart MCP?",

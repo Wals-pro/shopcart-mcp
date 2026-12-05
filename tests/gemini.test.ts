@@ -493,8 +493,8 @@ describe("Google Gemini OAuth 2.1 (CIMD, Enterprise, CLI Loopback) & Streamable 
   });
 });
 
-describe("Gemini CLI Extension manifest (gemini-extension.json) & GEMINI.md", () => {
-  it("validates gemini-extension.json schema, package.json version sync, httpUrl (never url), and GEMINI.md", () => {
+describe("Gemini CLI Extension manifest (gemini-extension.json) & docs/gemini-user-prompt.md", () => {
+  it("validates gemini-extension.json schema, package.json version sync, httpUrl (never url), and the context file", () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "package.json"), "utf8")) as {
       version: string;
       keywords: string[];
@@ -519,7 +519,7 @@ describe("Gemini CLI Extension manifest (gemini-extension.json) & GEMINI.md", ()
     expect(ext.name).toBe("shopcart-mcp");
     expect(ext.version).toBe(pkg.version);
     expect(ext.description.length).toBeGreaterThan(20);
-    expect(ext.contextFileName).toBe("GEMINI.md");
+    expect(ext.contextFileName).toBe("docs/gemini-user-prompt.md");
     expect(ext.mcpServers.shopcart.httpUrl).toBe("https://shopcart.wals.pro/mcp");
     expect(ext.mcpServers.shopcart.url).toBeUndefined();
     expect(ext.mcpServers.shopcart.authProviderType).toBe("dynamic_discovery");
