@@ -10,6 +10,7 @@ export type ScenarioCategory =
   | "discovery"
   | "multistep-cart"
   | "policies"
+  | "trust"
   | "inspect"
   | "collections"
   | "visual"

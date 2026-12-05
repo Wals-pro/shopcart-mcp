@@ -30,6 +30,8 @@ import { loadAttributionConfig } from "../../src/attribution/links.js";
 import { loadComparisonConfig } from "../../src/comparison/deep-links.js";
 import { createShopcartMcpServer } from "../../src/mcp/create-server.js";
 import type { AnthropicToolDefinition } from "./types.js";
+import { StoreTrustChecker } from "../../src/trust/check-store-trust.js";
+import { createTrustFixtureFetcher } from "./trust-fixtures.js";
 
 function money(amount: number, currency: string): Money {
   const rounded = Math.round(amount * 100) / 100;
@@ -920,6 +922,7 @@ export async function createMcpTestSession(): Promise<McpTestSession> {
     comparison: loadComparisonConfig({}),
     affiliateFeed: createUnconfiguredAffiliateFeed(),
     awinPromotions: createUnconfiguredAwinPromotions(),
+    storeTrust: new StoreTrustChecker({ fetcher: createTrustFixtureFetcher() }),
     thumbnailFetcher: async (url) => ({
       status: 404,
       url,

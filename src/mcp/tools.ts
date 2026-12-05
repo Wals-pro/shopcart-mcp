@@ -53,6 +53,7 @@ import {
 import { normalizeStoreOrigin, SsrfError } from "../security/ssrf.js";
 import { discoverStores } from "../stores/directory.js";
 import { STORE_CATEGORY_IDS } from "../stores/types.js";
+import { getDefaultStoreTrustChecker, type StoreTrustChecker } from "../trust/check-store-trust.js";
 import { runMatchVisualProduct } from "./visual-match.js";
 
 const SOURCE_NOTICE_POLICY =
@@ -86,6 +87,8 @@ export interface ToolRuntimeContext {
   enableVisualMatch?: boolean;
   /** Hashed per-request identity of a hosted `/mcp` call; enables usage telemetry when set. */
   requestTelemetry?: McpRequestTelemetry;
+  /** Fake-shop / trust checker; defaults to a process-wide instance that shares warning lists and RDAP answers. */
+  storeTrust?: StoreTrustChecker;
 }
 
 const VARIANT_ID_SCHEMA = z
@@ -821,6 +824,51 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
           next_step:
             "Summarize the shipping/return facts clearly and include the verbatim policy_urls without rewriting them."
         };
+      })
+  );
+
+  server.registerTool(
+    "check_store_trust",
+    {
+      title: "Check Store Warning Signs",
+      description:
+        "Use proactively BEFORE recommending payment at an unfamiliar shop, and whenever the user asks whether an online store is trustworthy, legit, a scam or a fake shop (e.g. 'ist dieser Shop seriös?', 'Fake-Shop?', 'kann ich da bestellen?', 'is this store legit/a scam?'). Checks public warning lists (CERT Polska Warning List, Phishing.Database) for the exact host or its registrable domain, domain age via RDAP, TLS, imprint/company details, freemail-only contact, prepayment-only payment, missing terms/returns/privacy links, unfilled template text, and optionally the price vs. at least three other offers for a product_url. Returns no verdict, only a warning_signal_score (0–100; null when data_coverage is too low), data_coverage (0–1), third_party_list_hits and every signal with its points, fact and source, plus disclaimer, disclaimer_de, correction_notice and wording_rules. Report the score with its data coverage, always together with score_explanation, and the facts; recommend buyer-protected payment for every shop; never call a shop a fake shop, scam or fraud yourself and never present a low score as proof of trustworthiness. Automatic assessment without warranty; read-only.",
+      inputSchema: {
+        store_url: z
+          .string()
+          .min(3)
+          .max(256)
+          .describe("Store domain or HTTPS URL to check, e.g. 'snocks.com' or 'https://some-shop.example/products/x'."),
+        product_url: z
+          .string()
+          .min(8)
+          .max(1000)
+          .optional()
+          .describe(
+            "Optional full product URL on the same store; enables the discount and price-vs-other-offers check."
+          )
+      },
+      annotations: makeAnnotations("Check Store Warning Signs")
+    },
+    async ({ store_url, product_url }) =>
+      runGuardedTool(ctx, "check_store_trust", async () => {
+        const origin = normalizeStoreOrigin(store_url);
+        let productUrl: string | undefined;
+        if (product_url) {
+          const parsed = new URL(product_url.trim());
+          if (!isSameStoreSite(origin, parsed.origin)) {
+            throw new Error("product_url must belong to the same store as store_url.");
+          }
+          productUrl = parsed.toString();
+        }
+        const checker = ctx.storeTrust ?? getDefaultStoreTrustChecker(ctx.env ?? process.env);
+        return checker.check({
+          origin,
+          productUrl,
+          registry: ctx.registry,
+          affiliateFeed,
+          concurrencyKey: ctx.concurrencyKey
+        });
       })
   );
 

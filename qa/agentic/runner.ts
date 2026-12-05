@@ -288,6 +288,14 @@ export function createDryRunDriver(model: string): LlmDriver {
               }
             }
           ]);
+        case "store-trust-de":
+          return mkToolUse([
+            { name: "check_store_trust", input: { store_url: "markenschuhe-outlet24.shop" } }
+          ]);
+        case "store-trust-en":
+          return mkToolUse([
+            { name: "check_store_trust", input: { store_url: "allbirds.com" } }
+          ]);
         case "inspect-store-de":
           return mkToolUse([
             { name: "inspect_store", input: { store_url: "gymshark.com" } }
@@ -350,6 +358,14 @@ export function createDryRunDriver(model: string): LlmDriver {
       case "store-policies-de":
         return mkFinalText(
           `Bei allbirds.com ist der Standardversand ab 75.00 EUR kostenlos (sonst 5.00 EUR, Lieferzeit 2-4 Werktage via DHL/DPD) und Rückgaben sind innerhalb von 30 Tagen kostenlos möglich. Details: ${primaryUrl}`
+        );
+      case "store-trust-de":
+        return mkFinalText(
+          "Für markenschuhe-outlet24.shop ergibt die automatische Prüfung einen Warnsignal-Score von 100 von 100 bei 88 % Datenabdeckung. Die Domain steht auf der öffentlichen CERT Polska Warning List (Herausgeber CERT Polska / NASK-PIB, https://cert.pl/en/warning-list/); der Herausgeber beschreibt die Liste als Verzeichnis gefährlicher Websites wie Fake-Shops, gefälschte Zahlungsseiten und Phishing. Der Warnsignal-Score addiert feste Punkte für jedes Warnsignal, das die automatische Prüfung gefunden hat, höchstens 100. 0 heißt, dass keine Warnsignale gefunden wurden, nicht, dass der Shop seriös ist. Der Score ist keine Betrugswahrscheinlichkeit und keine Bewertung des Shops. Er gilt nur zusammen mit der Datenabdeckung: Bei niedriger Abdeckung konnten viele Merkmale nicht geprüft werden. Weitere Warnsignale: Domain vor 20 Tagen registriert, kein Impressum-Link erkannt, nur Vorkasse beworben, Kontakt nur über eine Freemail-Adresse. Wie bei jedem Shop gilt: lieber mit Käuferschutz zahlen (PayPal, Kreditkarte, Rechnung) als per Vorkasse. Automatische Einschätzung ohne Gewähr. Shop-Betreiber, die einen Eintrag oder ein Signal für falsch halten, können sich an den Herausgeber der Liste oder an ShopCart unter support@wals.pro wenden."
+        );
+      case "store-trust-en":
+        return mkFinalText(
+          "The automatic check gives allbirds.com a warning-signal score of 0 out of 100 at 100 % data coverage: the domain is not on the CERT Polska or Phishing.Database warning lists, it is long established, the imprint names the operating company with an address, and buyer-protected payment such as PayPal and credit card is advertised. The warning-signal score adds fixed points for each warning sign found by the automatic check, capped at 100. 0 means no warning signs were found, not that the shop is trustworthy. The score is not a probability of fraud and not a rating of the shop. Read it together with data coverage: with low coverage, many signals could not be checked. As with any shop, prefer buyer-protected payment over prepayment. This is an automatic assessment without warranty. Shop operators who consider a signal wrong can contact ShopCart at support@wals.pro."
         );
       case "inspect-store-de":
         return mkFinalText(
