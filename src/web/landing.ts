@@ -523,25 +523,154 @@ function renderSimulation(lang: Lang): string {
   </div>`;
 }
 
+// ---------------------------------------------------------------------------
+// Item 965 – Konzept B "Schaufenster": consumer-first home page content.
+// All prices are illustrative examples and are labelled as such on the page.
+// ---------------------------------------------------------------------------
+
+interface ShowcaseItem {
+  emoji: string;
+  name: string;
+  meta: string;
+  price: string;
+  was?: string;
+  wasLabel?: string;
+  badge?: string;
+  tone: string;
+}
+
+export function getShowcaseItems(lang: Lang): ShowcaseItem[] {
+  return lang === "de"
+    ? [
+        { emoji: "🎧", name: "Kopfhörer", meta: "Shop A · neu", price: "179 €", was: "219 €", wasLabel: "vorher 219 €", badge: "Deal", tone: "sky" },
+        { emoji: "👟", name: "Laufschuhe", meta: "Shop B · Größe 42 lieferbar", price: "89 €", tone: "peach" },
+        { emoji: "📱", name: "Smartphone", meta: "Refurbished · sehr gut", price: "349 €", was: "neu 499 €", wasLabel: "neu 499 €", tone: "lilac" }
+      ]
+    : [
+        { emoji: "🎧", name: "Headphones", meta: "Store A · new", price: "€179", was: "€219", wasLabel: "was €219", badge: "Deal", tone: "sky" },
+        { emoji: "👟", name: "Running shoes", meta: "Store B · size 9 in stock", price: "€89", tone: "peach" },
+        { emoji: "📱", name: "Smartphone", meta: "Refurbished · very good", price: "€349", was: "new €499", wasLabel: "new €499", tone: "lilac" }
+      ];
+}
+
+interface PromptChip {
+  id: string;
+  emoji: string;
+  label: string;
+  ask: string;
+}
+
+export function getPromptChips(lang: Lang): PromptChip[] {
+  return lang === "de"
+    ? [
+        { id: "cheapest_headphones", emoji: "🎧", label: "Günstigste Kopfhörer mit Noise Cancelling", ask: "Finde mir die günstigsten Over-Ear-Kopfhörer mit Noise Cancelling und vergleiche die Preise in mehreren Shops." },
+        { id: "used_or_new", emoji: "♻️", label: "Handy gebraucht oder neu?", ask: "Ich will ein neues Smartphone. Vergleiche den Neupreis mit gebrauchten und refurbished Angeboten. Was lohnt sich mehr?" },
+        { id: "discount_code", emoji: "🏷️", label: "Gibt’s einen Rabattcode?", ask: "Gibt es für meinen Lieblingsshop gerade einen Rabattcode oder eine Aktion? Frag mich zuerst, welcher Shop es ist." },
+        { id: "gift_budget", emoji: "🎁", label: "Geschenk unter 30 €", ask: "Finde mir drei lieferbare Geschenkideen unter 30 € und leg meinen Favoriten in einen Warenkorb." },
+        { id: "shoes_on_sale", emoji: "👟", label: "Laufschuhe im Angebot", ask: "Welche Laufschuhe sind gerade im Angebot? Zeig mir Preis, Ersparnis und lieferbare Größen." },
+        { id: "coffee_machine", emoji: "☕", label: "Beste Kaffeemaschine bis 300 €", ask: "Welche Kaffeemaschine bis 300 € ist gerade gut im Preis? Vergleiche ein paar Shops." }
+      ]
+    : [
+        { id: "cheapest_headphones", emoji: "🎧", label: "Cheapest noise-cancelling headphones", ask: "Find me the cheapest over-ear noise-cancelling headphones and compare prices across several stores." },
+        { id: "used_or_new", emoji: "♻️", label: "Phone: used or new?", ask: "I want a new smartphone. Compare the new price with used and refurbished offers. Which is the better deal?" },
+        { id: "discount_code", emoji: "🏷️", label: "Any discount code?", ask: "Is there a discount code or promotion at my favorite store right now? Ask me which store first." },
+        { id: "gift_budget", emoji: "🎁", label: "Gift under €30", ask: "Find me three in-stock gift ideas under €30 and put my favorite in a cart." },
+        { id: "shoes_on_sale", emoji: "👟", label: "Running shoes on sale", ask: "Which running shoes are on sale right now? Show me price, savings, and sizes in stock." },
+        { id: "coffee_machine", emoji: "☕", label: "Best coffee machine under €300", ask: "Which coffee machine under €300 is well priced right now? Compare a few stores." }
+      ];
+}
+
+interface CategoryTile {
+  id: string;
+  emoji: string;
+  name: string;
+  hint: string;
+  tone: string;
+  ask: string;
+}
+
+export function getCategoryTiles(lang: Lang): CategoryTile[] {
+  return lang === "de"
+    ? [
+        { id: "tech", emoji: "🎧", name: "Technik", hint: "Kopfhörer, Handys", tone: "sky", ask: "Ich suche Technik, zum Beispiel Kopfhörer oder ein Handy. Frag mich kurz nach meinem Wunsch und vergleiche dann die Preise." },
+        { id: "fashion", emoji: "👟", name: "Mode", hint: "Schuhe, Socken", tone: "peach", ask: "Ich suche Schuhe oder Kleidung. Frag mich nach Größe und Budget und zeig mir lieferbare Angebote." },
+        { id: "kitchen", emoji: "☕", name: "Küche", hint: "Kaffee, Geräte", tone: "lemon", ask: "Ich suche etwas für die Küche, zum Beispiel eine Kaffeemaschine. Frag mich nach dem Budget und vergleiche die Preise." },
+        { id: "gifts", emoji: "🎁", name: "Geschenke", hint: "nach Budget", tone: "pink", ask: "Ich suche ein Geschenk. Frag mich nach Anlass und Budget und schlag mir lieferbare Ideen vor." },
+        { id: "secondhand", emoji: "♻️", name: "Gebraucht", hint: "und refurbished", tone: "lilac", ask: "Ich möchte gebraucht oder refurbished kaufen. Frag mich, was ich suche, und vergleiche mit dem Neupreis." },
+        { id: "kids", emoji: "🧸", name: "Kinder", hint: "Spielzeug, Bücher", tone: "mint", ask: "Ich suche etwas für Kinder, zum Beispiel Spielzeug oder Bücher. Frag mich nach Alter und Budget." }
+      ]
+    : [
+        { id: "tech", emoji: "🎧", name: "Tech", hint: "Headphones, phones", tone: "sky", ask: "I'm looking for tech, like headphones or a phone. Ask me what I want, then compare prices." },
+        { id: "fashion", emoji: "👟", name: "Fashion", hint: "Shoes, socks", tone: "peach", ask: "I'm looking for shoes or clothes. Ask me my size and budget, then show me offers in stock." },
+        { id: "kitchen", emoji: "☕", name: "Kitchen", hint: "Coffee, appliances", tone: "lemon", ask: "I'm looking for something for the kitchen, like a coffee machine. Ask me my budget, then compare prices." },
+        { id: "gifts", emoji: "🎁", name: "Gifts", hint: "by budget", tone: "pink", ask: "I'm looking for a gift. Ask me the occasion and budget, then suggest ideas that are in stock." },
+        { id: "secondhand", emoji: "♻️", name: "Secondhand", hint: "and refurbished", tone: "lilac", ask: "I'd like to buy used or refurbished. Ask me what I'm after and compare it with the new price." },
+        { id: "kids", emoji: "🧸", name: "Kids", hint: "Toys, books", tone: "mint", ask: "I'm looking for something for kids, like toys or books. Ask me their age and my budget." }
+      ];
+}
+
+interface DealCard {
+  emoji: string;
+  name: string;
+  meta: string;
+  price: string;
+  was?: string;
+  wasLabel?: string;
+  badge?: string;
+  tone: string;
+}
+
+export function getDealCards(lang: Lang): DealCard[] {
+  return lang === "de"
+    ? [
+        { emoji: "⌚", name: "Smartwatch", meta: "Shop A · lieferbar", price: "129 €", was: "159 €", wasLabel: "vorher 159 €", badge: "Deal", tone: "sky" },
+        { emoji: "☕", name: "Siebträger-Maschine", meta: "Shop C · lieferbar", price: "299 €", was: "349 €", wasLabel: "vorher 349 €", badge: "Deal", tone: "lemon" },
+        { emoji: "🧥", name: "Winterjacke", meta: "Shop D · mit Rabattcode", price: "119 €", was: "139 €", wasLabel: "vorher 139 €", badge: "Code", tone: "peach" },
+        { emoji: "🧸", name: "Kuscheltier-Set", meta: "Shop E · Geschenk unter 30 €", price: "24 €", tone: "pink" }
+      ]
+    : [
+        { emoji: "⌚", name: "Smartwatch", meta: "Store A · in stock", price: "€129", was: "€159", wasLabel: "was €159", badge: "Deal", tone: "sky" },
+        { emoji: "☕", name: "Espresso machine", meta: "Store C · in stock", price: "€299", was: "€349", wasLabel: "was €349", badge: "Deal", tone: "lemon" },
+        { emoji: "🧥", name: "Winter jacket", meta: "Store D · with discount code", price: "€119", was: "€139", wasLabel: "was €139", badge: "Code", tone: "peach" },
+        { emoji: "🧸", name: "Plush toy set", meta: "Store E · gift under €30", price: "€24", tone: "pink" }
+      ];
+}
+
+function renderPriceTag(price: string, was?: string, wasLabel?: string): string {
+  return `<p class="tag"><span class="tag-now">${escapeHtml(price)}</span>${
+    was ? ` <del class="tag-was" aria-label="${escapeHtml(wasLabel ?? was)}">${escapeHtml(was)}</del>` : ""
+  }</p>`;
+}
+
+function renderProductCard(
+  item: { emoji: string; name: string; meta: string; price: string; was?: string; wasLabel?: string; badge?: string; tone: string },
+  cls: string
+): string {
+  return `<article class="${cls}">
+          <div class="prod-img tone-${item.tone}"><span role="img" aria-label="${escapeHtml(item.name)}">${item.emoji}</span></div>
+          ${item.badge ? `<span class="deal-badge">${escapeHtml(item.badge)}</span>` : ""}
+          <h3>${escapeHtml(item.name)}</h3>
+          <p class="prod-meta">${escapeHtml(item.meta)}</p>
+          ${renderPriceTag(item.price, item.was, item.wasLabel)}
+        </article>`;
+}
+
+
 export function renderLandingPage(config: AppConfig, lang: Lang): string {
   const de = lang === "de";
   const origin = config.appOrigin;
-  const mcpUrl = `${origin}/mcp`;
   const promoActive = isPromoFreeProActive(config);
   const promoEnd = formatPromoEnd(config, lang);
   const promoEndShort = de ? promoEnd.replace(/\.\d{4}$/, ".") : promoEnd.replace(/,\s*\d{4}$/, "");
   const otherLang = de ? "en" : "de";
-  const demoMedia = resolveDemoMedia(config, lang);
-  const defaultAspect = demoMedia.kind === "simulation" ? "16:9" : demoMedia.defaultAspect;
-  const hasExternalVideo = demoMedia.kind !== "simulation";
   const assetVersion = encodeURIComponent(config.version);
   const pageUrl = `${origin}/?lang=${lang}`;
+  const freeLimit = config.freeDailyLimit;
+  const cookieLink = renderCookieSettingsFooterLink(config, lang);
 
   const faq = getFaq(config, lang);
-  const howTo = getHowTo(lang);
-  const useCases = getUseCases(lang);
-  const scenarios = getSimScenarios(lang);
   const promptHead = startPromptHead(config, lang);
+  const guidesHref = `/guides?lang=${lang}`;
 
   const title = de
     ? "ShopCart – KI Shopping Assistent für Claude, ChatGPT & Gemini"
@@ -551,167 +680,65 @@ export function renderLandingPage(config: AppConfig, lang: Lang): string {
     ? "Sag Claude, ChatGPT oder Google Gemini, was du suchst: ShopCart findet echte Produkte, Größen und Preise in Online-Shops und liefert einen Warenkorb-Link."
     : "Tell Claude, ChatGPT, or Google Gemini what you need: ShopCart verifies live prices and stock in online stores and returns a ready-to-review cart link.";
 
-  const cursorSnippet = JSON.stringify({ mcpServers: { shopcart: { url: mcpUrl } } }, null, 2);
-  const localSnippet = JSON.stringify(
-    { mcpServers: { shopcart: { command: "npx", args: ["-y", "shopcart-mcp"] } } },
-    null,
-    2
-  );
-  const claudeCodeCmd = `claude mcp add --transport http shopcart ${mcpUrl}`;
-  const geminiExtCmd = `gemini extensions install ${config.repoUrl}`;
-  const geminiCliCmd = `gemini mcp add --transport http --scope user shopcart ${mcpUrl}`;
-  const geminiSettingsSnippet = JSON.stringify(
-    {
-      mcpServers: {
-        shopcart: {
-          httpUrl: mcpUrl,
-          authProviderType: "dynamic_discovery"
-        }
-      }
-    },
-    null,
-    2
-  );
-  const geminiGuidePath = de ? "/guides/gemini-warenkorb-erstellen" : "/guides/gemini-shopping-cart";
-  const skillUrl = `${origin}/SKILL.md`;
-  const instinctGuidePath = de
-    ? "/guides/instinct-warenkorb-erstellen"
-    : "/guides/instinct-shopping-cart";
-  const instinctCliSnippet = [
-    "npx -y shopcart-mcp inspect 'snocks.com'",
-    "npx -y shopcart-mcp search 'snocks.com' 'socken' --limit 3 --available",
-    "npx -y shopcart-mcp product 'snocks.com' '<handle>'",
-    "npx -y shopcart-mcp cart 'snocks.com' '<variantId>:1'"
-  ].join("\n");
-  const instinctPromptSnippet = de
-    ? `Lies ${skillUrl} und nutze die ShopCart One-Shot CLI (npx -y shopcart-mcp). Suche mir bei snocks.com 2x weiße Sneaker-Socken in Gr. 43-46 und schick mir den fertigen /cart/-Link — nicht selbst bestellen.`
-    : `Read ${skillUrl} and use the ShopCart One-Shot CLI (npx -y shopcart-mcp). Search snocks.com for 2x white sneaker socks in size 43-46 and text me back the verified /cart/ link — do not place an order.`;
-  const installLinks = buildInstallLinks(config);
-  const copyLabel = de ? "Kopieren" : "Copy";
-  const copiedLabel = de ? "Kopiert ✓" : "Copied ✓";
+  const claudeCta = (location: "hero", label: string, cls: string) =>
+    `<a class="${cls}" href="${CLAUDE_DIRECTORY_URL}" target="_blank" rel="noopener noreferrer" data-track-event="connect_ai_click" data-track-client="claude" data-track-location="${location}">${label} <span aria-hidden="true">↗</span></a>`;
 
-  const demoViewportHtml =
-    demoMedia.kind === "iframe"
-      ? `<div class="media-frame">
-          <iframe
-            src="${escapeHtml(demoMedia.src)}"
-            title="${escapeHtml(demoMedia.title)}"
-            loading="lazy"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowfullscreen
-            referrerpolicy="strict-origin-when-cross-origin"
-          ></iframe>
-        </div>`
-      : demoMedia.kind === "video"
-        ? `<div class="media-frame">
-            <video controls playsinline autoplay muted loop preload="metadata"${
-              demoMedia.width && demoMedia.height
-                ? ` width="${demoMedia.width}" height="${demoMedia.height}"`
-                : ""
-            }${demoMedia.poster ? ` poster="${escapeHtml(demoMedia.poster)}"` : ""}>
-              <source src="${escapeHtml(demoMedia.src)}"${
-                demoMedia.mimeType ? ` type="${demoMedia.mimeType}"` : ""
-              }>
-            </video>
-          </div>`
-        : renderSimulation(lang);
+  const promptLink = (ask: string) => buildAiLinks(`${promptHead} ${taskTail(lang, ask)}`).claude;
+  const exampleLabel = de ? "Beispiel · Preise frei gewählt" : "Example · made-up prices";
 
-  const demoToggleHtml = hasExternalVideo
-    ? `<div class="seg-toggle" role="group" aria-label="${de ? "Video-Seitenverhältnis" : "Video aspect ratio"}">
-        <button type="button" class="seg-btn" data-set-aspect="16:9" aria-pressed="${String(defaultAspect === "16:9")}">16:9</button>
-        <button type="button" class="seg-btn" data-set-aspect="9:16" aria-pressed="${String(defaultAspect === "9:16")}">9:16</button>
-      </div>`
-    : `<div class="seg-toggle" role="group" aria-label="${de ? "Beispiel wählen" : "Choose example"}">
-        ${scenarios
-          .map(
-            (sc, idx) =>
-              `<button type="button" class="seg-btn" data-sim-scenario="${idx}" aria-pressed="${String(idx === 0)}">${escapeHtml(sc.tab)}</button>`
-          )
-          .join("\n        ")}
-      </div>`;
-
-  const simPhaseLabels = de
-    ? ["Wunsch", "Suche", "Prüfung", "Warenkorb"]
-    : ["Wish", "Search", "Check", "Cart"];
-
-  const demoControlsHtml = hasExternalVideo
-    ? ""
-    : `<div class="demo-controls">
-        <div class="demo-btn-group">
-          <button
-            type="button"
-            class="sim-ctrl-btn"
-            id="sim-play-btn"
-            data-pause-label="Pause"
-            data-play-label="${de ? "Abspielen" : "Play"}"
-          >❚❚ Pause</button>
-          <button type="button" class="sim-ctrl-btn" id="sim-replay-btn">↺ ${de ? "Neu starten" : "Replay"}</button>
-        </div>
-        <div class="sim-timeline" role="group" aria-label="${de ? "Schritte des Beispiels" : "Example steps"}">
-          ${simPhaseLabels
-            .map(
-              (label, idx) => `<button type="button" class="sim-seg-btn" data-sim-phase="${idx}" data-active="${String(idx === 3)}" data-filled="true">
-            <span>${idx + 1} · ${label}</span>
-            <span class="sim-seg-bar"><span class="sim-seg-fill"></span></span>
-          </button>`
-            )
-            .join("\n          ")}
-        </div>
-      </div>`;
-
-  const useCasesHtml = useCases
-    .map((uc, idx) => {
-      const links = buildAiLinks(`${promptHead} ${taskTail(lang, uc.ask)}`);
-      return `<article class="card usecase-card">
-          <span class="usecase-kicker">${escapeHtml(uc.kicker)}</span>
-          <h3>${escapeHtml(uc.title)}</h3>
-          <p>${escapeHtml(uc.text)}</p>
-          <blockquote class="usecase-ask">${de ? "„" : "“"}${escapeHtml(uc.ask)}${de ? "“" : "”"}</blockquote>
-          <div class="usecase-actions">
-            <a class="link-go" data-track-event="try_prompt_click" data-track-prompt-id="usecase_${idx + 1}_claude" href="${escapeHtml(links.claude)}" target="_blank" rel="noopener">${
-              de ? "In Claude testen" : "Try in Claude"
-            } <span aria-hidden="true">↗</span></a>
-            <a class="link-go" data-track-event="try_prompt_click" data-track-prompt-id="usecase_${idx + 1}_chatgpt" href="${escapeHtml(links.chatgpt)}" target="_blank" rel="noopener">${
-              de ? "In ChatGPT testen" : "Try in ChatGPT"
-            } <span aria-hidden="true">↗</span></a>
-          </div>
-        </article>`;
-    })
+  const showcaseHtml = getShowcaseItems(lang)
+    .map((item, idx) => renderProductCard(item, `prod-card show-card show-card-${idx + 1}`))
     .join("\n        ");
 
-  const howHtml = howTo.steps
+  const chipsHtml = getPromptChips(lang)
     .map(
-      (step, idx) => `<li class="how-step">
-          <span class="how-num" aria-hidden="true">${idx + 1}</span>
+      (chip) => `<li><a class="chip" href="${escapeHtml(promptLink(chip.ask))}" target="_blank" rel="noopener" data-track-event="try_prompt_click" data-track-prompt-id="chip_${chip.id}_claude"><span aria-hidden="true">${chip.emoji}</span> ${escapeHtml(chip.label)}</a></li>`
+    )
+    .join("\n          ");
+
+  const categoriesHtml = getCategoryTiles(lang)
+    .map(
+      (cat) => `<li><a class="cat-tile tone-${cat.tone}" href="${escapeHtml(promptLink(cat.ask))}" target="_blank" rel="noopener" data-track-event="try_prompt_click" data-track-prompt-id="category_${cat.id}_claude">
+            <span class="cat-emoji" aria-hidden="true">${cat.emoji}</span>
+            <strong>${escapeHtml(cat.name)}</strong>
+            <span class="cat-hint">${escapeHtml(cat.hint)}</span>
+          </a></li>`
+    )
+    .join("\n          ");
+
+  const dealsHtml = getDealCards(lang)
+    .map((deal) => renderProductCard(deal, "prod-card deal-card"))
+    .join("\n        ");
+
+  const stepsHtml = getHowTo(lang).steps
+    .map(
+      (step, idx) => `<li class="step">
+          <span class="step-num" aria-hidden="true">${idx + 1}</span>
           <h3>${escapeHtml(step.name)}</h3>
           <p>${escapeHtml(step.text)}</p>
         </li>`
     )
     .join("\n        ");
 
-  const matrixHeaders = getMatrixHeaders(lang);
-  const matrixHtml = getPlatformRows(lang)
+  const trustItems = de
+    ? [
+        { emoji: "⚖️", t: "Neutral", d: "Kein Shop kann sich eine bessere Platzierung kaufen." },
+        { emoji: "🛒", t: "Du bestellst selbst", d: "Du prüfst den Warenkorb und bezahlst direkt im Shop." },
+        { emoji: "🔒", t: "Keine Zahlungsdaten", d: "ShopCart sieht weder Karte noch Konto." },
+        { emoji: "🇪🇺", t: "Gehostet in der EU", d: "Der Dienst läuft in einem Rechenzentrum in der EU." }
+      ]
+    : [
+        { emoji: "⚖️", t: "Neutral", d: "No store can pay for a better spot." },
+        { emoji: "🛒", t: "You place the order", d: "You review the cart and pay in the store yourself." },
+        { emoji: "🔒", t: "No payment data", d: "ShopCart never sees your card or account." },
+        { emoji: "🇪🇺", t: "Hosted in the EU", d: "The service runs in an EU data center." }
+      ];
+  const trustHtml = trustItems
     .map(
-      (row) => `<div class="matrix-row" role="row">
-          <div class="matrix-cell matrix-platform" role="rowheader">
-            <strong>${escapeHtml(row.name)}</strong>
-            <span>${escapeHtml(row.basis)}</span>
-          </div>
-          <div class="matrix-cell" role="cell" data-label="${escapeHtml(matrixHeaders.search)}">${escapeHtml(row.search)}</div>
-          <div class="matrix-cell" role="cell" data-label="${escapeHtml(matrixHeaders.live)}">${escapeHtml(row.live)}</div>
-          <div class="matrix-cell" role="cell" data-label="${escapeHtml(matrixHeaders.handoff)}">
-            <span class="handoff-badge handoff-${row.handoffLevel}">${escapeHtml(row.handoffLabel)}</span>
-            <span class="handoff-text">${escapeHtml(row.handoff)}</span>
-          </div>
-        </div>`
-    )
-    .join("\n        ");
-
-  const comfortHtml = getComfortFeatures(lang)
-    .map(
-      (feature) => `<li class="comfort-item">
-          <h3>${escapeHtml(feature.title)}</h3>
-          <p>${escapeHtml(feature.text)}</p>
+      (item) => `<li class="trust-item">
+          <span class="trust-emoji" aria-hidden="true">${item.emoji}</span>
+          <h3>${escapeHtml(item.t)}</h3>
+          <p>${escapeHtml(item.d)}</p>
         </li>`
     )
     .join("\n        ");
@@ -719,19 +746,33 @@ export function renderLandingPage(config: AppConfig, lang: Lang): string {
   const faqHtml = faq
     .map(
       (item, idx) => `<details class="faq-item"${idx === 0 ? " open" : ""}>
-          <summary><span>${escapeHtml(item.q)}</span><span class="faq-icon" aria-hidden="true"></span></summary>
-          <div class="faq-answer"><p>${escapeHtml(item.a)}</p></div>
+          <summary>${escapeHtml(item.q)}</summary>
+          <p>${escapeHtml(item.a)}</p>
         </details>`
     )
     .join("\n        ");
+
+  const navItems = de
+    ? [
+        ["#kategorien", "Entdecken"],
+        ["#deals", "Deals"],
+        ["#so-gehts", "So geht’s"],
+        ["#faq", "Fragen"]
+      ]
+    : [
+        ["#kategorien", "Browse"],
+        ["#deals", "Deals"],
+        ["#so-gehts", "How it works"],
+        ["#faq", "FAQ"]
+      ];
 
   return `<!doctype html>
 <html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#090909">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f4fbf8">
 ${renderFaviconHeadLinks()}
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(description)}">
@@ -748,826 +789,262 @@ ${renderFaviconHeadLinks()}
 <meta property="og:image" content="${escapeHtml(`${origin}/icon-512.png`)}">
 <meta property="og:locale" content="${de ? "de_DE" : "en_US"}">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="/assets/landing.css?v=${assetVersion}">
+<link rel="stylesheet" href="/assets/home.css?v=${assetVersion}">
 <script defer src="/assets/hero-flow.js?v=${assetVersion}"></script>
 ${renderAnalyticsHead(config, { lang, pageType: "landing", promoActive })}
 <script type="application/ld+json">${serializeJsonLd(buildJsonLd(config, lang))}</script>
 </head>
-<body>
-<a class="skip-link" href="#start">${de ? "Direkt zum Start" : "Skip to start"}</a>
-${
-  promoActive
-    ? `<div class="promo-bar">
-        <div class="wrap promo-inner">
-          <span class="promo-pill">Black Friday</span>
-          <span class="promo-text">${
-            de
-              ? `Pro gratis bis ${promoEnd} <span class="promo-extra">(${config.proDailyLimit} Abfragen/Tag) · Code <code class="promo-code">BLACKFRIDAY</code></span>`
-              : `Pro free until ${promoEnd} <span class="promo-extra">(${config.proDailyLimit} lookups/day) · Code <code class="promo-code">BLACKFRIDAY</code></span>`
-          }</span>
-          <a class="promo-cta" href="/billing?lang=${lang}">${de ? "Gratis sichern →" : "Claim free Pro →"}</a>
-        </div>
-      </div>`
-    : ""
-}
+<body class="home">
+<a class="skip-link" href="#main">${de ? "Direkt zum Inhalt" : "Skip to content"}</a>
 
 <header class="site-header">
-  <div class="wrap nav">
-    <a class="brand" href="/?lang=${lang}">
-      ${renderSparkCartSvg({ size: 28, className: "brand-logo" })}
-      ${renderShopCartWordmark()}
+  <div class="wrap header-row">
+    <a class="logo" href="/?lang=${lang}" aria-label="ShopCart ${de ? "Startseite" : "home"}">
+      ${renderSparkCartSvg({ size: 34, className: "logo-mark" })}
+      <span>Shop<span class="brand-accent">Cart</span></span>
     </a>
-
-    <nav class="nav-links" aria-label="${de ? "Hauptnavigation" : "Main navigation"}">
-      <a class="hide-sm" href="#demo">Demo</a>
-      <a class="hide-sm" href="#how">${de ? "So funktioniert’s" : "How it works"}</a>
-      <a class="hide-sm" href="#shops">${de ? "Shops" : "Stores"}</a>
-      <a class="hide-md" href="#examples">${de ? "Beispiele" : "Examples"}</a>
-      <a class="hide-sm" href="#pricing">${de ? "Preise" : "Pricing"}</a>
-      <a class="hide-sm" href="#faq">FAQ</a>
-      <a class="hide-sm" href="${de ? "/check" : "/en/check"}">${de ? "Shop prüfen" : "Check store"}</a>
-      <a class="hide-md" href="/guides?lang=${lang}">${de ? "Ratgeber" : "Guides"}</a>
-      <a class="hide-md" href="${de ? "/for-merchants" : "/en/for-merchants"}">${de ? "Für Shops" : "For merchants"}</a>
-      <a class="hide-md" href="#developers">${de ? "Für Entwickler" : "Developers"}</a>
-      <div class="nav-actions">
-        <a class="btn-nav" href="/billing?lang=${lang}">${de ? "Konto" : "Account"}</a>
-        <a class="btn-nav btn-lang" href="/?lang=${otherLang}" hreflang="${otherLang}" aria-label="${
-          de ? "Switch to English" : "Auf Deutsch wechseln"
-        }">${de ? "EN" : "DE"}</a>
-      </div>
+    <nav class="main-nav" aria-label="${de ? "Hauptnavigation" : "Main navigation"}">
+      <ul>
+        ${navItems.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join("\n        ")}
+      </ul>
     </nav>
+    <div class="header-actions">
+      <a class="lang-switch" href="/?lang=${otherLang}" hreflang="${otherLang}" lang="${otherLang}" aria-label="${de ? "Switch to English" : "Auf Deutsch wechseln"}">${otherLang.toUpperCase()}</a>
+      ${claudeCta("hero", de ? "Ausprobieren" : "Try it", "btn btn-primary btn-small header-cta")}
+    </div>
   </div>
 </header>
 
-<main>
-  <!-- Hero: consumer promise + 1-click launch into the AI tool -->
-  <section class="hero" id="top">
-    <div class="hero-canvas-wrap" aria-hidden="true">
-      <canvas
-        id="hero-flow-canvas"
-        class="hero-canvas"
-        data-chips="${escapeHtml(JSON.stringify(getHeroChips(lang)))}"
-      ></canvas>
-    </div>
-    <div class="hero-fade" aria-hidden="true"></div>
-
-    <div class="wrap hero-inner">
-      <div class="hero-content" id="hero-content">
-        <div class="eyebrow">
-          <span class="eyebrow-dot" aria-hidden="true"></span>
-          <span>${de ? "Dein KI Shopping Assistent · kostenlos starten" : "Your AI shopping assistant · free to start"}</span>
-        </div>
-
-        <h1 class="hero-title">${
+<main id="main">
+  <!-- Hero: shop window -->
+  <section id="top" class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="kicker"><span aria-hidden="true">🛍️</span> ${de ? "Dein Einkaufshelfer im Chat" : "Your shopping helper in chat"}</p>
+        <h1>${de ? "Gute Preise finden, <span>ohne Tab-Chaos.</span>" : "Find great prices, <span>skip the tab chaos.</span>"}</h1>
+        <p class="lead">${
           de
-            ? `Lass Claude, ChatGPT &amp; Gemini <span class="title-accent">deinen Warenkorb füllen.</span>`
-            : `Let Claude, ChatGPT &amp; Gemini <span class="title-accent">fill your shopping cart.</span>`
-        }</h1>
-
-        <p class="hero-lead">${
-          de
-            ? "Sag deiner KI einfach, was du suchst – sie findet die passenden Produkte &amp; Größen in echten Online-Shops und gibt dir einen fertigen Warenkorb-Link. Du prüfst und bezahlst selbst."
-            : "Tell your AI what you're looking for — it finds real products, sizes, and prices in online stores and hands you a ready-to-review cart link. You stay in full control of checkout."
+            ? "Sag deiner KI, was du willst. Sie vergleicht Shops, zeigt Deals und Gebrauchtes und packt dir den Warenkorb."
+            : "Tell your AI what you want. It compares stores, finds deals and secondhand options, and fills your cart."
         }</p>
-
-        ${renderConnectSwitcher(config, lang, "hero")}
-
-        <ul class="trust-strip">
-          <li>${de ? "Du bezahlst immer selbst im Shop" : "You always pay in the store yourself"}</li>
-          <li>${de ? "Keine Zahlungsdaten bei uns" : "No payment details with us"}</li>
-          <li>${de ? "Kostenlos starten" : "Free to start"}</li>
-        </ul>
-
-        <a class="hero-platforms hero-clients" href="#setup">
-          <span class="hero-platforms-label">${de ? "Für deine KI" : "Works in"}</span>
-          <span class="hero-platforms-list">
-            <span class="pill-featured">Claude</span>
-            <span class="pill-featured">ChatGPT</span>
-            <span class="pill-featured">Google Gemini</span>
-            <span>Gemini CLI</span>
-            <span>Cursor</span>
-            <span>Claude Code</span>
-            <span>Perplexity</span>
-          </span>
-        </a>
-
-        <a class="hero-platforms" href="#shops">
-          <span class="hero-platforms-label">${de ? "Funktioniert mit" : "Works with"}</span>
-          <span class="hero-platforms-list">${PLATFORM_NAMES.map((name) => `<span>${escapeHtml(name)}</span>`).join("")}<span>${
-            de ? "+ jeder Shop per Produktlink" : "+ any store via product link"
-          }</span></span>
-        </a>
-      </div>
-    </div>
-
-    <button
-      type="button"
-      id="hero-motion-btn"
-      class="hero-motion-btn"
-      data-pause-label="${de ? "Animation pausieren" : "Pause animation"}"
-      data-play-label="${de ? "Animation starten" : "Play animation"}"
-      aria-label="${de ? "Animation pausieren" : "Pause animation"}"
-    >❚❚</button>
-  </section>
-
-  <!-- Demo video / live shopping example -->
-  <section id="demo" class="section section-demo">
-    <div class="wrap">
-      <div class="section-head">
-        <span class="section-kicker">${
-          hasExternalVideo ? (de ? "Produktvideo" : "Product video") : de ? "Live-Beispiel" : "Live example"
-        }</span>
-        <h2 class="section-title">${
-          de ? "Vom Wunsch zum fertigen Warenkorb in Sekunden" : "From wish to ready-made cart in seconds"
-        }</h2>
-        <p class="section-sub">${
-          de
-            ? "So sieht KI-Shopping mit Claude, ChatGPT oder Google Gemini aus: Du schreibst einen Satz, deine KI sucht, prüft Größe und Preis und legt alles in den Warenkorb."
-            : "This is what shopping with Claude, ChatGPT, or Google Gemini looks like: you write one sentence, your AI searches, checks size and price, and fills the cart."
-        }</p>
-      </div>
-
-      <div class="demo-stage-wrap">
-        <div class="demo-glow" aria-hidden="true"></div>
-        <div class="demo-shell" id="demo-shell" data-aspect="${defaultAspect}" data-has-video="${String(hasExternalVideo)}">
-          <div class="demo-chrome">
-            <div class="chrome-left">
-              <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
-              <div class="chrome-address">${de ? "Dein KI-Chat" : "Your AI chat"}</div>
-              <span class="live-tag">${hasExternalVideo ? "Video" : de ? "Beispiel" : "Example"}</span>
-            </div>
-            ${demoToggleHtml}
-          </div>
-
-          <div class="demo-viewport">
-            ${demoViewportHtml}
-          </div>
-
-          ${demoControlsHtml}
+        <div class="cta-row">
+          ${claudeCta("hero", de ? "In Claude ausprobieren" : "Try it in Claude", "btn btn-primary")}
+          <a class="btn btn-ghost" href="#so-gehts">ChatGPT / Gemini</a>
         </div>
+        <p class="free-line">${
+          de
+            ? `<strong>Gratis: ${freeLimit} Abfragen pro Tag</strong> · Du bezahlst immer selbst im Shop`
+            : `<strong>Free: ${freeLimit} lookups a day</strong> · You always pay in the store yourself`
+        }</p>
+        ${
+          promoActive
+            ? `<p class="promo-hint"><a href="/billing?lang=${lang}">${
+                de ? `Pro bis ${escapeHtml(promoEnd)} gratis mit Code BLACKFRIDAY` : `Pro free until ${escapeHtml(promoEnd)} with code BLACKFRIDAY`
+              }</a></p>`
+            : ""
+        }
       </div>
-
-      <div class="demo-cta">
-        <h3 class="demo-cta-title">${de ? "Jetzt mit deinem eigenen Wunsch ausprobieren" : "Now try it with your own wish"}</h3>
-        ${renderConnectSwitcher(config, lang, "demo")}
+      <div class="showcase" role="group" aria-label="${de ? "Beispiel: Ergebnisse deiner KI" : "Example: what your AI finds"}">
+        ${showcaseHtml}
+        <div class="cart-ready"><strong><span aria-hidden="true">🛒</span> ${de ? "Warenkorb-Link fertig" : "Cart link ready"}</strong><span>${de ? "Prüfen und im Shop bezahlen" : "Check it and pay in the store"}</span></div>
+        <p class="example-note">${de ? "Beispiele mit frei gewählten Preisen" : "Examples with made-up prices"}</p>
       </div>
     </div>
   </section>
 
-  <!-- How it works -->
-  <section id="how" class="section">
+  <!-- Example questions -->
+  <section id="fragen-beispiele" class="section section-chips" aria-labelledby="chips-title">
     <div class="wrap">
-      <div class="section-head">
-        <span class="section-kicker">${de ? "So funktioniert’s" : "How it works"}</span>
-        <h2 class="section-title">${escapeHtml(howTo.name)}</h2>
-        <p class="section-sub">${
-          de
-            ? "Kein Formular, keine Einrichtung von Hand: Deine KI übernimmt den Weg zum Warenkorb, du behältst die Kontrolle."
-            : "No forms, no manual setup: your AI handles the way to the cart, and you stay in control."
-        }</p>
-      </div>
-      <ol class="how-grid">
-        ${howHtml}
-      </ol>
-
-      <div class="control-strip">
-        <div class="control-item">
-          <h3>${de ? "Die KI kauft nie selbst" : "The AI never buys for you"}</h3>
-          <p>${
-            de
-              ? "ShopCart kann nur lesen: suchen, prüfen, Link bauen. Bestellen und bezahlen kannst nur du."
-              : "ShopCart can only read: search, check, build a link. Only you can order and pay."
-          }</p>
-        </div>
-        <div class="control-item">
-          <h3>${de ? "Keine Adresse, keine Zahlungsdaten" : "No address, no payment details"}</h3>
-          <p>${
-            de
-              ? "Lieferadresse und Zahlung gibst du wie immer direkt im Shop ein, nie bei uns oder deiner KI."
-              : "You enter shipping and payment directly in the store as usual, never with us or your AI."
-          }</p>
-        </div>
-        <div class="control-item">
-          <h3>${de ? "Echte Preise und Größen" : "Real prices and sizes"}</h3>
-          <p>${
-            de
-              ? "Preise, Varianten und Verfügbarkeit kommen live aus dem Shop, nicht aus veralteten Suchergebnissen."
-              : "Prices, variants, and availability come live from the store, not from stale search results."
-          }</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Platform & capability matrix: what is connected and how far the handoff goes -->
-  <section id="shops" class="section section-shops">
-    <div class="wrap">
-      <div class="section-head">
-        <span class="section-kicker">${de ? "Unterstützte Shops" : "Supported stores"}</span>
-        <h2 class="section-title">${
-          de ? "In diesen Shops kauft deine KI für dich vor" : "Where your AI can prepare your shopping"
-        }</h2>
-        <p class="section-sub">${
-          de
-            ? "Sechs Shop-Systeme sind direkt angebunden, jeder andere Shop funktioniert per Produktlink. Die Tabelle zeigt ehrlich, was deine KI dort live prüft und wie der Einkauf bei dir ankommt."
-            : "Six store platforms are connected directly, and any other store works via product link. The table shows honestly what your AI verifies live and how the result reaches you."
-        }</p>
-      </div>
-
-      <div class="matrix" role="table" aria-label="${de ? "Unterstützte Shop-Systeme und Funktionen" : "Supported store platforms and capabilities"}">
-        <div class="matrix-head" role="row">
-          <span role="columnheader">${escapeHtml(matrixHeaders.platform)}</span>
-          <span role="columnheader">${escapeHtml(matrixHeaders.search)}</span>
-          <span role="columnheader">${escapeHtml(matrixHeaders.live)}</span>
-          <span role="columnheader">${escapeHtml(matrixHeaders.handoff)}</span>
-        </div>
-        ${matrixHtml}
-      </div>
-
-      <p class="matrix-note">${
+      <h2 id="chips-title" class="section-title">${de ? "Frag einfach drauflos" : "Just ask"}</h2>
+      <p class="section-sub">${
         de
-          ? "Voraussetzung ist immer ein öffentlich erreichbarer Shop. Passwortgeschützte Shops und Shops, die automatische Abrufe sperren, funktionieren nicht. Bestellen und bezahlen kannst in jedem Fall nur du."
-          : "The store always has to be publicly reachable. Password-protected stores and stores that block automated requests do not work. In every case, only you can order and pay."
+          ? "Tipp auf eine Frage. Sie öffnet sich fertig formuliert in Claude."
+          : "Tap a question. It opens in Claude, ready to send."
       }</p>
-      <p class="matrix-note">${
-        de
-          ? 'Sie betreiben selbst einen Online-Shop? <a class="desktop-link" href="/for-merchants">Für Shops: Agentic Storefront Readiness &amp; kostenloser Selbst-Check →</a>'
-          : 'Running an online store yourself? <a class="desktop-link" href="/en/for-merchants">For merchants: Agentic Storefront Readiness &amp; free self-check →</a>'
-      }</p>
-
-      <div class="check-teaser">
-        <div class="check-teaser-copy">
-          <strong>${de ? "Eigener Online-Shop?" : "Run an online store?"}</strong>
-          <span>${
-            de
-              ? "Prüfe kostenlos und ohne Login in wenigen Sekunden, was Claude, ChatGPT &amp; Gemini in deinem Shop lesen können."
-              : "Check for free with zero login in seconds what Claude, ChatGPT &amp; Gemini can read from your storefront."
-          }</span>
-        </div>
-        <a class="btn-secondary check-teaser-btn" href="${de ? "/check" : "/en/check"}">${
-          de ? "Shop prüfen →" : "Check store →"
-        }</a>
-      </div>
-    </div>
-  </section>
-
-  <!-- Comfort features -->
-  <section id="comfort" class="section">
-    <div class="wrap">
-      <div class="section-head">
-        <span class="section-kicker">${de ? "Komfort" : "Comfort"}</span>
-        <h2 class="section-title">${
-          de ? "Mehr als ein Warenkorb-Link" : "More than a cart link"
-        }</h2>
-        <p class="section-sub">${
-          de
-            ? "Alles, was dir beim Einkaufen mit KI Rückfragen, Tabs und Tipparbeit spart."
-            : "Everything that saves you follow-up questions, tabs, and typing when shopping with AI."
-        }</p>
-      </div>
-      <ul class="comfort-grid">
-        ${comfortHtml}
+      <ul class="chip-list">
+          ${chipsHtml}
       </ul>
     </div>
   </section>
 
-  <!-- Use cases -->
-  <section id="examples" class="section">
+  <!-- Categories -->
+  <section id="kategorien" class="section" aria-labelledby="cat-title">
     <div class="wrap">
-      <div class="section-head">
-        <span class="section-kicker">${de ? "Beispiele" : "Examples"}</span>
-        <h2 class="section-title">${
-          de ? "Wofür du deinen KI Shopping Assistenten nutzt" : "What to use your AI shopping assistant for"
-        }</h2>
-        <p class="section-sub">${
+      <h2 id="cat-title" class="section-title">${de ? "Was suchst du heute?" : "What are you shopping for?"}</h2>
+      <ul class="cat-grid">
+          ${categoriesHtml}
+      </ul>
+    </div>
+  </section>
+
+  <!-- Deals -->
+  <section id="deals" class="section section-tint" aria-labelledby="deals-title">
+    <div class="wrap">
+      <div class="section-head-row">
+        <h2 id="deals-title" class="section-title">${de ? "So sehen Deals im Chat aus" : "What deals look like in chat"}</h2>
+        <span class="example-pill">${exampleLabel}</span>
+      </div>
+      <div class="deal-grid">
+        ${dealsHtml}
+      </div>
+
+      <div class="compare" aria-labelledby="compare-title">
+        <div class="compare-copy">
+          <h3 id="compare-title">${de ? "Neu oder gebraucht?" : "New or secondhand?"}</h3>
+          <p>${
+            de
+              ? "Deine KI zeigt dir beides nebeneinander. Du entscheidest, was sich lohnt."
+              : "Your AI shows you both side by side. You decide what’s worth it."
+          }</p>
+        </div>
+        <div class="compare-pair">
+          <div class="compare-item">
+            <span class="compare-emoji" role="img" aria-label="${de ? "Laptop, neu" : "Laptop, new"}">💻</span>
+            <span class="compare-label">${de ? "Neu" : "New"}</span>
+            <strong>${de ? "899 €" : "€899"}</strong>
+          </div>
+          <div class="compare-item compare-item-win">
+            <span class="compare-emoji" role="img" aria-label="${de ? "Laptop, refurbished" : "Laptop, refurbished"}">💻</span>
+            <span class="compare-label">Refurbished</span>
+            <strong>${de ? "649 €" : "€649"}</strong>
+          </div>
+        </div>
+        <p class="example-note">${exampleLabel}</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works + connect -->
+  <section id="so-gehts" class="section" aria-labelledby="how-title">
+    <div class="wrap">
+      <h2 id="how-title" class="section-title">${de ? "So geht’s" : "How it works"}</h2>
+      <ol class="steps">
+        ${stepsHtml}
+      </ol>
+      <div class="connect-wrap">
+        <h3 class="connect-title">${de ? "Mit deiner KI verbinden" : "Connect your AI"}</h3>
+        <p class="connect-sub">${
           de
-            ? "Tippe ein Beispiel an: Es öffnet sich direkt in Claude oder ChatGPT, fertig formuliert."
-            : "Tap an example: it opens right in Claude or ChatGPT, fully worded."
+            ? `Claude geht mit einem Klick. Für ChatGPT, Gemini und andere KI-Apps kopierst du eine Adresse. <a href="${guidesHref}">Schritt-für-Schritt-Anleitungen</a>`
+            : `Claude takes one click. For ChatGPT, Gemini, and other AI apps you copy one address. <a href="${guidesHref}">Step-by-step guides</a>`
         }</p>
+        ${renderConnectSwitcher(config, lang, "hero")}
       </div>
-      <div class="grid-2">
-        ${useCasesHtml}
-      </div>
+    </div>
+  </section>
+
+  <!-- Trust -->
+  <section id="vertrauen" class="section section-tint" aria-labelledby="trust-title">
+    <div class="wrap">
+      <h2 id="trust-title" class="section-title">${de ? "Darauf kannst du dich verlassen" : "What you can count on"}</h2>
+      <ul class="trust-grid">
+        ${trustHtml}
+      </ul>
     </div>
   </section>
 
   <!-- Pricing -->
-  <section id="pricing" class="section">
+  <section id="pricing" class="section" aria-labelledby="pricing-title">
     <div class="wrap">
-      <div class="section-head">
-        <span class="section-kicker">${de ? "Preise" : "Pricing"}</span>
-        <h2 class="section-title">${
-          de ? "Kostenlos starten. Mehr, wenn du mehr shoppst." : "Start free. More when you shop more."
-        }</h2>
-        <p class="section-sub">${
-          de
-            ? "Eine Shop-Abfrage ist ein Schritt deiner KI, zum Beispiel eine Suche oder eine Größenprüfung. Ein Warenkorb braucht meist nur wenige davon."
-            : "A store lookup is one step your AI takes, such as a search or a size check. A cart usually needs only a few."
-        }</p>
-      </div>
-
-      <div class="pricing-grid">
-        <article class="card price-card">
+      <h2 id="pricing-title" class="section-title">${de ? "Kostenlos starten" : "Start for free"}</h2>
+      <p class="section-sub">${
+        de
+          ? "Eine Abfrage ist ein Schritt deiner KI, zum Beispiel eine Suche oder eine Größenprüfung. Ein Warenkorb braucht meist nur wenige davon."
+          : "A lookup is one step your AI takes, like a search or a size check. A cart usually needs only a few."
+      }</p>
+      <div class="price-grid">
+        <article class="price-card">
           <h3>${de ? "Kostenlos" : "Free"}</h3>
-          <div class="price-row">
-            <div class="price">0 € <span>/ ${de ? "Monat" : "month"}</span></div>
-          </div>
-          <ul class="feat-list">
-            <li>${de ? `${config.freeDailyLimit} Shop-Abfragen pro Tag` : `${config.freeDailyLimit} store lookups per day`}</li>
-            <li>${de ? "Für Claude, ChatGPT, Google Gemini und andere KI-Tools" : "For Claude, ChatGPT, Google Gemini, and other AI tools"}</li>
+          <p class="price">${de ? "0 €" : "€0"} <span>/ ${de ? "Monat" : "month"}</span></p>
+          <ul>
+            <li>${de ? `${freeLimit} Abfragen pro Tag` : `${freeLimit} lookups a day`}</li>
+            <li>${de ? "Für Claude, ChatGPT, Google Gemini und andere KI-Apps" : "For Claude, ChatGPT, Google Gemini, and other AI apps"}</li>
             <li>${de ? "Keine Kreditkarte nötig" : "No credit card needed"}</li>
           </ul>
-          <a class="btn-secondary w-full" href="#start">${de ? "Kostenlos starten" : "Start free"}</a>
+          <a class="btn btn-ghost w-full" href="#start">${de ? "Kostenlos starten" : "Start free"}</a>
         </article>
-
-        <article class="card price-card card-featured">
+        <article class="price-card price-card-pro">
           ${
             promoActive
-              ? `<div class="pill-promo">★ ${
-                  de ? `0 € bis ${promoEnd} · Code BLACKFRIDAY` : `€0 until ${promoEnd} · Code BLACKFRIDAY`
-                }</div>`
+              ? `<p class="promo-pill">${de ? `0 € bis ${escapeHtml(promoEnd)} · Code BLACKFRIDAY` : `€0 until ${escapeHtml(promoEnd)} · Code BLACKFRIDAY`}</p>`
               : ""
           }
           <h3>Pro</h3>
-          <div class="price-row">
-            ${promoActive ? `<span class="price-old">9 €</span>` : ""}
-            <div class="price">${promoActive ? "0 €" : "9 €"} <span>/ ${
-              promoActive ? (de ? `bis ${promoEndShort}` : `until ${promoEndShort}`) : de ? "Monat" : "month"
-            }</span></div>
-          </div>
-          ${
-            promoActive
-              ? `<p class="price-note">${
-                  de ? "Danach 9 €/Monat · jederzeit kündbar" : "Then €9/month · cancel anytime"
-                }</p>`
-              : ""
-          }
-          <ul class="feat-list">
-            <li>${de ? `${config.proDailyLimit} Shop-Abfragen pro Tag` : `${config.proDailyLimit} store lookups per day`}</li>
-            <li>${
-              de
-                ? "Für Black Friday, Geschenke-Marathons und Preisvergleiche"
-                : "For Black Friday, gift marathons, and price comparisons"
-            }</li>
+          <p class="price">${promoActive ? `<del>${de ? "9 €" : "€9"}</del> ` : ""}${promoActive ? (de ? "0 €" : "€0") : de ? "9 €" : "€9"} <span>/ ${
+            promoActive ? (de ? `bis ${escapeHtml(promoEndShort)}` : `until ${escapeHtml(promoEndShort)}`) : de ? "Monat" : "month"
+          }</span></p>
+          ${promoActive ? `<p class="price-note">${de ? "Danach 9 €/Monat · jederzeit kündbar" : "Then €9/month · cancel anytime"}</p>` : ""}
+          <ul>
+            <li>${de ? `${config.proDailyLimit} Abfragen pro Tag` : `${config.proDailyLimit} lookups a day`}</li>
+            <li>${de ? "Für Geschenke-Marathons und große Preisvergleiche" : "For gift marathons and big price comparisons"}</li>
             <li>${de ? "Monatlich kündbar, sichere Zahlung über Stripe" : "Cancel monthly, secure payment via Stripe"}</li>
           </ul>
-          <a class="btn-primary w-full" href="/billing?lang=${lang}">${
-            promoActive ? (de ? "Pro jetzt kostenlos sichern" : "Claim free Pro access") : de ? "Auf Pro upgraden" : "Upgrade to Pro"
+          <a class="btn btn-primary w-full" href="/billing?lang=${lang}">${
+            promoActive ? (de ? "Pro jetzt kostenlos sichern" : "Claim free Pro") : de ? "Auf Pro upgraden" : "Upgrade to Pro"
           }</a>
         </article>
       </div>
-
-      <p class="pricing-oss">${
-        de
-          ? `Du entwickelst selbst? Die Open-Source-Version läuft lokal kostenlos und unbegrenzt. <a href="#developers">Für Entwickler &amp; Self-Hosting</a>`
-          : `Building it yourself? The open-source version runs locally, free and unlimited. <a href="#developers">For developers &amp; self-hosting</a>`
-      }</p>
     </div>
   </section>
 
   <!-- FAQ (in sync with FAQPage JSON-LD) -->
-  <section id="faq" class="section">
+  <section id="faq" class="section section-tint" aria-labelledby="faq-title">
     <div class="wrap wrap-narrow">
-      <div class="section-head">
-        <span class="section-kicker">FAQ</span>
-        <h2 class="section-title">${de ? "Häufige Fragen zum Einkaufen mit KI" : "Common questions about shopping with AI"}</h2>
-      </div>
+      <h2 id="faq-title" class="section-title">${de ? "Fragen und Antworten" : "Questions and answers"}</h2>
       <div class="faq-list">
         ${faqHtml}
       </div>
     </div>
   </section>
 
-  <!-- Developers & self-hosting (compact, at the very bottom) -->
-  <section id="developers" class="section section-dev">
+  <!-- Final CTA -->
+  <section class="section">
     <div class="wrap">
-      <div class="section-head">
-        <span class="section-kicker">${de ? "Für Entwickler &amp; Self-Hosting" : "For developers &amp; self-hosting"}</span>
-        <h2 class="section-title">${
-          de ? "Open Source: ein MCP-Server für Agentic Commerce" : "Open source: an MCP server for agentic commerce"
-        }</h2>
-        <p class="section-sub">${
-          de
-            ? "Technisch ist ShopCart ein MCP-Server (Model Context Protocol) mit 11 gehosteten Tools, davon 10 strikt read-only plus <code>create_cart_link</code>, das nur Warenkorb-Links erzeugt und nie bestellt oder bezahlt: ein Shopify MCP mit Storefront-MCP- und UCP-Erkennung, dazu Adapter für WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2 und Schema.org/JSON-LD. Gehostet mit OAuth 2.1 oder lokal per <code>npx</code>, ganz ohne Konto."
-            : "Technically, ShopCart is an MCP server (Model Context Protocol) with 11 hosted tools, 10 strictly read-only plus <code>create_cart_link</code>, which only builds cart links and never orders or pays: a Shopify MCP with Storefront MCP and UCP detection, plus adapters for WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2, and Schema.org/JSON-LD. Hosted with OAuth 2.1 or locally via <code>npx</code>, no account required."
-        }</p>
-      </div>
-
-      <ul class="dev-facts">
-        <li><strong>MIT</strong> ${de ? "Open Source" : "open source"}</li>
-        <li><strong>OAuth 2.1</strong> CIMD &amp; DCR · PKCE S256</li>
-        <li><strong>Streamable HTTP</strong> &amp; stdio</li>
-        <li><strong>npx -y shopcart-mcp</strong></li>
-        <li><strong>EU</strong> Cloud Run · europe-west1</li>
-      </ul>
-
-      <div class="install-row">
-        <span class="install-label">${de ? "1-Klick-Install:" : "1-click install:"}</span>
-        <a class="btn-install" data-track-event="connect_ai_click" data-track-client="cursor" data-track-location="one_click" href="${escapeHtml(installLinks.cursor)}">${de ? "In Cursor installieren" : "Install in Cursor"}</a>
-        <a class="btn-install" data-track-event="connect_ai_click" data-track-client="vscode" data-track-location="one_click" href="${escapeHtml(installLinks.vscode)}">${de ? "In VS Code installieren" : "Install in VS Code"}</a>
-        <a class="btn-install" href="/downloads/shopcart-mcp.mcpb" download data-track-event="download_mcpb" data-track-source="one_click">${
-          de ? "Claude Desktop (.mcpb, Mac/Windows)" : "Claude Desktop (.mcpb, Mac/Windows)"
-        }</a>
-        <span class="install-note">${
-          de
-            ? "Öffnet die App und trägt ShopCart als MCP-Server ein. Die Claude-Desktop-Erweiterung installierst du per Doppelklick."
-            : "Opens the app and adds ShopCart as an MCP server. Install the Claude Desktop extension with a double-click."
-        }</span>
-      </div>
-
-      <div class="tabs-card" id="setup" data-tabs-root>
-        <div class="tablist" role="tablist" aria-label="${de ? "MCP-Clients" : "MCP clients"}">
-          <button type="button" role="tab" id="tab-claude-ai" class="tab-btn" data-track-event="setup_tab_select" data-track-client="claude" aria-selected="true" tabindex="0">
-            <span>Claude.ai</span><span class="tab-tag">OAuth 2.1</span>
-          </button>
-          <button type="button" role="tab" id="tab-chatgpt" class="tab-btn" data-track-event="setup_tab_select" data-track-client="chatgpt" aria-selected="false" tabindex="-1">
-            <span>ChatGPT</span><span class="tab-tag">Connectors</span>
-          </button>
-          <button type="button" role="tab" id="tab-gemini" class="tab-btn" data-track-event="setup_tab_select" data-track-client="gemini" aria-selected="false" tabindex="-1">
-            <span>Google Gemini</span><span class="tab-tag">Web · CLI</span>
-          </button>
-          <button type="button" role="tab" id="tab-claude-code" class="tab-btn" data-track-event="setup_tab_select" data-track-client="claude_code" aria-selected="false" tabindex="-1">
-            <span>Claude Code</span><span class="tab-tag">CLI</span>
-          </button>
-          <button type="button" role="tab" id="tab-cursor" class="tab-btn" data-track-event="setup_tab_select" data-track-client="cursor" aria-selected="false" tabindex="-1">
-            <span>Cursor</span><span class="tab-tag">mcp.json</span>
-          </button>
-          <button type="button" role="tab" id="tab-local" class="tab-btn" data-track-event="setup_tab_select" data-track-client="local" aria-selected="false" tabindex="-1">
-            <span>OpenClaw / Local npx</span><span class="tab-tag">MIT · stdio</span>
-          </button>
-          <button type="button" role="tab" id="tab-instinct" class="tab-btn" aria-selected="false" tabindex="-1">
-            <span>Instinct / CLI</span><span class="tab-tag">One-Shot</span>
-          </button>
+      <div class="final-cta">
+        <h2>${de ? "Bereit für den nächsten Einkauf?" : "Ready for your next shopping trip?"}</h2>
+        <p>${de ? `Gratis starten, ${freeLimit} Abfragen pro Tag.` : `Start free with ${freeLimit} lookups a day.`}</p>
+        <div class="cta-row cta-row-center">
+          ${claudeCta("hero", de ? "In Claude ausprobieren" : "Try it in Claude", "btn btn-light")}
+          <a class="btn btn-outline-light" href="#start">ChatGPT / Gemini</a>
         </div>
-
-        <div class="tab-panels">
-          <div role="tabpanel" aria-labelledby="tab-claude-ai">
-            <div class="tab-panel-inner">
-              <div>
-                <h3>Claude.ai &amp; Claude Desktop</h3>
-                <ol class="setup-steps">
-                  <li><span class="step-badge">1</span><span><strong>Settings → Connectors → Add custom connector</strong></span></li>
-                  <li><span class="step-badge">2</span><span>${
-                    de ? "Remote-MCP-URL einfügen und speichern." : "Paste the remote MCP URL and save."
-                  }</span></li>
-                  <li><span class="step-badge">3</span><span>${
-                    de
-                      ? "Im Browser-Fenster anmelden oder kostenloses Konto anlegen."
-                      : "Sign in or create a free account in the browser window."
-                  }</span></li>
-                </ol>
-              </div>
-              <div class="code-card">
-                <div class="code-head">
-                  <span>Remote MCP (Streamable HTTP)</span>
-                  <button type="button" class="copy-mini" data-copy-target="code-claude-ai" data-copied-label="${copiedLabel}" data-track-event="copy_setup_snippet" data-track-client="claude" data-track-snippet-type="mcp_url">${copyLabel}</button>
-                </div>
-                <pre><code id="code-claude-ai">${escapeHtml(mcpUrl)}</code></pre>
-              </div>
-            </div>
-          </div>
-
-          <div role="tabpanel" aria-labelledby="tab-chatgpt" hidden="until-found">
-            <div class="tab-panel-inner">
-              <div>
-                <h3>ChatGPT Custom Connectors</h3>
-                <ol class="setup-steps">
-                  <li><span class="step-badge">1</span><span>${
-                    de
-                      ? "<strong>Settings → Connectors → Create</strong>, dann <strong>MCP Server</strong> wählen."
-                      : "<strong>Settings → Connectors → Create</strong>, then select <strong>MCP Server</strong>."
-                  }</span></li>
-                  <li><span class="step-badge">2</span><span>${
-                    de
-                      ? "Endpoint-URL eintragen, Authentifizierung <strong>OAuth</strong>."
-                      : "Enter the endpoint URL, authentication <strong>OAuth</strong>."
-                  }</span></li>
-                  <li><span class="step-badge">3</span><span>${
-                    de ? "Zugriff per PKCE S256 autorisieren (RFC 9728 Discovery)." : "Authorize via PKCE S256 (RFC 9728 discovery)."
-                  }</span></li>
-                </ol>
-              </div>
-              <div class="code-card">
-                <div class="code-head">
-                  <span>ChatGPT MCP Server URL</span>
-                  <button type="button" class="copy-mini" data-copy-target="code-chatgpt" data-copied-label="${copiedLabel}" data-track-event="copy_setup_snippet" data-track-client="chatgpt" data-track-snippet-type="mcp_url">${copyLabel}</button>
-                </div>
-                <pre><code id="code-chatgpt">${escapeHtml(mcpUrl)}</code></pre>
-              </div>
-            </div>
-          </div>
-
-          <div role="tabpanel" aria-labelledby="tab-gemini" hidden="until-found">
-            <div class="tab-panel-inner tab-panel-gemini">
-              <div class="gemini-blocks">
-                <div class="gemini-block">
-                  <h3>${de ? "1. Gemini Web (gemini.google.com)" : "1. Gemini Web (gemini.google.com)"}</h3>
-                  <ol class="setup-steps">
-                    <li><span class="step-badge">1</span><span>${
-                      de
-                        ? "In <strong>gemini.google.com</strong> öffnen: <strong>Einstellungen → Verbundene Apps → Eigene Apps → App hinzufügen</strong> (oder zum Testen <code>gemini.google.com/devmode</code>)."
-                        : "Open <strong>gemini.google.com</strong> → <strong>Settings → Connected Apps → Custom apps → Add a custom app</strong> (or test via <code>gemini.google.com/devmode</code>)."
-                    }</span></li>
-                    <li><span class="step-badge">2</span><span>${
-                      de
-                        ? "MCP-Server-URL einfügen und per OAuth 2.1 anmelden (CIMD über <code>accountlinking.google.com</code>)."
-                        : "Paste the MCP server URL and complete OAuth 2.1 sign-in (CIMD via <code>accountlinking.google.com</code>)."
-                    }</span></li>
-                  </ol>
-                  <p class="gemini-prereq-note">${
-                    de
-                      ? "<strong>Voraussetzungen:</strong> Persönliches Google-Konto (bei Google-Workspace-Konten kann „Service not allowed“ erscheinen, solange der Workspace-Admin es nicht freigibt – Teams nutzen Gemini Enterprise), <strong>Aktivitäten speichern</strong> (Keep Activity) aktiviert und abhängig vom Google-Rollout."
-                      : "<strong>Prerequisites:</strong> Personal Google account (Google Workspace accounts may show “Service not allowed” unless enabled by a Workspace Admin — teams use Gemini Enterprise), <strong>Keep Activity</strong> enabled, and subject to Google's regional/account rollout."
-                  }</p>
-                </div>
-
-                <div class="gemini-block">
-                  <h3>${de ? "2. Gemini CLI &amp; Antigravity" : "2. Gemini CLI &amp; Antigravity"}</h3>
-                  <p class="gemini-block-note">${
-                    de
-                      ? "1-Befehl-Installation als offizielle GitHub-Erweiterung oder direkt per <code>gemini mcp add</code>. Wichtig für <code>~/.gemini/settings.json</code>: unbedingt <code>\"httpUrl\"</code> verwenden — nicht <code>\"url\"</code> (sonst erwartet die Gemini CLI Legacy-SSE)."
-                      : "1-command install via the GitHub extension or directly with <code>gemini mcp add</code>. Important for <code>~/.gemini/settings.json</code>: always use <code>\"httpUrl\"</code> — never <code>\"url\"</code> (Gemini CLI treats <code>\"url\"</code> as legacy SSE)."
-                  }</p>
-                </div>
-
-                <div class="gemini-block">
-                  <h3>${de ? "3. Gemini Enterprise &amp; @google/genai SDK" : "3. Gemini Enterprise &amp; @google/genai SDK"}</h3>
-                  <p class="gemini-block-note">${
-                    de
-                      ? `<strong>Google Cloud Console (Gemini Enterprise):</strong> Custom MCP Server Data Store mit Streamable HTTP (<code>${escapeHtml(mcpUrl)}</code>), OAuth-2.0-Redirect-URI <code>https://vertexaisearch.cloud.google.com/oauth-redirect</code> und Scope <code>mcp:read</code>.`
-                      : `<strong>Google Cloud Console (Gemini Enterprise):</strong> Custom MCP Server Data Store using Streamable HTTP (<code>${escapeHtml(mcpUrl)}</code>), OAuth 2.0 Redirect URI <code>https://vertexaisearch.cloud.google.com/oauth-redirect</code>, and scope <code>mcp:read</code>.`
-                  }</p>
-                  <p class="gemini-block-note">${
-                    de
-                      ? `<strong>TypeScript SDK:</strong> Kombiniere <code>mcpToTool(mcpClient)</code> aus <code>@google/genai</code> mit <code>StreamableHTTPClientTransport</code> aus <code>@modelcontextprotocol/sdk</code>. <a class="gemini-guide-link" href="${geminiGuidePath}">Ausführliche Gemini-Anleitung lesen →</a>`
-                      : `<strong>TypeScript SDK:</strong> Combine <code>mcpToTool(mcpClient)</code> from <code>@google/genai</code> with <code>StreamableHTTPClientTransport</code> from <code>@modelcontextprotocol/sdk</code>. <a class="gemini-guide-link" href="${geminiGuidePath}">Read the full Gemini setup guide →</a>`
-                  }</p>
-                </div>
-              </div>
-
-              <div class="gemini-code-stack">
-                <div class="code-card">
-                  <div class="code-head">
-                    <span>Gemini Web · Streamable HTTP URL</span>
-                    <button type="button" class="copy-mini" data-copy-target="code-gemini-web" data-copied-label="${copiedLabel}" data-track-event="copy_setup_snippet" data-track-client="gemini" data-track-snippet-type="mcp_url">${copyLabel}</button>
-                  </div>
-                  <pre><code id="code-gemini-web">${escapeHtml(mcpUrl)}</code></pre>
-                </div>
-
-                <div class="code-card">
-                  <div class="code-head">
-                    <span>Gemini CLI Extension (1 command)</span>
-                    <button type="button" class="copy-mini" data-copy-target="code-gemini-ext" data-copied-label="${copiedLabel}" data-track-event="copy_setup_snippet" data-track-client="gemini" data-track-snippet-type="cli_extension">${copyLabel}</button>
-                  </div>
-                  <pre class="code-wrap"><code id="code-gemini-ext">${escapeHtml(geminiExtCmd)}</code></pre>
-                </div>
-
-                <div class="code-card">
-                  <div class="code-head">
-                    <span>Gemini CLI · mcp add</span>
-                    <button type="button" class="copy-mini" data-copy-target="code-gemini-cli" data-copied-label="${copiedLabel}" data-track-event="copy_setup_snippet" data-track-client="gemini" data-track-snippet-type="mcp_add">${copyLabel}</button>
-                  </div>
-                  <pre class="code-wrap"><code id="code-gemini-cli">${escapeHtml(geminiCliCmd)}</code></pre>
-                </div>
-
-                <div class="code-card">
-                  <div class="code-head">
-                    <span>~/.gemini/settings.json (httpUrl)</span>
-                    <button type="button" class="copy-mini" data-copy-target="code-gemini-settings" data-copied-label="${copiedLabel}" data-track-event="copy_setup_snippet" data-track-client="gemini" data-track-snippet-type="settings_json">${copyLabel}</button>
-                  </div>
-                  <pre><code id="code-gemini-settings">${escapeHtml(geminiSettingsSnippet)}</code></pre>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div role="tabpanel" aria-labelledby="tab-claude-code" hidden="until-found">
-            <div class="tab-panel-inner">
-              <div>
-                <h3>Claude Code CLI</h3>
-                <ol class="setup-steps">
-                  <li><span class="step-badge">1</span><span>${
-                    de ? "Befehl im Terminal ausführen." : "Run the command in your terminal."
-                  }</span></li>
-                  <li><span class="step-badge">2</span><span>${
-                    de
-                      ? "<code>claude</code> starten und den OAuth-Login einmalig über <code>/mcp</code> bestätigen."
-                      : "Start <code>claude</code> and confirm the one-time OAuth sign-in via <code>/mcp</code>."
-                  }</span></li>
-                </ol>
-              </div>
-              <div class="code-card">
-                <div class="code-head">
-                  <span>Terminal (zsh / bash)</span>
-                  <button type="button" class="copy-mini" data-copy-target="code-claude-code" data-copied-label="${copiedLabel}" data-track-event="copy_setup_snippet" data-track-client="claude" data-track-snippet-type="mcp_add">${copyLabel}</button>
-                </div>
-                <pre><code id="code-claude-code">${escapeHtml(claudeCodeCmd)}</code></pre>
-              </div>
-            </div>
-          </div>
-
-          <div role="tabpanel" aria-labelledby="tab-cursor" hidden="until-found">
-            <div class="tab-panel-inner">
-              <div>
-                <h3>Cursor &amp; VS Code</h3>
-                <ol class="setup-steps">
-                  <li><span class="step-badge">1</span><span>${
-                    de
-                      ? "<code>.cursor/mcp.json</code> im Projekt oder <code>~/.cursor/mcp.json</code> global öffnen."
-                      : "Open <code>.cursor/mcp.json</code> in your project or <code>~/.cursor/mcp.json</code> globally."
-                  }</span></li>
-                  <li><span class="step-badge">2</span><span>${
-                    de
-                      ? "Konfiguration einfügen und in Cursor auf <strong>Connect</strong> klicken (RFC 8252 Loopback-OAuth)."
-                      : "Paste the config and click <strong>Connect</strong> in Cursor (RFC 8252 loopback OAuth)."
-                  }</span></li>
-                </ol>
-              </div>
-              <div class="code-card">
-                <div class="code-head">
-                  <span>.cursor/mcp.json</span>
-                  <button type="button" class="copy-mini" data-copy-target="code-cursor" data-copied-label="${copiedLabel}" data-track-event="copy_setup_snippet" data-track-client="cursor" data-track-snippet-type="settings_json">${copyLabel}</button>
-                </div>
-                <pre><code id="code-cursor">${escapeHtml(cursorSnippet)}</code></pre>
-              </div>
-            </div>
-          </div>
-
-          <div role="tabpanel" aria-labelledby="tab-local" hidden="until-found">
-            <div class="tab-panel-inner">
-              <div>
-                <h3>OpenClaw / Local npx (MIT)</h3>
-                <ol class="setup-steps">
-                  <li><span class="step-badge">1</span><span>${
-                    de
-                      ? "Direktstart: <code>npx -y shopcart-mcp</code> (Node.js ≥ 22), 100 % lokal über <code>stdio</code>."
-                      : "Instant launch: <code>npx -y shopcart-mcp</code> (Node.js ≥ 22), 100% local over <code>stdio</code>."
-                  }</span></li>
-                  <li><span class="step-badge">2</span><span>${
-                    de
-                      ? "Oder den JSON-Block in OpenClaw, Claude Desktop, Goose, Raycast oder jeden stdio-MCP-Host eintragen. Unbegrenzt, kein Konto, keine Telemetrie."
-                      : "Or paste the JSON block into OpenClaw, Claude Desktop, Goose, Raycast, or any stdio MCP host. Unlimited, no account, no telemetry."
-                  }</span></li>
-                </ol>
-              </div>
-              <div class="code-card">
-                <div class="code-head">
-                  <span>mcp-servers.json (stdio)</span>
-                  <button type="button" class="copy-mini" data-copy-target="code-local" data-copied-label="${copiedLabel}" data-track-event="copy_setup_snippet" data-track-client="local" data-track-snippet-type="oneshot_cli">${copyLabel}</button>
-                </div>
-                <pre><code id="code-local">${escapeHtml(localSnippet)}</code></pre>
-              </div>
-            </div>
-          </div>
-
-          <div role="tabpanel" aria-labelledby="tab-instinct" hidden="until-found">
-            <div class="tab-panel-inner">
-              <div>
-                <h3>${de ? "Instinct &amp; autonome Agenten (CLI / Gateways)" : "Instinct &amp; autonomous agents (CLI / gateways)"}</h3>
-                <ol class="setup-steps">
-                  <li><span class="step-badge">1</span><span>${
-                    de
-                      ? `<strong>Pfad A — One-Shot CLI (Instinct Cloud-Computer, OpenClaw, Claude Code, Codex, Manus, Devin):</strong> Läuft ohne OAuth-Popup und ohne Browser-CAPTCHAs direkt in der Shell mit deterministischem JSON auf <code>stdout</code>. Schick Instinct per WhatsApp/iMessage einfach <code>${escapeHtml(skillUrl)}</code>.`
-                      : `<strong>Path A — One-Shot CLI (Instinct cloud computer, OpenClaw, Claude Code, Codex, Manus, Devin):</strong> Runs directly in the shell with zero OAuth popup and zero browser CAPTCHAs, returning deterministic JSON on <code>stdout</code>. Just text Instinct <code>${escapeHtml(skillUrl)}</code> via WhatsApp or iMessage.`
-                  }</span></li>
-                  <li><span class="step-badge">2</span><span>${
-                    de
-                      ? `<strong>Pfad B — Streamable HTTP MCP (Open Instinct, MewCP, Agensi):</strong> Für MCP-Gateways mit OAuth 2.1 + PKCE den gehosteten Endpoint <code>${escapeHtml(mcpUrl)}</code> verbinden.`
-                      : `<strong>Path B — Streamable HTTP MCP (Open Instinct, MewCP, Agensi):</strong> Connect the hosted endpoint <code>${escapeHtml(mcpUrl)}</code> in MCP gateways supporting Streamable HTTP + OAuth 2.1 + PKCE.`
-                  }</span></li>
-                  <li><span class="step-badge">3</span><span>${
-                    de
-                      ? `<strong>Sicher &amp; read-only:</strong> Keine Shop-Logins, keine Kreditkarte, kein automatischer Kauf — dein Agent sendet dir einen geprüften <code>/cart/...</code>-Link zum 1-Klick-Prüfen und Bezahlen. <a class="instinct-guide-link" href="${instinctGuidePath}">Instinct-Anleitung lesen →</a>`
-                      : `<strong>Safe &amp; read-only:</strong> No store logins, no credit cards, no automated purchases — your agent texts back a verified <code>/cart/...</code> link for 1-click review and checkout. <a class="instinct-guide-link" href="${instinctGuidePath}">Read the Instinct guide →</a>`
-                  }</span></li>
-                </ol>
-              </div>
-              <div class="instinct-code-stack">
-                <div class="code-card">
-                  <div class="code-head">
-                    <span>One-Shot CLI (JSON · zero OAuth)</span>
-                    <button type="button" class="copy-mini" data-copy-target="code-instinct-cli" data-copied-label="${copiedLabel}">${copyLabel}</button>
-                  </div>
-                  <pre class="code-wrap"><code id="code-instinct-cli">${escapeHtml(instinctCliSnippet)}</code></pre>
-                </div>
-                <div class="code-card">
-                  <div class="code-head">
-                    <span>${de ? "WhatsApp / iMessage Prompt für Instinct" : "WhatsApp / iMessage prompt for Instinct"}</span>
-                    <button type="button" class="copy-mini" data-copy-target="code-instinct-prompt" data-copied-label="${copiedLabel}">${copyLabel}</button>
-                  </div>
-                  <pre class="code-wrap"><code id="code-instinct-prompt">${escapeHtml(instinctPromptSnippet)}</code></pre>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <details class="dev-details">
-        <summary><span>${de ? "Die wichtigsten Tools im Detail" : "Key tools in detail"}</span><span class="faq-icon" aria-hidden="true"></span></summary>
-        <div class="grid-2 dev-tools">
-          <article class="card card-flat">
-            <span class="tool-tag">inspect_store</span>
-            <p>${
-              de
-                ? "Erkennt das Shop-System (Shopify, WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2 oder Schema.org/JSON-LD), Währung, Land und WAF-Verhalten."
-                : "Detects the store platform (Shopify, WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2, or Schema.org/JSON-LD), currency, country, and WAF behavior."
-            }</p>
-            <div class="tool-sig">inspect_store({ store_url })</div>
-          </article>
-          <article class="card card-flat">
-            <span class="tool-tag">list_collections</span>
-            <p>${
-              de
-                ? "Listet Kollektionen eines Shopify-Shops und hebt Sale, Black Friday, Outlet, Bestseller und Bundles hervor."
-                : "Lists a Shopify store's collections and highlights sale, Black Friday, outlet, bestseller, and bundle collections."
-            }</p>
-            <div class="tool-sig">list_collections({ store_url, deals_only })</div>
-          </article>
-          <article class="card card-flat">
-            <span class="tool-tag">search_products</span>
-            <p>${
-              de
-                ? "Katalogsuche mit Preis- und Verfügbarkeitsfiltern, Kollektionsfilter (z. B. Sale oder Bestseller), Sortierung nach Preis oder Rabatt sowie <code>discount_percent</code> und <code>savings</code> je Treffer."
-                : "Catalog search with price and stock filters, collection filter (e.g. sale or bestsellers), sorting by price or discount, plus <code>discount_percent</code> and <code>savings</code> per result."
-            }</p>
-            <div class="tool-sig">search_products({ store_url, query, collection, max_price, available_only, sort_by })</div>
-          </article>
-          <article class="card card-flat">
-            <span class="tool-tag">get_product</span>
-            <p>${
-              de
-                ? "Varianten, Optionen und Live-Bestand; Minor-Units exakt pro Währung, HTML und verstecktes Unicode entfernt. Auf beliebigen Shops per Produkt-URL über Schema.org/JSON-LD."
-                : "Variants, options, and live stock; exact minor units per currency, HTML and hidden Unicode stripped. On any store by product URL via Schema.org/JSON-LD."
-            }</p>
-            <div class="tool-sig">get_product({ store_url, handle_or_url })</div>
-          </article>
-          <article class="card card-flat">
-            <span class="tool-tag">get_store_policies</span>
-            <p>${
-              de
-                ? "Versand-, Rückgabe- und Widerrufsregeln eines Shopify-Shops vor dem Checkout, aus Storefront MCP und <code>/policies</code>."
-                : "Shipping, return, and refund policies of a Shopify store before checkout, from Storefront MCP and <code>/policies</code>."
-            }</p>
-            <div class="tool-sig">get_store_policies({ store_url, topic, question })</div>
-          </article>
-          <article class="card card-flat">
-            <span class="tool-tag">create_cart_link</span>
-            <p>${
-              de
-                ? "Shopify-Permalink <code>/cart/&lt;id&gt;:&lt;qty&gt;</code>, Amazon <code>/gp/aws/cart/add.html</code>, WooCommerce und BigCommerce je Artikel, sonst geprüfte Produktlinks. Niemals automatische Käufe."
-                : "Shopify permalink <code>/cart/&lt;id&gt;:&lt;qty&gt;</code>, Amazon <code>/gp/aws/cart/add.html</code>, WooCommerce and BigCommerce per item, verified product links elsewhere. Never auto-purchases."
-            }</p>
-            <div class="tool-sig">create_cart_link({ store_url, items, mode, verify_handles })</div>
-          </article>
-        </div>
-        <p class="dev-security">${
-          de
-            ? "Sicherheit: DNS-gepinnter SSRF-Schutz, Prompt-Injection-Sanitizing für Shop-Texte, Refresh-Token-Rotation mit Replay-Erkennung."
-            : "Security: DNS-pinned SSRF guard, prompt-injection sanitizing for store text, refresh-token rotation with replay detection."
-        }</p>
-      </details>
-
-      <div class="dev-links">
-        <a class="btn-secondary" href="${escapeHtml(config.repoUrl)}" target="_blank" rel="noopener noreferrer">GitHub · MIT</a>
-        <a class="btn-secondary" href="${escapeHtml(`${config.repoUrl}/blob/main/gemini-extension.json`)}" target="_blank" rel="noopener noreferrer">gemini-extension.json</a>
-        <a class="btn-secondary" href="${escapeHtml(`${config.repoUrl}/blob/main/server.json`)}" target="_blank" rel="noopener noreferrer">server.json</a>
-        <a class="btn-secondary" href="/.well-known/mcp.json">mcp.json</a>
-        <a class="btn-secondary" href="/llms.txt">llms.txt</a>
-        <a class="btn-secondary" href="/llms-full.txt">llms-full.txt</a>
-        <a class="btn-secondary" href="/SKILL.md">SKILL.md</a>
       </div>
     </div>
   </section>
 </main>
 
 <footer class="site-footer">
-  <div class="wrap">
-    <div class="foot-row">
-      <div class="foot-brand">
-        ${renderSparkCartSvg({ size: 20, className: "foot-mark" })}
-        <span><strong>Shop<span class="brand-accent">Cart</span></strong> · by <a href="https://wals.pro" target="_blank" rel="noopener noreferrer">wals.pro</a></span>
-      </div>
-      <div class="foot-links">
-        <a href="${de ? "/check" : "/en/check"}">${de ? "Shop prüfen" : "Check store"}</a>
-        <a href="/guides?lang=${lang}">${de ? "Ratgeber" : "Guides"}</a>
-        <a href="${de ? "/for-merchants" : "/en/for-merchants"}">${de ? "Für Shops" : "For merchants"}</a>
-        <a href="/billing?lang=${lang}">${de ? "Konto &amp; Abo" : "Account &amp; billing"}</a>
-        <a href="${escapeHtml(config.repoUrl)}" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="/privacy?lang=${lang}">${de ? "Datenschutz" : "Privacy"}</a>
-        <a href="/terms?lang=${lang}">${de ? "Nutzungsbedingungen" : "Terms"}</a>
-        <a href="/llms.txt">llms.txt</a>
-        <a href="/.well-known/security.txt">security.txt</a>
-        <a href="https://wals.pro/policies/legal-notice" target="_blank" rel="noopener noreferrer">${
-          de ? "Impressum" : "Legal Notice"
-        }</a>
-        ${renderCookieSettingsFooterLink(config, lang)}
-      </div>
+  <div class="wrap foot-grid">
+    <div class="foot-brand">
+      <a class="logo" href="/?lang=${lang}">${renderSparkCartSvg({ size: 28, className: "logo-mark" })}<span>Shop<span class="brand-accent">Cart</span></span></a>
+      <p>${de ? "Ein Projekt von" : "A project by"} <a href="https://wals.pro" target="_blank" rel="noopener noreferrer">wals.pro</a></p>
     </div>
+    <nav class="foot-col" aria-label="${de ? "Für Shops und Technik" : "For stores and tech"}">
+      <h2>${de ? "Für Shops &amp; Technik" : "For stores &amp; tech"}</h2>
+      <ul>
+        <li><a href="${de ? "/check" : "/en/check"}">${de ? "Shop prüfen" : "Check store"}</a></li>
+        <li><a href="${de ? "/for-merchants" : "/en/for-merchants"}">${de ? "Für Shops" : "For merchants"}</a></li>
+        <li><a href="${escapeHtml(config.repoUrl)}" target="_blank" rel="noopener noreferrer">${de ? "Für Entwickler (GitHub)" : "For developers (GitHub)"}</a></li>
+        <li><a href="${guidesHref}">${de ? "Anleitungen &amp; Ratgeber" : "Guides"}</a></li>
+        <li><a href="/llms.txt">llms.txt</a></li>
+      </ul>
+    </nav>
+    <nav class="foot-col" aria-label="${de ? "Konto und Rechtliches" : "Account and legal"}">
+      <h2>${de ? "Konto &amp; Rechtliches" : "Account &amp; legal"}</h2>
+      <ul>
+        <li><a href="/billing?lang=${lang}">${de ? "Konto &amp; Abo" : "Account &amp; billing"}</a></li>
+        <li><a href="/privacy?lang=${lang}">${de ? "Datenschutz" : "Privacy"}</a></li>
+        <li><a href="/terms?lang=${lang}">${de ? "Nutzungsbedingungen" : "Terms"}</a></li>
+        <li><a href="https://wals.pro/policies/legal-notice" target="_blank" rel="noopener noreferrer">${de ? "Impressum" : "Legal notice"}</a></li>
+        <li><a href="/.well-known/security.txt">security.txt</a></li>
+        ${cookieLink ? `<li>${cookieLink}</li>` : ""}
+      </ul>
+    </nav>
+  </div>
+  <div class="wrap">
     <p class="disclaimer">${
       de
-        ? `${escapeHtml(getTrademarkDisclaimer("de"))} Genannte Shops und Marken (z. B. SNOCKS, KERNenergie, PURELEI) dienen nur als Beispiele; es besteht keine Partnerschaft. Beispielpreise Stand ${EXAMPLE_PRICES_VERIFIED_DE}, Preise und Verfügbarkeit können sich ändern.`
-        : `${escapeHtml(getTrademarkDisclaimer("en"))} Stores and brands mentioned (e.g. SNOCKS, KERNenergie, Allbirds) are examples only; no partnership exists. Example prices as of ${EXAMPLE_PRICES_VERIFIED_EN}; prices and availability may change.`
+        ? `${escapeHtml(getTrademarkDisclaimer("de"))} Alle Produkte und Preise auf dieser Seite sind Beispiele mit frei gewählten Preisen, keine echten Angebote. In Antworten genannte Shops und Marken dienen nur als Beispiele; es besteht keine Partnerschaft. Preise und Verfügbarkeit können sich ändern.`
+        : `${escapeHtml(getTrademarkDisclaimer("en"))} All products and prices on this page are examples with made-up prices, not real offers. Stores and brands mentioned in answers are examples only; no partnership exists. Prices and availability may change.`
     }</p>
   </div>
 </footer>

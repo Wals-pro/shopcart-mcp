@@ -89,6 +89,7 @@ const STATIC_ICONS: Array<{ route: string; file: string; contentType: string }> 
 
 const STATIC_LANDING_ASSETS: Array<{ route: string; file: string; contentType: string }> = [
   { route: "/assets/landing.css", file: "assets/landing.css", contentType: "text/css; charset=utf-8" },
+  { route: "/assets/home.css", file: "assets/home.css", contentType: "text/css; charset=utf-8" },
   {
     route: "/assets/hero-flow.js",
     file: "assets/hero-flow.js",

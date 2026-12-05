@@ -269,28 +269,16 @@ export function getUseCases(lang: Lang): UseCase[] {
 // ---------------------------------------------------------------------------
 
 export function getHowTo(lang: Lang): HowToContent {
+  // Item 965: the same three consumer steps are shown in "So geht’s" on the home page.
   if (lang === "de") {
     return {
       name: "In 30 Sekunden mit Claude, ChatGPT oder Gemini einkaufen",
       description:
         "So lässt du Claude, ChatGPT, Google Gemini oder eine andere KI deinen Warenkorb in einem Online-Shop zusammenstellen. Du prüfst und bezahlst selbst.",
       steps: [
-        {
-          name: "Einmal verbinden",
-          text: "Wähle deinen KI-Client: In Claude verbindest du ShopCart mit 1 Klick über das Claude Directory (danach auch in der Claude Mobile App). Für ChatGPT, Cursor, Claude Code oder andere MCP-Clients kopierst du einfach die Endpoint-URL bzw. den CLI-Befehl."
-        },
-        {
-          name: "Chat starten",
-          text: "Öffne einen neuen Chat in Claude, ChatGPT, Google Gemini oder deiner CLI und beschreibe kurz, wonach du suchst."
-        },
-        {
-          name: "Wunsch sagen",
-          text: "Nenne Shop, Produkt, Größe oder Budget. Deine KI prüft Preise und Verfügbarkeit direkt im Shop."
-        },
-        {
-          name: "Prüfen und selbst bezahlen",
-          text: "Du bekommst einen fertigen Warenkorb-Link, öffnest ihn im Shop, prüfst alles und bezahlst wie gewohnt."
-        }
+        { name: "Einmal verbinden", text: "Ein Klick in Claude. Bei ChatGPT oder Gemini kopierst du eine Adresse." },
+        { name: "Sagen, was du suchst", text: "Produkt, Größe, Budget. Deine KI prüft Preise und Lieferbarkeit direkt im Shop." },
+        { name: "Prüfen und selbst zahlen", text: "Du öffnest den fertigen Warenkorb-Link im Shop und bezahlst wie gewohnt." }
       ]
     };
   }
@@ -299,22 +287,9 @@ export function getHowTo(lang: Lang): HowToContent {
     description:
       "How to let Claude, ChatGPT, Google Gemini, or another AI assistant fill your cart in an online store. You review and pay yourself.",
     steps: [
-      {
-        name: "Connect once",
-        text: "Pick your AI client: in Claude, connect ShopCart in 1 click via the Claude Directory (it works in the Claude mobile app too). For ChatGPT, Cursor, Claude Code, or other MCP clients, copy the endpoint URL or CLI command."
-      },
-      {
-        name: "Start a chat",
-        text: "Open a new chat in Claude, ChatGPT, Google Gemini, or your CLI and describe what you are looking for."
-      },
-      {
-        name: "Say what you want",
-        text: "Name the store, product, size, or budget. Your AI checks prices and availability directly in the store."
-      },
-      {
-        name: "Review and pay yourself",
-        text: "You get a ready-to-review cart link, open it in the store, check everything, and pay as usual."
-      }
+      { name: "Connect once", text: "One click in Claude. For ChatGPT or Gemini you copy one address." },
+      { name: "Say what you want", text: "Product, size, budget. Your AI checks prices and stock right in the store." },
+      { name: "Check it, pay yourself", text: "Open the ready-made cart link in the store and pay as usual." }
     ]
   };
 }
