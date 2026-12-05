@@ -830,9 +830,9 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
   server.registerTool(
     "check_store_trust",
     {
-      title: "Check Store Trust (Fake-Shop Warning Signs)",
+      title: "Check Store Trust (Warning Signs)",
       description:
-        "Use proactively BEFORE recommending payment at an unfamiliar shop, and whenever the user asks whether an online store is trustworthy, legit, a scam or a fake shop (e.g. 'ist dieser Shop seriös?', 'Fake-Shop?', 'kann ich da bestellen?', 'is this store legit/a scam?'). Checks public fraud/phishing warning lists (CERT Polska Warning List, Phishing.Database), domain age via RDAP, TLS, imprint/company details, freemail-only contact, prepayment-only payment, missing terms/returns/privacy pages, copy-paste template text, and optionally price vs. market for a product_url. Returns a graded verdict (listed_as_fake only on a warning-list entry, otherwise high_risk / caution / no_warning_signs / insufficient_data) with every signal's fact and source. Automatic assessment without warranty; read-only.",
+        "Use proactively BEFORE recommending payment at an unfamiliar shop, and whenever the user asks whether an online store is trustworthy, legit, a scam or a fake shop (e.g. 'ist dieser Shop seriös?', 'Fake-Shop?', 'kann ich da bestellen?', 'is this store legit/a scam?'). Checks public warning lists (CERT Polska Warning List, Phishing.Database) for the exact host or its registrable domain, domain age via RDAP, TLS, imprint/company details, freemail-only contact, prepayment-only payment, missing terms/returns/privacy links, unfilled template text, and optionally the price vs. at least three other offers for a product_url. Returns a graded verdict (on_warning_list only on a warning-list entry, otherwise many_warning_signs / caution / no_warning_signs / insufficient_data) with every signal's fact and source, plus disclaimer, disclaimer_de, correction_notice and wording_rules. Never call a shop a fake shop, scam or fraud yourself: report the list entry or the warning signs found by an automatic check. Automatic assessment without warranty; read-only.",
       inputSchema: {
         store_url: z
           .string()
@@ -845,10 +845,10 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
           .max(1000)
           .optional()
           .describe(
-            "Optional full product URL on the same store; enables the extreme-discount / price-vs-market check."
+            "Optional full product URL on the same store; enables the discount and price-vs-other-offers check."
           )
       },
-      annotations: makeAnnotations("Check Store Trust (Fake-Shop Warning Signs)")
+      annotations: makeAnnotations("Check Store Trust (Warning Signs)")
     },
     async ({ store_url, product_url }) =>
       runGuardedTool(ctx, "check_store_trust", async () => {

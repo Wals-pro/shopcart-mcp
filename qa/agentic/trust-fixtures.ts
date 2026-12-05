@@ -18,6 +18,10 @@ export const FIXTURE_CERT_FEED = [
   "0-example-bad.sbs",
   FIXTURE_LISTED_FAKE_DOMAIN,
   "billig-uhren-sale.shop",
+  // Parent and platform entries that must never mark other shops (D1):
+  "myshopify.com",
+  "b.parent-mall.de",
+  "evil.parent-mall.de",
   ""
 ].join("\n");
 

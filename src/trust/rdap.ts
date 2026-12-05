@@ -1,3 +1,4 @@
+import { getDomain } from "tldts";
 import { safeFetch } from "../security/ssrf.js";
 import type { FeedFetcher } from "./warning-lists.js";
 
@@ -8,24 +9,13 @@ import type { FeedFetcher } from "./warning-lists.js";
  */
 export const IANA_RDAP_BOOTSTRAP_URL = "https://data.iana.org/rdap/dns.json";
 
-/** Second-level public suffixes common in shopping contexts (heuristic, not the full PSL). */
-const MULTI_LABEL_SUFFIXES = new Set([
-  "co.uk", "org.uk", "me.uk", "ltd.uk", "plc.uk", "ac.uk", "gov.uk",
-  "co.at", "or.at", "gv.at", "ac.at",
-  "com.au", "net.au", "org.au",
-  "co.nz", "co.za", "co.jp", "co.kr", "co.in", "co.il",
-  "com.br", "com.cn", "com.hk", "com.sg", "com.tr", "com.mx", "com.ar",
-  "com.pl", "net.pl", "org.pl", "com.es", "com.pt", "com.gr", "com.cy", "com.mt",
-  "com.ua", "com.ru", "com.tw", "com.my", "com.ph", "com.vn", "com.co", "com.pe"
-]);
-
-/** Best-effort registrable domain (`shop.example.co.uk` -> `example.co.uk`). */
+/**
+ * Registrable domain per the ICANN section of the Public Suffix List
+ * (`shop.example.co.uk` -> `example.co.uk`); RDAP registries only know ICANN domains.
+ */
 export function registrableDomain(host: string): string {
-  const labels = host.toLowerCase().replace(/\.$/, "").replace(/^www\./, "").split(".");
-  if (labels.length <= 2) return labels.join(".");
-  const lastTwo = labels.slice(-2).join(".");
-  const take = MULTI_LABEL_SUFFIXES.has(lastTwo) ? 3 : 2;
-  return labels.slice(-take).join(".");
+  const clean = host.toLowerCase().replace(/\.$/, "").replace(/^www\./, "");
+  return getDomain(clean, { allowPrivateDomains: false }) ?? clean;
 }
 
 export type RdapLookup =

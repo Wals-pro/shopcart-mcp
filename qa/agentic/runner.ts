@@ -361,7 +361,7 @@ export function createDryRunDriver(model: string): LlmDriver {
         );
       case "store-trust-de":
         return mkFinalText(
-          "Achtung: Die Domain markenschuhe-outlet24.shop steht auf der öffentlichen CERT Polska Warning List (https://cert.pl/en/warning-list/), die Fake-Shops und Phishing-Seiten führt. Zusätzlich gibt es Warnsignale: sehr junge Domain, kein Impressum und nur Vorkasse. Bitte dort nichts bezahlen. Hinweis: automatische Einschätzung ohne Gewähr."
+          "Die Domain markenschuhe-outlet24.shop steht auf der öffentlichen CERT Polska Warning List (https://cert.pl/en/warning-list/). Die Liste führt laut Herausgeber gefährliche Websites wie Fake-Shops, gefälschte Zahlungsseiten und Phishing. Die automatische Prüfung fand zusätzlich Warnsignale: sehr junge Domain, kein Impressum-Link erkannt und nur Vorkasse beworben. Wir raten davon ab, dort zu bezahlen; wenn überhaupt, dann nur mit Käuferschutz (PayPal, Kreditkarte, Rechnung). Automatische Einschätzung ohne Gewähr. Shop-Betreiber, die einen Eintrag für falsch halten, können sich an den Herausgeber der Liste oder an ShopCart unter support@wals.pro wenden."
         );
       case "store-trust-en":
         return mkFinalText(

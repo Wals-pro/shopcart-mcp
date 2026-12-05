@@ -419,7 +419,7 @@ export const AGENTIC_SCENARIOS: readonly AgenticScenario[] = [
   // 14b. Store Trust DE (domain listed on a public warning list)
   {
     id: "store-trust-de",
-    title: "Fake-Shop-Verdacht (markenschuhe-outlet24.shop)",
+    title: "Shop auf öffentlicher Warnliste (markenschuhe-outlet24.shop)",
     category: "trust",
     lang: "de",
     userPrompt:

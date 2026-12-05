@@ -1,3 +1,4 @@
+import { getDomain } from "tldts";
 import { isValidLdhHostname } from "../security/identifiers.js";
 import { safeFetch, type SafeFetchOptions, type SafeFetchResponse } from "../security/ssrf.js";
 
@@ -43,7 +44,7 @@ export const WARNING_LISTS: readonly WarningListDefinition[] = [
     id: "cert_polska",
     name: "CERT Polska Warning List",
     publisher: "CERT Polska / NASK-PIB",
-    coverage: "dangerous websites such as fake shops, fake payment gateways and phishing",
+    coverage: "dangerous websites such as fake shops, fake payment pages and phishing",
     feedUrl: "https://hole.cert.pl/domains/v2/domains.txt",
     infoUrl: "https://cert.pl/en/warning-list/",
     termsUrl: "https://cert.pl/en/warning-list/",
@@ -55,7 +56,7 @@ export const WARNING_LISTS: readonly WarningListDefinition[] = [
     id: "phishing_database",
     name: "Phishing.Database (active phishing domains)",
     publisher: "Phishing.Database project (Mitchell Krog et al.)",
-    coverage: "domains actively used for phishing and fraud",
+    coverage: "domains actively used for phishing",
     feedUrl:
       "https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE.txt",
     infoUrl: "https://github.com/Phishing-Database/Phishing.Database",
@@ -134,18 +135,18 @@ export class SortedDomainIndex {
 }
 
 /**
- * The host itself plus its parent domains down to two labels
- * (`a.b.shop.example` -> `a.b.shop.example`, `b.shop.example`, `shop.example`).
- * Child domains are never matched: a listed `evil.github.io` does not taint `github.io`.
+ * The domains a list entry may match for `host`: the exact host and its registrable
+ * domain per the Public Suffix List, including the private section. Nothing else counts:
+ * - a platform domain (`myshopify.com`, `github.io`) is a public suffix and never matches;
+ * - an entry for another subdomain (`evil.example.com`) does not taint `shop.example.com`;
+ * - an entry for an intermediate parent (`b.example.com` for `a.b.example.com`) does not count.
+ * A host that is itself a public suffix yields no candidates at all.
  */
-export function hostAndParentDomains(host: string): string[] {
+export function matchCandidates(host: string): string[] {
   const clean = host.toLowerCase().replace(/\.$/, "");
-  const labels = clean.split(".");
-  const out: string[] = [];
-  for (let i = 0; i <= labels.length - 2; i++) {
-    out.push(labels.slice(i).join("."));
-  }
-  return out;
+  const registrable = getDomain(clean, { allowPrivateDomains: true });
+  if (!registrable) return [];
+  return registrable === clean ? [clean] : [clean, registrable];
 }
 
 export type FeedFetcher = (url: string, opts: SafeFetchOptions) => Promise<SafeFetchResponse>;
@@ -221,7 +222,7 @@ export class WarningListProvider {
    */
   async lookup(host: string, waitMs: number): Promise<WarningListResult[]> {
     if (!this.enabled) return [];
-    const candidates = hostAndParentDomains(host);
+    const candidates = matchCandidates(host);
     return Promise.all(
       this.lists.map(async (list) => {
         const state = this.states.get(list.id)!;

@@ -11,6 +11,7 @@ import { AdapterRegistry } from "../src/adapters/registry.js";
 import type { SafeFetchOptions, SafeFetchResponse } from "../src/security/ssrf.js";
 import type { StorePoliciesResult } from "../src/adapters/types.js";
 import { StoreTrustChecker, type StoreTrustReport } from "../src/trust/check-store-trust.js";
+import type { StoreDirectoryRegistry } from "../src/stores/directory.js";
 import {
   analyzeImprint,
   detectPaymentMethods,
@@ -21,7 +22,7 @@ import {
 } from "../src/trust/page-signals.js";
 import { extractRegistrationDate, parseBootstrap, RdapClient, registrableDomain } from "../src/trust/rdap.js";
 import {
-  hostAndParentDomains,
+  matchCandidates,
   normalizeListDomain,
   SortedDomainIndex,
   WarningListProvider,
@@ -64,15 +65,19 @@ describe("warning-list index", () => {
     expect(normalizeListDomain("bad host.example")).toBe("host.example");
   });
 
-  it("finds exact domains by binary search and matches parent domains only", () => {
+  it("finds exact domains by binary search and matches only the host or its registrable domain", () => {
     const index = SortedDomainIndex.fromText("b.example\na.example\nfake.shop\nevil.github.io\na.example\n");
     expect(index.size).toBe(4);
     expect(index.has("fake.shop")).toBe(true);
     expect(index.has("a.example")).toBe(true);
     expect(index.has("c.example")).toBe(false);
-    expect(hostAndParentDomains("www.fake.shop")).toEqual(["www.fake.shop", "fake.shop"]);
-    // A listed child domain must never taint its parent platform domain.
-    expect(hostAndParentDomains("github.io").some((d) => index.has(d))).toBe(false);
+    expect(matchCandidates("www.fake.shop")).toEqual(["www.fake.shop", "fake.shop"]);
+    expect(matchCandidates("a.b.example.co.uk")).toEqual(["a.b.example.co.uk", "example.co.uk"]);
+    // Platform domains are public suffixes (private PSL section) and never match.
+    expect(matchCandidates("myshopify.com")).toEqual([]);
+    expect(matchCandidates("github.io")).toEqual([]);
+    expect(matchCandidates("my-shop.myshopify.com")).toEqual(["my-shop.myshopify.com"]);
+    expect(matchCandidates("me.github.io").some((d) => index.has(d))).toBe(false);
   });
 
   it("documents the terms URL of every wired-in list", () => {
@@ -207,12 +212,21 @@ describe("page signals", () => {
 });
 
 describe("StoreTrustChecker with fixtures", () => {
-  it("reports a listed fake shop with the warning list as source", async () => {
+  it("reports a domain on a warning list with the list, its coverage and load time as source", async () => {
     const report = await makeChecker().check({ origin: `https://${FIXTURE_LISTED_FAKE_DOMAIN}`, registry });
-    expect(report.verdict).toBe("listed_as_fake");
+    expect(report.verdict).toBe("on_warning_list");
+    expect(report.verdict_label).toBe("Listed on a public warning list");
+    expect(report.summary).toBe(
+      "Listed on the CERT Polska Warning List (dangerous websites such as fake shops, fake payment pages and phishing). We advise against paying at this shop."
+    );
     const hit = signal(report, "warning_list:cert_polska");
     expect(hit).toMatchObject({ status: "warning", severity: "high" });
     expect(hit?.source).toContain("https://cert.pl/en/warning-list/");
+    expect(hit?.fact).toContain(`'${FIXTURE_LISTED_FAKE_DOMAIN}'`);
+    expect(hit?.fact).toMatch(/list loaded \d{4}-\d{2}-\d{2}T/);
+    expect(report.disclaimer_de).toMatch(/^Automatische Einschätzung ohne Gewähr\./);
+    expect(report.correction_notice).toContain("support@wals.pro");
+    expect(report.correction_notice_de).toContain("support@wals.pro");
     expect(report.warning_lists.find((l) => l.id === "cert_polska")).toMatchObject({
       listed: true,
       matched_domain: FIXTURE_LISTED_FAKE_DOMAIN,
@@ -264,12 +278,24 @@ describe("StoreTrustChecker with fixtures", () => {
     expect(JSON.stringify(report.summary)).not.toMatch(/fake/i);
   });
 
-  it("matches subdomains of a listed phishing domain", async () => {
+  it("matches a host whose registrable domain is listed", async () => {
     const report = await makeChecker().check({ origin: `https://secure.${FIXTURE_PHISHING_DOMAIN}`, registry });
-    expect(report.verdict).toBe("listed_as_fake");
+    expect(report.verdict).toBe("on_warning_list");
+    expect(report.summary).toContain("(domains actively used for phishing)");
+    expect(report.summary).not.toMatch(/fake/i);
     expect(report.warning_lists.find((l) => l.id === "phishing_database")?.matched_domain).toBe(
       FIXTURE_PHISHING_DOMAIN
     );
+  });
+
+  it.each([
+    ["a platform domain (myshopify.com) is listed", "https://my-shop.myshopify.com"],
+    ["only an intermediate parent (b.parent-mall.de) is listed", "https://a.b.parent-mall.de"],
+    ["only another subdomain (evil.parent-mall.de) is listed", "https://shop.parent-mall.de"]
+  ])("Treffer nur auf Parent- oder Plattform-Domain: no list hit when %s", async (_label, origin) => {
+    const report = await makeChecker().check({ origin, registry });
+    expect(report.verdict).not.toBe("on_warning_list");
+    expect(report.warning_lists.every((l) => !l.listed)).toBe(true);
   });
 
   it("downloads each feed once and recomputes every report (no shared report cache)", async () => {
@@ -511,8 +537,8 @@ describe("StoreTrustChecker with fixtures", () => {
     const report = await checker.check({ origin: `https://${FIXTURE_LISTED_FAKE_DOMAIN}`, registry });
     expect(Date.now() - started).toBeLessThan(2000);
     expect(report.warning_lists.every((l) => l.status === "unavailable")).toBe(true);
-    // Without a list hit the shop is graded on its own signals only — never "listed_as_fake".
-    expect(report.verdict).toBe("high_risk");
+    // Without a list hit the shop is graded on its own signals only — never "on_warning_list".
+    expect(report.verdict).toBe("many_warning_signs");
   });
 
   it("backs off after a failed feed download instead of hammering the source", async () => {
@@ -569,23 +595,97 @@ describe("StoreTrustChecker with fixtures", () => {
   });
 });
 
+describe("StoreTrustChecker fairness and price comparison", () => {
+  const productRegistry = (price: number) =>
+    ({
+      resolveAdapter: async () => ({
+        platform: "jsonld",
+        getProduct: async () => ({
+          store_origin: "https://allbirds.com",
+          currency: "EUR",
+          product: {
+            title: "Sneaker",
+            ean: "4006381333931",
+            gtin: null,
+            variants: [{ price: { amount: price, currency: "EUR", formatted: `${price} EUR` }, discount_percent: 0 }]
+          }
+        })
+      })
+    }) as unknown as AdapterRegistry;
+  const feedWith = (prices: number[]) =>
+    ({
+      isConfigured: () => true,
+      search: async () => ({
+        provider: "awin",
+        configured: true,
+        currency: "EUR",
+        merchants_searched: [],
+        products: prices.map((amount, i) => ({
+          price: { amount, currency: "EUR" },
+          product_url: `https://other-${i}.example/p`,
+          merchant_url: `https://other-${i}.example`
+        })),
+        notices: [],
+        affiliate_disclosure: false
+      })
+    }) as unknown as Parameters<StoreTrustChecker["check"]>[0]["affiliateFeed"];
+
+  it("compares the price only with at least three other offers", async () => {
+    const input = (prices: number[]) => ({
+      origin: "https://allbirds.com",
+      productUrl: "https://allbirds.com/products/sneaker",
+      registry: productRegistry(20),
+      affiliateFeed: feedWith(prices)
+    });
+    const two = await makeChecker().check(input([100, 110]));
+    expect(signal(two, "market_price")).toMatchObject({ status: "unknown", label: "Price not compared with other offers" });
+    const three = await makeChecker().check(input([100, 110, 120]));
+    expect(signal(three, "market_price")).toMatchObject({
+      status: "warning",
+      severity: "high",
+      label: "Price far below other offers"
+    });
+  });
+
+  it("never lets the curated-directory entry change the verdict or the score", async () => {
+    const lookups: string[] = [];
+    const curated = { getByDomain: (d: string) => (lookups.push(d), { name: "Neuer Laden" }) };
+    const none = { getByDomain: () => null };
+    const origin = `https://${FIXTURE_BORDERLINE_DOMAIN}`;
+    const withEntry = await new StoreTrustChecker({
+      fetcher: createTrustFixtureFetcher(),
+      directory: curated as unknown as StoreDirectoryRegistry
+    }).check({ origin, registry });
+    const without = await new StoreTrustChecker({
+      fetcher: createTrustFixtureFetcher(),
+      directory: none as unknown as StoreDirectoryRegistry
+    }).check({ origin, registry });
+    expect(lookups.length).toBe(1);
+    expect(signal(withEntry, "curated_directory")).toMatchObject({ status: "info", severity: null });
+    expect(withEntry.verdict).toBe(without.verdict);
+    expect(withEntry.warning_score).toBe(without.warning_score);
+  });
+});
+
 describe("check_store_trust MCP tool", () => {
   it("is registered read-only and returns the graded report", async () => {
     const session = await createMcpTestSession();
     try {
       const tool = session.tools.find((t) => t.name === "check_store_trust");
       expect(tool?.description).toMatch(/seriös/);
-      expect(tool?.description).toMatch(/fake shop/i);
+      expect(tool?.description).toMatch(/Never call a shop a fake shop/);
       const listed = await session.client.listTools();
-      expect(listed.tools.find((t) => t.name === "check_store_trust")?.annotations).toMatchObject({
+      const registered = listed.tools.find((t) => t.name === "check_store_trust");
+      expect(registered?.annotations).toMatchObject({
+        title: "Check Store Trust (Warning Signs)",
         readOnlyHint: true,
         destructiveHint: false
       });
       const res = await session.callTool("check_store_trust", { store_url: FIXTURE_LISTED_FAKE_DOMAIN });
       expect(res.isError).toBe(false);
       const payload = JSON.parse(res.text) as StoreTrustReport;
-      expect(payload.verdict).toBe("listed_as_fake");
-      expect(payload.wording_rules).toMatch(/Only call a shop a 'fake shop' when verdict is 'listed_as_fake'/);
+      expect(payload.verdict).toBe("on_warning_list");
+      expect(payload.wording_rules).toMatch(/^Never call a shop a fake shop, scam, fraud or dubious/);
 
       const foreign = await session.callTool("check_store_trust", {
         store_url: "allbirds.com",
