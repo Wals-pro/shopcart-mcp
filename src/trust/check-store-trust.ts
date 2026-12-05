@@ -75,9 +75,37 @@ const VERDICT_LABELS: Record<TrustVerdict, string> = {
 const SEVERITY_POINTS: Record<SignalSeverity, number> = { high: 3, medium: 2, low: 1 };
 const HIGH_RISK_THRESHOLD = 5;
 const CAUTION_THRESHOLD = 2;
-/** Per-check bookkeeping: set when any source failed, so the answer stays out of the shared cache. */
+class PageUnavailableError extends Error {}
+
+const BOT_CHALLENGE_RE =
+  /cf-chl-|challenge-platform|cf_chl_opt|_Incapsula_Resource|px-captcha|captcha-delivery|<title>\s*(?:Just a moment|Attention Required|Access denied|Pardon Our Interruption)/i;
+
+/** Bot-challenge or block pages served with status 200 by CDNs and WAFs. */
+export function looksLikeBotChallenge(html: string): boolean {
+  return BOT_CHALLENGE_RE.test(html.slice(0, 20_000));
+}
+
+type SourceStatus = "ok" | "degraded";
+
+/**
+ * Per-check source ledger. Every source a check consults records an explicit status;
+ * "ok" means a 2xx answer that is not a bot-challenge page and no swallowed error.
+ * Only a report whose sources are all "ok" may enter the shared result cache.
+ */
 interface RunState {
-  degraded: boolean;
+  sources: Array<{ source: string; status: SourceStatus; detail?: string }>;
+}
+
+function newRunState(): RunState {
+  return { sources: [] };
+}
+
+function record(run: RunState, source: string, status: SourceStatus, detail?: string): void {
+  run.sources.push(detail ? { source, status, detail } : { source, status });
+}
+
+function allSourcesOk(run: RunState): boolean {
+  return run.sources.length > 0 && run.sources.every((s) => s.status === "ok");
 }
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -136,16 +164,12 @@ export class StoreTrustChecker {
     const cached = this.resultCache.get(cacheKey);
     if (cached && cached.expiresAt > this.now()) return cached.report;
 
-    const run: RunState = { degraded: false };
+    const run = newRunState();
     const report = await this.runCheck(input, run);
-    // The cache is shared by all callers. Answers degraded by fetch failures, timeouts or
-    // unavailable lists (which a caller can provoke, e.g. by load) are never written to it:
-    // only complete, successful reports are shared.
-    const degraded =
-      run.degraded ||
-      report.verdict === "insufficient_data" ||
-      report.warning_lists.some((l) => l.status === "unavailable");
-    if (degraded) return report;
+    // The cache is shared by all callers. A caller can provoke failures (load, timeouts,
+    // blocks), so only reports whose sources were all "ok" are shared; everything else
+    // stays local to this request.
+    if (!allSourcesOk(run) || report.verdict === "insufficient_data") return report;
     if (this.resultCache.size >= this.maxResultCacheEntries) {
       const oldest = this.resultCache.keys().next().value;
       if (oldest !== undefined) this.resultCache.delete(oldest);
@@ -165,12 +189,20 @@ export class StoreTrustChecker {
     const [lists, rdap, homepage, policies, product] = await Promise.all([
       this.warningLists.lookup(host, this.warningListWaitMs),
       this.rdap.lookup(domain),
-      this.fetchHomepage(input.origin, input.concurrencyKey),
+      this.fetchHomepage(input.origin, run, input.concurrencyKey),
       this.loadPolicies(input, run),
       input.productUrl ? this.loadProduct(input, run) : Promise.resolve(null)
     ]);
 
-    if (rdap.status === "error" || !homepage.ok) run.degraded = true;
+    for (const list of lists) {
+      record(run, `warning_list:${list.id}`, list.status === "checked" ? "ok" : "degraded", list.error ?? undefined);
+    }
+    record(run, "rdap", rdap.status === "error" ? "degraded" : "ok", rdap.status);
+    // The policy reader swallows its own fetch errors; an empty answer may be a block.
+    if (policies) {
+      const empty = !policies.shipping_policy_excerpt && !policies.return_policy_excerpt;
+      record(run, "policies", empty ? "degraded" : "ok", empty ? "empty policy answer" : undefined);
+    }
 
     // 1. Third-party warning lists
     const hits = lists.filter((l) => l.listed);
@@ -355,13 +387,15 @@ export class StoreTrustChecker {
 
   private async fetchHomepage(
     origin: string,
+    run: RunState,
     concurrencyKey?: string
   ): Promise<{ ok: true; page: FetchedPage } | { ok: false; error: string; tlsError: boolean }> {
     try {
-      const page = await this.fetchPage(origin, concurrencyKey);
+      const page = await this.fetchPage(origin, run, concurrencyKey);
       if (!page) return { ok: false, error: "non-HTML or error response", tlsError: false };
       return { ok: true, page };
     } catch (err) {
+      record(run, `page:${origin}`, "degraded", err instanceof Error ? err.message.slice(0, 80) : "error");
       const code = errorCode(err);
       const message = err instanceof Error ? err.message : String(err);
       const tlsError = /CERT|SSL|TLS|SELF_SIGNED|ALTNAME|UNABLE_TO_(GET|VERIFY)/i.test(`${code} ${message}`) && !(err instanceof SsrfError);
@@ -369,7 +403,7 @@ export class StoreTrustChecker {
     }
   }
 
-  private async fetchPage(url: string, concurrencyKey?: string): Promise<FetchedPage | null> {
+  private async fetchPage(url: string, run: RunState, concurrencyKey?: string): Promise<FetchedPage | null> {
     const res: SafeFetchResponse = await this.fetcher(url, {
       timeoutMs: this.pageTimeoutMs,
       maxBytes: 1_500_000,
@@ -378,15 +412,30 @@ export class StoreTrustChecker {
       concurrencyKey: concurrencyKey ?? "trust:pages",
       headers: { accept: "text/html,application/xhtml+xml" }
     });
-    if (res.status >= 400 || !/html|text\/plain/i.test(res.contentType || "text/html")) return null;
+    // 404/410 are authoritative "page does not exist" answers. Every other error status
+    // (blocks, rate limits, server errors) and bot-challenge pages say nothing about the
+    // shop; they throw so the report counts as degraded and stays out of the shared cache.
+    // Only a 2xx HTML answer that is not a bot-challenge page counts as "ok". A missing
+    // page (404/410) is still reported as missing, but the report is not shared.
+    if (res.status === 404 || res.status === 410) {
+      record(run, `page:${url}`, "degraded", `HTTP ${res.status}`);
+      return null;
+    }
+    if (res.status < 200 || res.status >= 300) throw new PageUnavailableError(`HTTP ${res.status}`);
+    if (looksLikeBotChallenge(res.bodyText)) throw new PageUnavailableError("bot challenge page");
+    if (!/html|text\/plain/i.test(res.contentType || "text/html")) {
+      record(run, `page:${url}`, "degraded", "non-HTML response");
+      return null;
+    }
+    record(run, `page:${url}`, "ok");
     return { url: res.url || url, html: res.bodyText, text: stripHtmlToText(res.bodyText, 60_000) };
   }
 
   private async fetchPageQuiet(url: string, run: RunState, concurrencyKey?: string): Promise<FetchedPage | null> {
     try {
-      return await this.fetchPage(url, concurrencyKey);
-    } catch {
-      run.degraded = true;
+      return await this.fetchPage(url, run, concurrencyKey);
+    } catch (err) {
+      record(run, `page:${url}`, "degraded", err instanceof Error ? err.message.slice(0, 80) : "error");
       return null;
     }
   }
@@ -403,7 +452,7 @@ export class StoreTrustChecker {
         this.pageTimeoutMs
       );
     } catch {
-      run.degraded = true;
+      record(run, "policies", "degraded", "policy lookup failed");
       return null;
     }
   }
@@ -609,12 +658,19 @@ export class StoreTrustChecker {
         input.registry.resolveAdapter(input.origin, input.concurrencyKey),
         this.pageTimeoutMs
       );
-      if (!adapter) return null;
+      if (!adapter) {
+        record(run, "product", "degraded", "no adapter");
+        return null;
+      }
       const result = await withTimeout(
         adapter.getProduct(input.origin, input.productUrl!, { concurrencyKey: input.concurrencyKey }),
         this.pageTimeoutMs
       );
-      if (!result) return null;
+      if (!result) {
+        record(run, "product", "degraded", "no product data");
+        return null;
+      }
+      record(run, "product", "ok");
       const detail = result.product;
       const firstVariant = detail.variants[0];
       const price = firstVariant?.price.amount ?? detail.price_min?.amount;
@@ -635,6 +691,7 @@ export class StoreTrustChecker {
             this.pageTimeoutMs
           );
           const storeHost = new URL(input.origin).hostname.replace(/^www\./, "");
+          record(run, "market_feed", feed ? "ok" : "degraded", feed ? undefined : "no feed answer");
           const others = (feed?.products ?? [])
             .filter((p) => p.price.currency === currency)
             .filter((p) => {
@@ -672,7 +729,8 @@ export class StoreTrustChecker {
             );
           }
         } catch {
-          // market comparison is best-effort
+          // market comparison is best-effort, but a failed lookup must not be shared
+          record(run, "market_feed", "degraded", "feed lookup failed");
         }
       }
       if (!marketChecked && discount >= 70) {
@@ -698,7 +756,7 @@ export class StoreTrustChecker {
       }
       return signals;
     } catch {
-      run.degraded = true;
+      record(run, "product", "degraded", "product lookup failed");
       return [
         {
           id: "product",

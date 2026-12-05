@@ -304,6 +304,89 @@ describe("StoreTrustChecker with fixtures", () => {
     expect(calls.get("https://allbirds.com")).toBe(2);
   });
 
+  it.each([
+    ["an HTTP 403 block", (url: string) => fixtureResponse(url, "<html><body>Forbidden</body></html>", 403)],
+    ["an HTTP 429 rate limit", (url: string) => fixtureResponse(url, "<html><body>Slow down</body></html>", 429)],
+    [
+      "a bot-challenge page with status 200",
+      (url: string) =>
+        fixtureResponse(url, "<html><head><title>Just a moment...</title></head><body>cf-chl-widget</body></html>")
+    ]
+  ])("treats %s on a legal page as degraded, not as a missing page", async (_label, respond) => {
+    const calls = new Map<string, number>();
+    const base = createTrustFixtureFetcher({ calls });
+    let blocked = true;
+    const fetcher = async (url: string, init: SafeFetchOptions) => {
+      if (url === "https://allbirds.com/pages/imprint" && blocked) return respond(url);
+      return base(url, init);
+    };
+    const checker = makeChecker({ fetcher });
+    const first = await checker.check({ origin: "https://allbirds.com", registry });
+    expect(signal(first, "imprint")).toMatchObject({ status: "unknown", severity: null });
+    blocked = false;
+    const second = await checker.check({ origin: "https://allbirds.com", registry });
+    expect(calls.get("https://allbirds.com")).toBe(2);
+    expect(signal(second, "imprint")?.status).toBe("ok");
+  });
+
+  it("reports a 404 legal page as missing but keeps the report out of the shared cache", async () => {
+    const calls = new Map<string, number>();
+    const base = createTrustFixtureFetcher({ calls });
+    const fetcher = async (url: string, init: SafeFetchOptions) => {
+      if (url === "https://allbirds.com/pages/imprint") return fixtureResponse(url, "<html>Not found</html>", 404);
+      return base(url, init);
+    };
+    const checker = makeChecker({ fetcher });
+    const first = await checker.check({ origin: "https://allbirds.com", registry });
+    expect(signal(first, "imprint")).toMatchObject({ status: "unknown" });
+    await checker.check({ origin: "https://allbirds.com", registry });
+    expect(calls.get("https://allbirds.com")).toBe(2);
+  });
+
+  it("keeps a report out of the shared cache when the policy reader swallowed its errors", async () => {
+    class EmptyPolicyAdapter extends FixtureShopifyAdapter {
+      override async getStorePolicies(origin: string) {
+        const full = await super.getStorePolicies(origin, { topic: "all" });
+        return { ...full, shipping_policy_excerpt: null, return_policy_excerpt: null };
+      }
+    }
+    const calls = new Map<string, number>();
+    const checker = makeChecker({ calls });
+    const emptyRegistry = new AdapterRegistry([new EmptyPolicyAdapter()]);
+    await checker.check({ origin: "https://allbirds.com", registry: emptyRegistry });
+    await checker.check({ origin: "https://allbirds.com", registry: emptyRegistry });
+    expect(calls.get("https://allbirds.com")).toBe(2);
+  });
+
+  it("keeps a report out of the shared cache when the market feed fails", async () => {
+    const calls = new Map<string, number>();
+    const fetcher = createTrustFixtureFetcher({ calls });
+    const checker = makeChecker({ fetcher });
+    const failingFeed = {
+      isConfigured: () => true,
+      search: async () => {
+        throw new Error("feed timeout");
+      }
+    } as unknown as Parameters<StoreTrustChecker["check"]>[0]["affiliateFeed"];
+    const productUrl = "https://allbirds.com/products/mens-wool-runner";
+    const input = { origin: "https://allbirds.com", productUrl, registry, affiliateFeed: failingFeed };
+    await checker.check(input);
+    await checker.check(input);
+    expect(calls.get("https://allbirds.com")).toBe(2);
+  });
+
+  it("treats a challenge page on the homepage as insufficient data", async () => {
+    const base = createTrustFixtureFetcher();
+    const fetcher = async (url: string, init: SafeFetchOptions) => {
+      if (url === "https://allbirds.com") {
+        return fixtureResponse(url, "<html><head><title>Attention Required!</title></head><body></body></html>");
+      }
+      return base(url, init);
+    };
+    const report = await makeChecker({ fetcher }).check({ origin: "https://allbirds.com", registry });
+    expect(report.verdict).toBe("insufficient_data");
+  });
+
   it("does not cache a report without storefront data", async () => {
     const calls = new Map<string, number>();
     const base = createTrustFixtureFetcher({ calls });
