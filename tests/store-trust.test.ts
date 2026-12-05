@@ -122,6 +122,26 @@ describe("page signals", () => {
     expect(links.has("terms")).toBe(false);
   });
 
+  it("survives malformed percent-encoding in legal links", () => {
+    const html = `<a href="/%25E0%25A4%25A/impressum">Impressum</a><a href="/%E0%A4%A">AGB</a>`;
+    const links = findLegalLinks(html, "https://shop.example");
+    expect(links.get("imprint")?.url).toBe("https://shop.example/%25E0%25A4%25A/impressum");
+    expect(links.get("terms")?.text).toBe("AGB");
+  });
+
+  it("analyzes long imprint text in linear time", () => {
+    const hostile = `${"a".repeat(200_000)} 12345 Berlin`;
+    const started = Date.now();
+    const result = analyzeImprint(hostile);
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(result.has_postal_address).toBe(false);
+    const words = `${"ab".repeat(30)} `.repeat(5000);
+    const started2 = Date.now();
+    analyzeImprint(`${words}10115 Berlin`);
+    expect(Date.now() - started2).toBeLessThan(500);
+    expect(analyzeImprint("Anna Beispiel\nKarl-Marx-Straße 12\n04109 Leipzig").has_postal_address).toBe(true);
+  });
+
   it("analyzes imprint details", () => {
     const result = analyzeImprint(
       "Muster Handels GmbH\nHauptstraße 12\n10115 Berlin\nTel.: +49 30 1234567\nUSt-IdNr.: DE123456789\nHRB 98765 B\nE-Mail: info@muster.de"
@@ -227,6 +247,46 @@ describe("StoreTrustChecker with fixtures", () => {
     for (const list of WARNING_LISTS) expect(calls.get(list.feedUrl)).toBe(1);
     expect(calls.get("https://allbirds.com")).toBe(1);
     expect(again.verdict).toBe("no_warning_signs");
+  });
+
+  it("keeps reports degraded by fetch failures only briefly in the shared cache", async () => {
+    let t = Date.parse("2026-12-05T10:00:00Z");
+    const now = () => t;
+    const calls = new Map<string, number>();
+    const base = createTrustFixtureFetcher({ now, calls });
+    let failImprint = true;
+    const fetcher = async (url: string, init: SafeFetchOptions) => {
+      if (url === "https://allbirds.com/pages/imprint" && failImprint) throw new Error("timeout");
+      return base(url, init);
+    };
+    const checker = makeChecker({ now, fetcher });
+    const first = await checker.check({ origin: "https://allbirds.com", registry });
+    expect(signal(first, "imprint")).toMatchObject({ status: "unknown", severity: null });
+    failImprint = false;
+    t += 2 * 60 * 1000;
+    const second = await checker.check({ origin: "https://allbirds.com", registry });
+    expect(calls.get("https://allbirds.com")).toBe(2);
+    expect(signal(second, "imprint")?.status).toBe("ok");
+    t += 2 * 60 * 1000;
+    await checker.check({ origin: "https://allbirds.com", registry });
+    expect(calls.get("https://allbirds.com")).toBe(2);
+  });
+
+  it("does not cache a report without storefront data", async () => {
+    const calls = new Map<string, number>();
+    const base = createTrustFixtureFetcher({ calls });
+    const fetcher = async (url: string, init: SafeFetchOptions) => {
+      if (url === "https://allbirds.com") {
+        calls.set(url, (calls.get(url) ?? 0) + 1);
+        throw new Error("ECONNRESET");
+      }
+      return base(url, init);
+    };
+    const checker = makeChecker({ fetcher });
+    const first = await checker.check({ origin: "https://allbirds.com", registry });
+    expect(first.verdict).toBe("insufficient_data");
+    await checker.check({ origin: "https://allbirds.com", registry });
+    expect(calls.get("https://allbirds.com")).toBe(2);
   });
 
   it("refreshes a feed after its refresh interval and drops data older than maxStale", async () => {

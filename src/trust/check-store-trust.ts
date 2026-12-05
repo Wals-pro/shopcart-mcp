@@ -75,6 +75,13 @@ const VERDICT_LABELS: Record<TrustVerdict, string> = {
 const SEVERITY_POINTS: Record<SignalSeverity, number> = { high: 3, medium: 2, low: 1 };
 const HIGH_RISK_THRESHOLD = 5;
 const CAUTION_THRESHOLD = 2;
+/** Cache lifetime for answers degraded by fetch failures, timeouts or unavailable lists. */
+const DEGRADED_RESULT_TTL_MS = 60_000;
+
+/** Per-check bookkeeping: set when any source failed, so the shared cache keeps the answer only briefly. */
+interface RunState {
+  degraded: boolean;
+}
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface StoreTrustCheckerOptions {
@@ -132,21 +139,25 @@ export class StoreTrustChecker {
     const cached = this.resultCache.get(cacheKey);
     if (cached && cached.expiresAt > this.now()) return cached.report;
 
-    const report = await this.runCheck(input);
-    // Do not pin incomplete answers for long: if a warning list was still loading, re-check soon.
-    const incomplete = report.warning_lists.some((l) => l.status === "unavailable");
+    const run: RunState = { degraded: false };
+    const report = await this.runCheck(input, run);
+    // The cache is shared by all callers. Answers degraded by fetch failures, timeouts or
+    // unavailable lists (which a caller can provoke, e.g. by load) are never pinned for long,
+    // and answers without any storefront data are not cached at all.
+    if (report.verdict === "insufficient_data") return report;
+    const degraded = run.degraded || report.warning_lists.some((l) => l.status === "unavailable");
     if (this.resultCache.size >= this.maxResultCacheEntries) {
       const oldest = this.resultCache.keys().next().value;
       if (oldest !== undefined) this.resultCache.delete(oldest);
     }
     this.resultCache.set(cacheKey, {
       report,
-      expiresAt: this.now() + (incomplete ? 60_000 : this.resultCacheTtlMs)
+      expiresAt: this.now() + (degraded ? DEGRADED_RESULT_TTL_MS : this.resultCacheTtlMs)
     });
     return report;
   }
 
-  private async runCheck(input: StoreTrustCheckInput): Promise<StoreTrustReport> {
+  private async runCheck(input: StoreTrustCheckInput, run: RunState): Promise<StoreTrustReport> {
     const host = new URL(input.origin).hostname.toLowerCase();
     const domain = registrableDomain(host);
     const signals: TrustSignal[] = [];
@@ -155,9 +166,11 @@ export class StoreTrustChecker {
       this.warningLists.lookup(host, this.warningListWaitMs),
       this.rdap.lookup(domain),
       this.fetchHomepage(input.origin, input.concurrencyKey),
-      this.loadPolicies(input),
-      input.productUrl ? this.loadProduct(input) : Promise.resolve(null)
+      this.loadPolicies(input, run),
+      input.productUrl ? this.loadProduct(input, run) : Promise.resolve(null)
     ]);
+
+    if (rdap.status === "error" || !homepage.ok) run.degraded = true;
 
     // 1. Third-party warning lists
     const hits = lists.filter((l) => l.listed);
@@ -238,7 +251,7 @@ export class StoreTrustChecker {
     }
 
     if (homepage.ok) {
-      const pageSignals = await this.analyzeSite(input, homepage.page, policies);
+      const pageSignals = await this.analyzeSite(input, homepage.page, policies, run);
       signals.push(...pageSignals);
     }
 
@@ -369,15 +382,16 @@ export class StoreTrustChecker {
     return { url: res.url || url, html: res.bodyText, text: stripHtmlToText(res.bodyText, 60_000) };
   }
 
-  private async fetchPageQuiet(url: string, concurrencyKey?: string): Promise<FetchedPage | null> {
+  private async fetchPageQuiet(url: string, run: RunState, concurrencyKey?: string): Promise<FetchedPage | null> {
     try {
       return await this.fetchPage(url, concurrencyKey);
     } catch {
+      run.degraded = true;
       return null;
     }
   }
 
-  private async loadPolicies(input: StoreTrustCheckInput): Promise<StorePoliciesResult | null> {
+  private async loadPolicies(input: StoreTrustCheckInput, run: RunState): Promise<StorePoliciesResult | null> {
     try {
       const adapter = await withTimeout(
         input.registry.resolveAdapter(input.origin, input.concurrencyKey),
@@ -389,6 +403,7 @@ export class StoreTrustChecker {
         this.pageTimeoutMs
       );
     } catch {
+      run.degraded = true;
       return null;
     }
   }
@@ -396,7 +411,8 @@ export class StoreTrustChecker {
   private async analyzeSite(
     input: StoreTrustCheckInput,
     homepage: FetchedPage,
-    policies: StorePoliciesResult | null
+    policies: StorePoliciesResult | null,
+    run: RunState
   ): Promise<TrustSignal[]> {
     const signals: TrustSignal[] = [];
     const links = findLegalLinks(homepage.html, input.origin);
@@ -406,12 +422,12 @@ export class StoreTrustChecker {
     const paymentLink = links.get("payment") ?? null;
 
     const [imprintPage, termsPage, paymentPage, contactPage] = await Promise.all([
-      imprintLink ? this.fetchPageQuiet(imprintLink.url, input.concurrencyKey) : null,
-      termsLink ? this.fetchPageQuiet(termsLink.url, input.concurrencyKey) : null,
+      imprintLink ? this.fetchPageQuiet(imprintLink.url, run, input.concurrencyKey) : null,
+      termsLink ? this.fetchPageQuiet(termsLink.url, run, input.concurrencyKey) : null,
       paymentLink && paymentLink.url !== termsLink?.url
-        ? this.fetchPageQuiet(paymentLink.url, input.concurrencyKey)
+        ? this.fetchPageQuiet(paymentLink.url, run, input.concurrencyKey)
         : null,
-      !imprintLink && contactLink ? this.fetchPageQuiet(contactLink.url, input.concurrencyKey) : null
+      !imprintLink && contactLink ? this.fetchPageQuiet(contactLink.url, run, input.concurrencyKey) : null
     ]);
 
     const german =
@@ -448,15 +464,22 @@ export class StoreTrustChecker {
               source: imprintPage.url
             }
       );
+    } else if (imprintLink) {
+      signals.push({
+        id: "imprint",
+        label: "Imprint not loadable",
+        status: "unknown",
+        severity: null,
+        fact: `The imprint link (${imprintLink.url}) could not be loaded; the imprint was not assessed.`,
+        source: imprintLink.url
+      });
     } else {
       signals.push({
         id: "imprint",
         label: "No imprint found",
         status: "warning",
         severity: german ? "medium" : "low",
-        fact: imprintLink
-          ? `The imprint link (${imprintLink.url}) could not be loaded.`
-          : german
+        fact: german
             ? "No imprint/legal-notice link was found on the homepage, although German-language shops must provide one (§ 5 DDG / § 5 ECG)."
             : "No imprint/legal-notice link was found on the homepage.",
         source: homepage.url
@@ -580,7 +603,7 @@ export class StoreTrustChecker {
     return signals;
   }
 
-  private async loadProduct(input: StoreTrustCheckInput): Promise<TrustSignal[] | null> {
+  private async loadProduct(input: StoreTrustCheckInput, run: RunState): Promise<TrustSignal[] | null> {
     try {
       const adapter = await withTimeout(
         input.registry.resolveAdapter(input.origin, input.concurrencyKey),
@@ -675,6 +698,7 @@ export class StoreTrustChecker {
       }
       return signals;
     } catch {
+      run.degraded = true;
       return [
         {
           id: "product",

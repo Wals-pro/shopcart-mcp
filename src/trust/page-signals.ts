@@ -48,7 +48,7 @@ export function findLegalLinks(html: string, origin: string): Map<LegalLinkKind,
     if (!isSameStoreSiteOrSubdomain(origin, url.origin)) continue;
     url.hash = "";
     const text = stripHtmlToText(anchor.body, 120).replace(/\s+/g, " ").trim();
-    const haystack = `${decodeURIComponent(safePath(url))} ${text} ${anchor.attrs.title ?? ""}`;
+    const haystack = `${safePath(url)} ${text} ${anchor.attrs.title ?? ""}`;
     for (const [kind, pattern] of LINK_PATTERNS) {
       if (!found.has(kind) && pattern.test(haystack)) {
         found.set(kind, { kind, url: url.toString(), text });
@@ -68,10 +68,12 @@ function safePath(url: URL): string {
 
 const LEGAL_FORM_RE =
   /\b(GmbH(?:\s*&\s*Co\.?\s*KG)?|gGmbH|UG\s*\(haftungsbeschränkt\)|UG|AG|KG|OHG|GbR|e\.\s?K\.|e\.\s?Kfm\.|e\.\s?U\.|OG|KEG|SE|Ltd\.?|Limited|LLC|L\.L\.C\.|Inc\.?|Corp\.?|PLC|LLP|S\.?A\.?R\.?L\.?|SARL|SAS|S\.A\.|S\.L\.|S\.r\.l\.|SRL|S\.p\.A\.|B\.V\.|BV|N\.V\.|ApS|A\/S|AB|Oy|sp\.\s?z\s?o\.o\.|s\.r\.o\.|Kft\.?)(?=[\s,.;)]|$)/;
-const POSTCODE_CITY_RE = /\b(?:[A-Z]{1,2}-)?\d{4,5}\s+[A-ZÄÖÜ][\p{L}.-]{2,}/u;
+const POSTCODE_CITY_RE = /\b(?:[A-Z]{1,2}-)?\d{4,5}\s+[A-ZÄÖÜ][\p{L}.-]{2,60}/u;
 const UK_POSTCODE_RE = /\b[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}\b/;
 const STREET_RE =
-  /[\p{L}.-]{2,}(?:straße|strasse|str\.|gasse|weg|platz|allee|ring|damm|ufer|markt|steig|chaussee)\s*\d+|\b\d+[a-z]?\s+[\p{L}' .-]{2,40}\b(?:street|st\.|road|rd\.|avenue|ave\.|lane|drive|boulevard|way)\b|\b(?:rue|via|calle|avenida|straat)\s+[\p{L}' .-]{2,40}\d*/iu;
+  // The lookbehind anchors the street name at a word start and the quantifier is bounded,
+  // so a long run of letters cannot trigger quadratic backtracking.
+  /(?<![\p{L}.-])[\p{L}.-]{2,40}?(?:straße|strasse|str\.|gasse|weg|platz|allee|ring|damm|ufer|markt|steig|chaussee)\s*\d+|\b\d+[a-z]?\s+[\p{L}' .-]{2,40}\b(?:street|st\.|road|rd\.|avenue|ave\.|lane|drive|boulevard|way)\b|\b(?:rue|via|calle|avenida|straat)\s+[\p{L}' .-]{2,40}\d*/iu;
 const VAT_RE =
   /\b(?:DE\s?\d{9}|ATU\s?\d{8}|CHE[-\s]?\d{3}\.?\d{3}\.?\d{3}|GB\s?\d{9}(?:\d{3})?|FR\s?[0-9A-Z]{2}\s?\d{9}|NL\s?\d{9}B\d{2}|IT\s?\d{11}|ES\s?[0-9A-Z]\d{7}[0-9A-Z]|PL\s?\d{10}|BE\s?0?\d{9})\b/;
 const VAT_LABEL_RE = /USt[.-]?\s?Id(?:Nr|entifikationsnummer)?|UID[-\s]?(?:Nr|Nummer)?|VAT\s?(?:ID|No|number|reg)/i;
@@ -89,7 +91,11 @@ export interface ImprintAnalysis {
   emails: string[];
 }
 
-export function analyzeImprint(text: string): ImprintAnalysis {
+/** Imprints are short; longer input is cut so regex work stays bounded. */
+const MAX_IMPRINT_TEXT = 20_000;
+
+export function analyzeImprint(rawText: string): ImprintAnalysis {
+  const text = rawText.length > MAX_IMPRINT_TEXT ? rawText.slice(0, MAX_IMPRINT_TEXT) : rawText;
   const legal = LEGAL_FORM_RE.exec(text);
   let companyName: string | null = null;
   if (legal) {
