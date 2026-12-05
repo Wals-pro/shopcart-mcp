@@ -226,13 +226,15 @@ describe("StoreTrustChecker with fixtures", () => {
     expect(report.third_party_list_hits).toBe(1);
     expect(report.warning_signal_score).toBe(100);
     expect(report.summary).toContain(
-      "Listed on the CERT Polska Warning List (dangerous websites such as fake shops, fake payment pages and phishing)."
+      "Listed on the CERT Polska Warning List (publisher's description: dangerous websites such as fake shops, fake payment pages and phishing)."
     );
     expect(report.summary).not.toMatch(/advise against|do not pay/i);
     const hit = signal(report, "warning_list:cert_polska");
     expect(hit).toMatchObject({ status: "warning", severity: "high", points: 55 });
     expect(hit?.source).toContain("https://cert.pl/en/warning-list/");
-    expect(hit?.fact).toContain("published by CERT Polska");
+    expect(hit?.fact).toContain(
+      "is listed on the CERT Polska Warning List, which its publisher describes as covering dangerous websites such as fake shops, fake payment pages and phishing; published by CERT Polska"
+    );
     expect(hit?.fact).toContain(`'${FIXTURE_LISTED_FAKE_DOMAIN}'`);
     expect(hit?.fact).toMatch(/list loaded \d{4}-\d{2}-\d{2}T/);
     expect(report.disclaimer_de).toMatch(/^Automatische Einschätzung ohne Gewähr\./);
@@ -257,6 +259,18 @@ describe("StoreTrustChecker with fixtures", () => {
     expect(report.warning_signal_score).toBe(0);
     expect(report.data_coverage).toBe(1);
     expect(report.third_party_list_hits).toBe(0);
+    expect(report.summary).toContain("The automatic check found no warning signs.");
+    expect(report.summary).not.toMatch(/further|Not all checks/);
+    expect(report.score_explanation).toBe(
+      "The warning-signal score adds fixed points for each warning sign found by the automatic check, capped at 100. 0 means no warning signs were found, not that the shop is trustworthy. The score is not a probability of fraud and not a rating of the shop. Read it together with data coverage: with low coverage, many signals could not be checked."
+    );
+    expect(report.score_explanation_de).toBe(
+      "Der Warnsignal-Score addiert feste Punkte für jedes Warnsignal, das die automatische Prüfung gefunden hat, höchstens 100. 0 heißt, dass keine Warnsignale gefunden wurden, nicht, dass der Shop seriös ist. Der Score ist keine Betrugswahrscheinlichkeit und keine Bewertung des Shops. Er gilt nur zusammen mit der Datenabdeckung: Bei niedriger Abdeckung konnten viele Merkmale nicht geprüft werden."
+    );
+    expect(report.wording_rules).toMatch(/always give score_explanation/);
+    expect(report.wording_rules).toMatch(/For every shop, whatever the score, recommend buyer-protected payment/);
+    expect(report.next_step).toMatch(/always give score_explanation/);
+    expect(report.next_step).toMatch(/For any shop, whatever the score, recommend buyer-protected payment/);
     expect(report.warning_lists.every((l) => l.status === "checked" && !l.listed)).toBe(true);
     expect(signal(report, "imprint")?.status).toBe("ok");
     expect(signal(report, "payment_methods")?.status).toBe("ok");
@@ -292,7 +306,8 @@ describe("StoreTrustChecker with fixtures", () => {
   it("matches a host whose registrable domain is listed", async () => {
     const report = await makeChecker().check({ origin: `https://secure.${FIXTURE_PHISHING_DOMAIN}`, registry });
     expect(report.third_party_list_hits).toBe(1);
-    expect(report.summary).toContain("(domains actively used for phishing)");
+    expect(report.summary).toContain("(publisher's description: domains actively used for phishing)");
+    expect(report.summary).not.toMatch(/no (further )?warning signs/);
     expect(report.summary).not.toMatch(/fake/i);
     expect(report.warning_lists.find((l) => l.id === "phishing_database")?.matched_domain).toBe(
       FIXTURE_PHISHING_DOMAIN
@@ -552,6 +567,9 @@ describe("StoreTrustChecker with fixtures", () => {
     const report = await checker.check({ origin: `https://${FIXTURE_LISTED_FAKE_DOMAIN}`, registry });
     expect(Date.now() - started).toBeLessThan(2000);
     expect(report.warning_lists.every((l) => l.status === "unavailable")).toBe(true);
+    expect(report.summary).toContain(
+      "Not all checks could be completed: the CERT Polska Warning List and the Phishing.Database (active phishing domains) could not be checked."
+    );
     // Without a list hit the shop is scored on its own signals only.
     expect(report.third_party_list_hits).toBe(0);
     expect(report.warning_signal_score).toBeGreaterThanOrEqual(50);
@@ -696,7 +714,7 @@ describe("check_store_trust MCP tool", () => {
       const listed = await session.client.listTools();
       const registered = listed.tools.find((t) => t.name === "check_store_trust");
       expect(registered?.annotations).toMatchObject({
-        title: "Check Store Trust (Warning Signs)",
+        title: "Check Store Warning Signs",
         readOnlyHint: true,
         destructiveHint: false
       });
@@ -823,8 +841,24 @@ describe("review findings (Gemini review, item 966)", () => {
     const report = await makeChecker({ fetcher }).check({ origin: "https://fixture-laden.at", registry });
     expect(signal(report, "domain_age")).toMatchObject({ status: "unknown", points: 0 });
     expect(signal(report, "domain_age")?.fact).toMatch(/\.de and \.at registries offer no public RDAP service/);
+    expect(report.summary).toContain("Not all checks could be completed: the domain age could not be checked.");
     expect(report.data_coverage).toBeLessThan(1);
     expect(report.warning_signal_score).not.toBeNull();
+  });
+
+  it("says 'no further warning signs' only after a list entry, otherwise 'no warning signs'", async () => {
+    const base = createTrustFixtureFetcher();
+    const fetcher = async (url: string, init: SafeFetchOptions) => {
+      const parsed = new URL(url);
+      if (parsed.hostname === FIXTURE_PHISHING_DOMAIN) {
+        const res = await base(new URL(parsed.pathname, "https://allbirds.com").toString(), init);
+        return { ...res, url: new URL(new URL(res.url).pathname, `https://${FIXTURE_PHISHING_DOMAIN}`).toString() };
+      }
+      return base(url, init);
+    };
+    const report = await makeChecker({ fetcher }).check({ origin: `https://${FIXTURE_PHISHING_DOMAIN}`, registry });
+    expect(report.third_party_list_hits).toBe(1);
+    expect(report.summary).toContain("The automatic check found no further warning signs.");
   });
 
   it("caps the score at 100 and adds 20 per further list", () => {

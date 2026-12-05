@@ -10,7 +10,9 @@ Ein Listentreffer erscheint nur als Fakt (Herausgeber, Abdeckung, URL, `matched_
 
 ## Gewichte und Quellen
 
-Die Punkte stehen in `SIGNAL_POINTS` (`src/trust/check-store-trust.ts`). Sie folgen den Merkmalen, die Verbraucherschutz- und Sicherheitsinstitutionen für riskante Online-Shops nennen (Zweitprüfung Gemini vom 05.12.2026, Abschnitt C, gegen den Code geprüft):
+Die Punkte stehen in `SIGNAL_POINTS` (`src/trust/check-store-trust.ts`). Die Gewichte sind aus veröffentlichten Leitlinien von BSI, Watchlist Internet, Verbraucherzentralen, Europol und APWG abgeleitet (dazu EVZ, Polizei-Beratung, ICPEN, EU-CPC-Netzwerk; Zweitprüfung Gemini vom 05.12.2026, gegen den Code geprüft). Diese Stellen haben das Modell aber weder erstellt noch geprüft oder gebilligt.
+
+Jedes Ergebnis enthält `score_explanation` und `score_explanation_de` mit festem Wortlaut: Der Score ist keine Betrugswahrscheinlichkeit und keine Bewertung des Shops und gilt nur zusammen mit der Datenabdeckung.
 
 | Signal | Punkte | Quellen |
 |---|---:|---|
