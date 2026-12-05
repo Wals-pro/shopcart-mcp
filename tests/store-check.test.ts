@@ -209,14 +209,12 @@ describe("Storefront Self-Check Pages (/check & /en/check), Navigation, SEO & CS
     expect(jsRes.headers["x-content-type-options"]).toBe("nosniff");
     expect(jsRes.text).not.toMatch(/\.innerHTML\b|\.outerHTML\b|document\.write\b|insertAdjacentHTML\b/);
 
-    // Navigation & homepage teaser links
+    // Navigation: the consumer home page links the store check from its footer
     const homeDe = await request(app).get("/?lang=de").expect(200);
     expect(homeDe.text).toContain('href="/check">Shop prüfen</a>');
-    expect(homeDe.text).toContain('class="check-teaser"');
 
     const homeEn = await request(app).get("/?lang=en").expect(200);
     expect(homeEn.text).toContain('href="/en/check">Check store</a>');
-    expect(homeEn.text).toContain('class="check-teaser"');
 
     const guidesDe = await request(app).get("/guides?lang=de").expect(200);
     expect(guidesDe.text).toContain('href="/check">Shop prüfen</a>');
