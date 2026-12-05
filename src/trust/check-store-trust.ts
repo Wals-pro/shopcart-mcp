@@ -85,28 +85,6 @@ export function looksLikeBotChallenge(html: string): boolean {
   return BOT_CHALLENGE_RE.test(html.slice(0, 20_000));
 }
 
-type SourceStatus = "ok" | "degraded";
-
-/**
- * Per-check source ledger. Every source a check consults records an explicit status;
- * "ok" means a 2xx answer that is not a bot-challenge page and no swallowed error.
- * Only a report whose sources are all "ok" may enter the shared result cache.
- */
-interface RunState {
-  sources: Array<{ source: string; status: SourceStatus; detail?: string }>;
-}
-
-function newRunState(): RunState {
-  return { sources: [] };
-}
-
-function record(run: RunState, source: string, status: SourceStatus, detail?: string): void {
-  run.sources.push(detail ? { source, status, detail } : { source, status });
-}
-
-function allSourcesOk(run: RunState): boolean {
-  return run.sources.length > 0 && run.sources.every((s) => s.status === "ok");
-}
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface StoreTrustCheckerOptions {
@@ -117,8 +95,6 @@ export interface StoreTrustCheckerOptions {
   now?: () => number;
   pageTimeoutMs?: number;
   warningListWaitMs?: number;
-  resultCacheTtlMs?: number;
-  maxResultCacheEntries?: number;
 }
 
 export interface StoreTrustCheckInput {
@@ -143,9 +119,6 @@ export class StoreTrustChecker {
   private readonly now: () => number;
   private readonly pageTimeoutMs: number;
   private readonly warningListWaitMs: number;
-  private readonly resultCacheTtlMs: number;
-  private readonly maxResultCacheEntries: number;
-  private readonly resultCache = new Map<string, { report: StoreTrustReport; expiresAt: number }>();
 
   constructor(opts: StoreTrustCheckerOptions = {}) {
     this.fetcher = opts.fetcher ?? safeFetch;
@@ -155,33 +128,19 @@ export class StoreTrustChecker {
     this.directory = opts.directory ?? getStoreDirectory();
     this.pageTimeoutMs = opts.pageTimeoutMs ?? 6000;
     this.warningListWaitMs = opts.warningListWaitMs ?? 6000;
-    this.resultCacheTtlMs = opts.resultCacheTtlMs ?? 30 * 60 * 1000;
-    this.maxResultCacheEntries = opts.maxResultCacheEntries ?? 500;
   }
 
+  /**
+   * Computes the report for this request only. Whole reports are never cached across
+   * callers: a caller can provoke source failures (load, timeouts, blocks), and a shared
+   * report would hand such a degraded answer to other users. Only unambiguous raw data is
+   * shared: fully loaded warning lists and successful RDAP answers.
+   */
   async check(input: StoreTrustCheckInput): Promise<StoreTrustReport> {
-    const cacheKey = `${input.origin}|${input.productUrl ?? ""}`;
-    const cached = this.resultCache.get(cacheKey);
-    if (cached && cached.expiresAt > this.now()) return cached.report;
-
-    const run = newRunState();
-    const report = await this.runCheck(input, run);
-    // The cache is shared by all callers. A caller can provoke failures (load, timeouts,
-    // blocks), so only reports whose sources were all "ok" are shared; everything else
-    // stays local to this request.
-    if (!allSourcesOk(run) || report.verdict === "insufficient_data") return report;
-    if (this.resultCache.size >= this.maxResultCacheEntries) {
-      const oldest = this.resultCache.keys().next().value;
-      if (oldest !== undefined) this.resultCache.delete(oldest);
-    }
-    this.resultCache.set(cacheKey, {
-      report,
-      expiresAt: this.now() + this.resultCacheTtlMs
-    });
-    return report;
+    return this.runCheck(input);
   }
 
-  private async runCheck(input: StoreTrustCheckInput, run: RunState): Promise<StoreTrustReport> {
+  private async runCheck(input: StoreTrustCheckInput): Promise<StoreTrustReport> {
     const host = new URL(input.origin).hostname.toLowerCase();
     const domain = registrableDomain(host);
     const signals: TrustSignal[] = [];
@@ -189,20 +148,11 @@ export class StoreTrustChecker {
     const [lists, rdap, homepage, policies, product] = await Promise.all([
       this.warningLists.lookup(host, this.warningListWaitMs),
       this.rdap.lookup(domain),
-      this.fetchHomepage(input.origin, run, input.concurrencyKey),
-      this.loadPolicies(input, run),
-      input.productUrl ? this.loadProduct(input, run) : Promise.resolve(null)
+      this.fetchHomepage(input.origin, input.concurrencyKey),
+      this.loadPolicies(input),
+      input.productUrl ? this.loadProduct(input) : Promise.resolve(null)
     ]);
 
-    for (const list of lists) {
-      record(run, `warning_list:${list.id}`, list.status === "checked" ? "ok" : "degraded", list.error ?? undefined);
-    }
-    record(run, "rdap", rdap.status === "error" ? "degraded" : "ok", rdap.status);
-    // The policy reader swallows its own fetch errors; an empty answer may be a block.
-    if (policies) {
-      const empty = !policies.shipping_policy_excerpt && !policies.return_policy_excerpt;
-      record(run, "policies", empty ? "degraded" : "ok", empty ? "empty policy answer" : undefined);
-    }
 
     // 1. Third-party warning lists
     const hits = lists.filter((l) => l.listed);
@@ -283,7 +233,7 @@ export class StoreTrustChecker {
     }
 
     if (homepage.ok) {
-      const pageSignals = await this.analyzeSite(input, homepage.page, policies, run);
+      const pageSignals = await this.analyzeSite(input, homepage.page, policies);
       signals.push(...pageSignals);
     }
 
@@ -387,15 +337,13 @@ export class StoreTrustChecker {
 
   private async fetchHomepage(
     origin: string,
-    run: RunState,
     concurrencyKey?: string
   ): Promise<{ ok: true; page: FetchedPage } | { ok: false; error: string; tlsError: boolean }> {
     try {
-      const page = await this.fetchPage(origin, run, concurrencyKey);
+      const page = await this.fetchPage(origin, concurrencyKey);
       if (!page) return { ok: false, error: "non-HTML or error response", tlsError: false };
       return { ok: true, page };
     } catch (err) {
-      record(run, `page:${origin}`, "degraded", err instanceof Error ? err.message.slice(0, 80) : "error");
       const code = errorCode(err);
       const message = err instanceof Error ? err.message : String(err);
       const tlsError = /CERT|SSL|TLS|SELF_SIGNED|ALTNAME|UNABLE_TO_(GET|VERIFY)/i.test(`${code} ${message}`) && !(err instanceof SsrfError);
@@ -403,7 +351,7 @@ export class StoreTrustChecker {
     }
   }
 
-  private async fetchPage(url: string, run: RunState, concurrencyKey?: string): Promise<FetchedPage | null> {
+  private async fetchPage(url: string, concurrencyKey?: string): Promise<FetchedPage | null> {
     const res: SafeFetchResponse = await this.fetcher(url, {
       timeoutMs: this.pageTimeoutMs,
       maxBytes: 1_500_000,
@@ -414,45 +362,35 @@ export class StoreTrustChecker {
     });
     // 404/410 are authoritative "page does not exist" answers. Every other error status
     // (blocks, rate limits, server errors) and bot-challenge pages say nothing about the
-    // shop; they throw so the report counts as degraded and stays out of the shared cache.
-    // Only a 2xx HTML answer that is not a bot-challenge page counts as "ok". A missing
-    // page (404/410) is still reported as missing, but the report is not shared.
-    if (res.status === 404 || res.status === 410) {
-      record(run, `page:${url}`, "degraded", `HTTP ${res.status}`);
-      return null;
-    }
+    // shop; they throw, so the page counts as "not loadable" instead of "missing".
+    if (res.status === 404 || res.status === 410) return null;
     if (res.status < 200 || res.status >= 300) throw new PageUnavailableError(`HTTP ${res.status}`);
     if (looksLikeBotChallenge(res.bodyText)) throw new PageUnavailableError("bot challenge page");
-    if (!/html|text\/plain/i.test(res.contentType || "text/html")) {
-      record(run, `page:${url}`, "degraded", "non-HTML response");
-      return null;
-    }
-    record(run, `page:${url}`, "ok");
+    if (!/html|text\/plain/i.test(res.contentType || "text/html")) return null;
     return { url: res.url || url, html: res.bodyText, text: stripHtmlToText(res.bodyText, 60_000) };
   }
 
-  private async fetchPageQuiet(url: string, run: RunState, concurrencyKey?: string): Promise<FetchedPage | null> {
+  private async fetchPageQuiet(url: string, concurrencyKey?: string): Promise<FetchedPage | null> {
     try {
-      return await this.fetchPage(url, run, concurrencyKey);
+      return await this.fetchPage(url, concurrencyKey);
     } catch (err) {
-      record(run, `page:${url}`, "degraded", err instanceof Error ? err.message.slice(0, 80) : "error");
       return null;
     }
   }
 
-  private async loadPolicies(input: StoreTrustCheckInput, run: RunState): Promise<StorePoliciesResult | null> {
+  private async loadPolicies(input: StoreTrustCheckInput): Promise<StorePoliciesResult | null> {
     try {
       const adapter = await withTimeout(
         input.registry.resolveAdapter(input.origin, input.concurrencyKey),
         this.pageTimeoutMs
       );
       if (!adapter?.getStorePolicies) return null;
-      return await withTimeout(
+      const result = await withTimeout(
         adapter.getStorePolicies(input.origin, { topic: "all", concurrencyKey: input.concurrencyKey }),
         this.pageTimeoutMs
       );
+      return result ?? null;
     } catch {
-      record(run, "policies", "degraded", "policy lookup failed");
       return null;
     }
   }
@@ -461,7 +399,6 @@ export class StoreTrustChecker {
     input: StoreTrustCheckInput,
     homepage: FetchedPage,
     policies: StorePoliciesResult | null,
-    run: RunState
   ): Promise<TrustSignal[]> {
     const signals: TrustSignal[] = [];
     const links = findLegalLinks(homepage.html, input.origin);
@@ -471,12 +408,12 @@ export class StoreTrustChecker {
     const paymentLink = links.get("payment") ?? null;
 
     const [imprintPage, termsPage, paymentPage, contactPage] = await Promise.all([
-      imprintLink ? this.fetchPageQuiet(imprintLink.url, run, input.concurrencyKey) : null,
-      termsLink ? this.fetchPageQuiet(termsLink.url, run, input.concurrencyKey) : null,
+      imprintLink ? this.fetchPageQuiet(imprintLink.url, input.concurrencyKey) : null,
+      termsLink ? this.fetchPageQuiet(termsLink.url, input.concurrencyKey) : null,
       paymentLink && paymentLink.url !== termsLink?.url
-        ? this.fetchPageQuiet(paymentLink.url, run, input.concurrencyKey)
+        ? this.fetchPageQuiet(paymentLink.url, input.concurrencyKey)
         : null,
-      !imprintLink && contactLink ? this.fetchPageQuiet(contactLink.url, run, input.concurrencyKey) : null
+      !imprintLink && contactLink ? this.fetchPageQuiet(contactLink.url, input.concurrencyKey) : null
     ]);
 
     const german =
@@ -652,25 +589,18 @@ export class StoreTrustChecker {
     return signals;
   }
 
-  private async loadProduct(input: StoreTrustCheckInput, run: RunState): Promise<TrustSignal[] | null> {
+  private async loadProduct(input: StoreTrustCheckInput): Promise<TrustSignal[] | null> {
     try {
       const adapter = await withTimeout(
         input.registry.resolveAdapter(input.origin, input.concurrencyKey),
         this.pageTimeoutMs
       );
-      if (!adapter) {
-        record(run, "product", "degraded", "no adapter");
-        return null;
-      }
+      if (!adapter) return null;
       const result = await withTimeout(
         adapter.getProduct(input.origin, input.productUrl!, { concurrencyKey: input.concurrencyKey }),
         this.pageTimeoutMs
       );
-      if (!result) {
-        record(run, "product", "degraded", "no product data");
-        return null;
-      }
-      record(run, "product", "ok");
+      if (!result) return null;
       const detail = result.product;
       const firstVariant = detail.variants[0];
       const price = firstVariant?.price.amount ?? detail.price_min?.amount;
@@ -691,7 +621,6 @@ export class StoreTrustChecker {
             this.pageTimeoutMs
           );
           const storeHost = new URL(input.origin).hostname.replace(/^www\./, "");
-          record(run, "market_feed", feed ? "ok" : "degraded", feed ? undefined : "no feed answer");
           const others = (feed?.products ?? [])
             .filter((p) => p.price.currency === currency)
             .filter((p) => {
@@ -729,8 +658,7 @@ export class StoreTrustChecker {
             );
           }
         } catch {
-          // market comparison is best-effort, but a failed lookup must not be shared
-          record(run, "market_feed", "degraded", "feed lookup failed");
+          // market comparison is best-effort
         }
       }
       if (!marketChecked && discount >= 70) {
@@ -756,7 +684,6 @@ export class StoreTrustChecker {
       }
       return signals;
     } catch {
-      record(run, "product", "degraded", "product lookup failed");
       return [
         {
           id: "product",
@@ -796,7 +723,7 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null
 
 let defaultChecker: StoreTrustChecker | null = null;
 
-/** Process-wide checker so warning lists, RDAP and results are cached across per-request MCP servers. */
+/** Process-wide checker so warning lists and RDAP answers are shared across per-request MCP servers. */
 export function getDefaultStoreTrustChecker(env: NodeJS.ProcessEnv = process.env): StoreTrustChecker {
   if (!defaultChecker) {
     const enabled = !/^(0|false|off|no)$/i.test(env.STORE_TRUST_WARNING_LISTS ?? "on");

@@ -87,7 +87,7 @@ export interface ToolRuntimeContext {
   enableVisualMatch?: boolean;
   /** Hashed per-request identity of a hosted `/mcp` call; enables usage telemetry when set. */
   requestTelemetry?: McpRequestTelemetry;
-  /** Fake-shop / trust checker; defaults to a process-wide instance with shared caches. */
+  /** Fake-shop / trust checker; defaults to a process-wide instance that shares warning lists and RDAP answers. */
   storeTrust?: StoreTrustChecker;
 }
 

@@ -9,6 +9,7 @@ import {
 import { createMcpTestSession, FixtureShopifyAdapter } from "../qa/agentic/fixtures.js";
 import { AdapterRegistry } from "../src/adapters/registry.js";
 import type { SafeFetchOptions, SafeFetchResponse } from "../src/security/ssrf.js";
+import type { StorePoliciesResult } from "../src/adapters/types.js";
 import { StoreTrustChecker, type StoreTrustReport } from "../src/trust/check-store-trust.js";
 import {
   analyzeImprint,
@@ -271,18 +272,20 @@ describe("StoreTrustChecker with fixtures", () => {
     );
   });
 
-  it("downloads each feed once and caches results per store", async () => {
+  it("downloads each feed once and recomputes every report (no shared report cache)", async () => {
     const calls = new Map<string, number>();
     const checker = makeChecker({ calls });
     await checker.check({ origin: "https://allbirds.com", registry });
     await checker.check({ origin: `https://${FIXTURE_BORDERLINE_DOMAIN}`, registry });
     const again = await checker.check({ origin: "https://allbirds.com", registry });
     for (const list of WARNING_LISTS) expect(calls.get(list.feedUrl)).toBe(1);
-    expect(calls.get("https://allbirds.com")).toBe(1);
+    expect(calls.get("https://allbirds.com")).toBe(2);
+    const rdapCalls = [...calls.entries()].filter(([u]) => u.includes("/domain/allbirds.com"));
+    expect(rdapCalls.map(([, n]) => n)).toEqual([1]);
     expect(again.verdict).toBe("no_warning_signs");
   });
 
-  it("never writes reports degraded by fetch failures to the shared cache", async () => {
+  it("never hands a report degraded by fetch failures to a later caller", async () => {
     let t = Date.parse("2026-12-05T10:00:00Z");
     const now = () => t;
     const calls = new Map<string, number>();
@@ -299,9 +302,6 @@ describe("StoreTrustChecker with fixtures", () => {
     const second = await checker.check({ origin: "https://allbirds.com", registry });
     expect(calls.get("https://allbirds.com")).toBe(2);
     expect(signal(second, "imprint")?.status).toBe("ok");
-    t += 2 * 60 * 1000;
-    await checker.check({ origin: "https://allbirds.com", registry });
-    expect(calls.get("https://allbirds.com")).toBe(2);
   });
 
   it.each([
@@ -329,7 +329,7 @@ describe("StoreTrustChecker with fixtures", () => {
     expect(signal(second, "imprint")?.status).toBe("ok");
   });
 
-  it("reports a 404 legal page as missing but keeps the report out of the shared cache", async () => {
+  it("reports a 404 legal page as missing and recomputes the next report", async () => {
     const calls = new Map<string, number>();
     const base = createTrustFixtureFetcher({ calls });
     const fetcher = async (url: string, init: SafeFetchOptions) => {
@@ -343,7 +343,7 @@ describe("StoreTrustChecker with fixtures", () => {
     expect(calls.get("https://allbirds.com")).toBe(2);
   });
 
-  it("keeps a report out of the shared cache when the policy reader swallowed its errors", async () => {
+  it("never reuses a report when the policy reader swallowed its errors", async () => {
     class EmptyPolicyAdapter extends FixtureShopifyAdapter {
       override async getStorePolicies(origin: string) {
         const full = await super.getStorePolicies(origin, { topic: "all" });
@@ -358,7 +358,85 @@ describe("StoreTrustChecker with fixtures", () => {
     expect(calls.get("https://allbirds.com")).toBe(2);
   });
 
-  it("keeps a report out of the shared cache when the market feed fails", async () => {
+  it.each([
+    ["a partial policy answer", (full: StorePoliciesResult) => ({ ...full, return_policy_excerpt: null })],
+    ["a null policy answer", () => null]
+  ])("never reuses a report on %s", async (_label, shape) => {
+    class ShapedPolicyAdapter extends FixtureShopifyAdapter {
+      override async getStorePolicies(origin: string) {
+        const full = await super.getStorePolicies(origin, { topic: "all" });
+        return shape(full) as StorePoliciesResult;
+      }
+    }
+    const calls = new Map<string, number>();
+    const checker = makeChecker({ calls });
+    const shapedRegistry = new AdapterRegistry([new ShapedPolicyAdapter()]);
+    await checker.check({ origin: "https://allbirds.com", registry: shapedRegistry });
+    await checker.check({ origin: "https://allbirds.com", registry: shapedRegistry });
+    expect(calls.get("https://allbirds.com")).toBe(2);
+  });
+
+  it("never shares a report computed while the policy reader timed out", async () => {
+    let hang = true;
+    class SlowPolicyAdapter extends FixtureShopifyAdapter {
+      override async getStorePolicies(origin: string) {
+        if (hang) return new Promise<StorePoliciesResult>(() => undefined);
+        return super.getStorePolicies(origin, { topic: "all" });
+      }
+    }
+    const calls = new Map<string, number>();
+    const fetcher = createTrustFixtureFetcher({ calls });
+    const checker = new StoreTrustChecker({
+      fetcher,
+      pageTimeoutMs: 50,
+      warningLists: new WarningListProvider({ fetcher, downloadTimeoutMs: 1000 })
+    });
+    const slowRegistry = new AdapterRegistry([new SlowPolicyAdapter()]);
+    await checker.check({ origin: "https://allbirds.com", registry: slowRegistry });
+    hang = false;
+    await checker.check({ origin: "https://allbirds.com", registry: slowRegistry });
+    expect(calls.get("https://allbirds.com")).toBe(2);
+  });
+
+  it("never reuses a report when the platform has no policy reader", async () => {
+    class NoPolicyAdapter extends FixtureShopifyAdapter {
+      override getStorePolicies = undefined as unknown as FixtureShopifyAdapter["getStorePolicies"];
+    }
+    const calls = new Map<string, number>();
+    const checker = makeChecker({ calls });
+    const noPolicyRegistry = new AdapterRegistry([new NoPolicyAdapter()]);
+    await checker.check({ origin: "https://allbirds.com", registry: noPolicyRegistry });
+    await checker.check({ origin: "https://allbirds.com", registry: noPolicyRegistry });
+    expect(calls.get("https://allbirds.com")).toBe(2);
+  });
+
+  it("never reuses a report when the market feed answers only with notices", async () => {
+    const calls = new Map<string, number>();
+    const checker = makeChecker({ calls });
+    const noticeFeed = {
+      isConfigured: () => true,
+      search: async () => ({
+        provider: "awin",
+        configured: true,
+        currency: "EUR",
+        merchants_searched: [],
+        products: [],
+        notices: ["Feed download failed: HTTP 503"],
+        affiliate_disclosure: false
+      })
+    } as unknown as Parameters<StoreTrustChecker["check"]>[0]["affiliateFeed"];
+    const input = {
+      origin: "https://allbirds.com",
+      productUrl: "https://allbirds.com/products/mens-wool-runner",
+      registry,
+      affiliateFeed: noticeFeed
+    };
+    await checker.check(input);
+    await checker.check(input);
+    expect(calls.get("https://allbirds.com")).toBe(2);
+  });
+
+  it("never reuses a report when the market feed fails", async () => {
     const calls = new Map<string, number>();
     const fetcher = createTrustFixtureFetcher({ calls });
     const checker = makeChecker({ fetcher });
