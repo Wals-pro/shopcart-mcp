@@ -75,10 +75,7 @@ const VERDICT_LABELS: Record<TrustVerdict, string> = {
 const SEVERITY_POINTS: Record<SignalSeverity, number> = { high: 3, medium: 2, low: 1 };
 const HIGH_RISK_THRESHOLD = 5;
 const CAUTION_THRESHOLD = 2;
-/** Cache lifetime for answers degraded by fetch failures, timeouts or unavailable lists. */
-const DEGRADED_RESULT_TTL_MS = 60_000;
-
-/** Per-check bookkeeping: set when any source failed, so the shared cache keeps the answer only briefly. */
+/** Per-check bookkeeping: set when any source failed, so the answer stays out of the shared cache. */
 interface RunState {
   degraded: boolean;
 }
@@ -142,17 +139,20 @@ export class StoreTrustChecker {
     const run: RunState = { degraded: false };
     const report = await this.runCheck(input, run);
     // The cache is shared by all callers. Answers degraded by fetch failures, timeouts or
-    // unavailable lists (which a caller can provoke, e.g. by load) are never pinned for long,
-    // and answers without any storefront data are not cached at all.
-    if (report.verdict === "insufficient_data") return report;
-    const degraded = run.degraded || report.warning_lists.some((l) => l.status === "unavailable");
+    // unavailable lists (which a caller can provoke, e.g. by load) are never written to it:
+    // only complete, successful reports are shared.
+    const degraded =
+      run.degraded ||
+      report.verdict === "insufficient_data" ||
+      report.warning_lists.some((l) => l.status === "unavailable");
+    if (degraded) return report;
     if (this.resultCache.size >= this.maxResultCacheEntries) {
       const oldest = this.resultCache.keys().next().value;
       if (oldest !== undefined) this.resultCache.delete(oldest);
     }
     this.resultCache.set(cacheKey, {
       report,
-      expiresAt: this.now() + (degraded ? DEGRADED_RESULT_TTL_MS : this.resultCacheTtlMs)
+      expiresAt: this.now() + this.resultCacheTtlMs
     });
     return report;
   }

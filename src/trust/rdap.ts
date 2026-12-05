@@ -53,7 +53,8 @@ export interface RdapClientOptions {
   now?: () => number;
   timeoutMs?: number;
   cacheTtlMs?: number;
-  errorCacheTtlMs?: number;
+  /** Cache lifetime for authoritative "domain not found" answers. Errors are never cached. */
+  notFoundCacheTtlMs?: number;
   maxCacheEntries?: number;
 }
 
@@ -64,7 +65,7 @@ export class RdapClient {
   private readonly now: () => number;
   private readonly timeoutMs: number;
   private readonly cacheTtlMs: number;
-  private readonly errorCacheTtlMs: number;
+  private readonly notFoundCacheTtlMs: number;
   private readonly maxCacheEntries: number;
   private readonly cache = new Map<string, CacheEntry>();
   private readonly inflight = new Map<string, Promise<RdapLookup>>();
@@ -76,7 +77,7 @@ export class RdapClient {
     this.now = opts.now ?? Date.now;
     this.timeoutMs = opts.timeoutMs ?? 5000;
     this.cacheTtlMs = opts.cacheTtlMs ?? DAY;
-    this.errorCacheTtlMs = opts.errorCacheTtlMs ?? 10 * 60 * 1000;
+    this.notFoundCacheTtlMs = opts.notFoundCacheTtlMs ?? 10 * 60 * 1000;
     this.maxCacheEntries = opts.maxCacheEntries ?? 2000;
   }
 
@@ -87,7 +88,11 @@ export class RdapClient {
     const running = this.inflight.get(key);
     if (running) return running;
     const task = this.lookupUncached(key).then((value) => {
-      const ttl = value.status === "ok" || value.status === "unsupported_tld" ? this.cacheTtlMs : this.errorCacheTtlMs;
+      // The cache is shared by all users. Errors may be caused by the current caller
+      // (a saturated concurrency limit, a timeout under load), so only successful,
+      // authoritative answers are shared; errors stay local to this lookup.
+      if (value.status === "error") return value;
+      const ttl = value.status === "not_found" ? this.notFoundCacheTtlMs : this.cacheTtlMs;
       if (this.cache.size >= this.maxCacheEntries) {
         const oldest = this.cache.keys().next().value;
         if (oldest !== undefined) this.cache.delete(oldest);

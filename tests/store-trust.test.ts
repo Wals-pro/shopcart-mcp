@@ -110,6 +110,39 @@ describe("RDAP helpers", () => {
     expect(rdapCalls).toEqual([["https://rdap.fixture-registry.example/domain/allbirds.com", 1]]);
     expect((await client.lookup("example.xyz")).status).toBe("unsupported_tld");
   });
+
+  it("does not cache thrown lookup errors such as a saturated concurrency limit", async () => {
+    const calls = new Map<string, number>();
+    const base = createTrustFixtureFetcher({ calls });
+    let saturated = true;
+    const fetcher = async (url: string, init: SafeFetchOptions) => {
+      if (url.includes("/domain/allbirds.com") && saturated) {
+        calls.set(url, (calls.get(url) ?? 0) + 1);
+        throw new Error("CONCURRENCY_LIMIT");
+      }
+      return base(url, init);
+    };
+    const client = new RdapClient({ fetcher });
+    expect((await client.lookup("allbirds.com")).status).toBe("error");
+    saturated = false;
+    expect((await client.lookup("allbirds.com")).status).toBe("ok");
+  });
+
+  it("does not cache HTTP errors from the registry either", async () => {
+    let served = 0;
+    const base = createTrustFixtureFetcher();
+    const fetcher = async (url: string, init: SafeFetchOptions) => {
+      if (url.includes("/domain/allbirds.com")) {
+        served += 1;
+        return fixtureResponse(url, "{}", 503, "application/rdap+json");
+      }
+      return base(url, init);
+    };
+    const client = new RdapClient({ fetcher });
+    expect((await client.lookup("allbirds.com")).status).toBe("error");
+    await client.lookup("allbirds.com");
+    expect(served).toBe(2);
+  });
 });
 
 describe("page signals", () => {
@@ -249,7 +282,7 @@ describe("StoreTrustChecker with fixtures", () => {
     expect(again.verdict).toBe("no_warning_signs");
   });
 
-  it("keeps reports degraded by fetch failures only briefly in the shared cache", async () => {
+  it("never writes reports degraded by fetch failures to the shared cache", async () => {
     let t = Date.parse("2026-12-05T10:00:00Z");
     const now = () => t;
     const calls = new Map<string, number>();
@@ -263,7 +296,6 @@ describe("StoreTrustChecker with fixtures", () => {
     const first = await checker.check({ origin: "https://allbirds.com", registry });
     expect(signal(first, "imprint")).toMatchObject({ status: "unknown", severity: null });
     failImprint = false;
-    t += 2 * 60 * 1000;
     const second = await checker.check({ origin: "https://allbirds.com", registry });
     expect(calls.get("https://allbirds.com")).toBe(2);
     expect(signal(second, "imprint")?.status).toBe("ok");
