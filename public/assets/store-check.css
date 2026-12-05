@@ -1,10 +1,155 @@
 /* ShopCart Storefront Self-Check (/check & /en/check)
- * Complements /assets/landing.css using canonical wals.pro dark-mode tokens.
+ * Loaded after /assets/site.css (shared light tokens, base, buttons, header, footer).
  */
 
-.nav-links a.nav-active {
-  color: #ffffff;
+/* --- Page layout primitives (formerly from landing.css) --- */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.wrap-narrow {
+  max-width: 860px;
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+:where(main, section, header, footer, article, aside, nav, details, .wrap, .wrap > *) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+:where([class*="grid"] > *, [class*="-row"] > *, [class*="card"], [class*="panel"]) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+:where(code, kbd, samp, a) {
+  overflow-wrap: anywhere;
+}
+
+.clipboard-proxy {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.promo-bar {
+  position: relative;
+  z-index: 30;
+  background: var(--walspro-tone-primary-bg);
+  border-bottom: 1px solid var(--walspro-tone-primary-border);
+  padding: 8px 0;
+  font-size: 13px;
+  color: var(--walspro-ink);
+}
+
+.promo-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  text-align: center;
+}
+
+.promo-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 10px;
+  border-radius: var(--walspro-radius-pill);
+  background: var(--walspro-surface);
+  border: 1px solid var(--walspro-tone-primary-border);
+  color: var(--walspro-accent-fg);
+  font-weight: 700;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.promo-code {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--walspro-surface);
+  border: 1px solid var(--walspro-border-strong);
+  color: var(--walspro-ink);
+  font-family: var(--walspro-font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.promo-cta {
+  color: var(--walspro-accent-fg);
   font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+
+.promo-cta:hover {
+  color: var(--walspro-ink);
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 14px 6px 11px;
+  border-radius: var(--walspro-radius-pill);
+  background: var(--walspro-surface);
+  border: 1px solid var(--walspro-border);
+  color: var(--walspro-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.eyebrow-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--walspro-accent);
+  box-shadow: 0 0 0 4px rgba(var(--walspro-accent-rgb), 0.18);
+  flex-shrink: 0;
+}
+
+.title-accent {
+  display: block;
+  color: var(--walspro-accent-fg);
+  padding-bottom: 0.08em;
+}
+
+@media (max-width: 720px) {
+  .wrap {
+    padding: 0 18px;
+  }
+
+  .promo-bar {
+    font-size: 12.5px;
+  }
+
+  .promo-extra {
+    display: none;
+  }
+
+  .eyebrow {
+    font-size: 12.5px;
+  }
 }
 
 .visually-hidden:where(:not(:focus-within, :active)) {
@@ -27,8 +172,8 @@
   padding: 44px 0 32px;
   border-bottom: 1px solid var(--walspro-divider);
   background:
-    radial-gradient(52% 48% at 84% 8%, rgba(255, 31, 77, 0.14), transparent 68%),
-    radial-gradient(38% 36% at 12% 30%, rgba(255, 138, 91, 0.06), transparent 65%),
+    radial-gradient(52% 48% at 84% 8%, rgba(11, 122, 97, 0.1), transparent 68%),
+    radial-gradient(38% 36% at 12% 30%, rgba(255, 225, 207, 0.5), transparent 65%),
     var(--walspro-bg-deep);
 }
 
@@ -39,7 +184,7 @@
   font-weight: 760;
   line-height: 1.08;
   letter-spacing: -0.032em;
-  color: #ffffff;
+  color: var(--walspro-ink);
   text-wrap: balance;
 }
 
@@ -48,7 +193,7 @@
   max-width: 660px;
   font-size: clamp(16px, 1.35vw, 18px);
   line-height: 1.6;
-  color: #c9cdd2;
+  color: var(--walspro-muted);
 }
 
 /* --- Form Card --- */
@@ -80,11 +225,11 @@
   gap: 8px;
   font-size: 14.5px;
   font-weight: 680;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .sc-req {
-  color: #ff6b7a;
+  color: var(--walspro-danger);
   font-weight: 800;
 }
 
@@ -114,7 +259,7 @@
   border-radius: 12px;
   border: 1px solid var(--walspro-border-strong);
   background: var(--walspro-bg-deep);
-  color: #ffffff;
+  color: var(--walspro-ink);
   font: inherit;
   font-size: max(1rem, 1em);
   line-height: 1.4;
@@ -126,7 +271,7 @@
 }
 
 .sc-input:hover {
-  border-color: #525252;
+  border-color: var(--walspro-border-strong);
 }
 
 .sc-input:focus-visible {
@@ -164,7 +309,7 @@
 /* Show error state only after user interaction or explicit invalid state */
 .sc-input:is(:user-invalid, .user-invalid-fallback, [aria-invalid="true"]) {
   border-color: var(--walspro-danger);
-  background: rgba(255, 107, 127, 0.06);
+  background: rgba(179, 38, 30, 0.05);
 }
 
 .sc-input:is(:user-invalid, .user-invalid-fallback, [aria-invalid="true"]) + .sc-field-error {
@@ -201,8 +346,8 @@
 }
 
 .sc-example-chip:hover {
-  border-color: #ff6b7a;
-  color: #ffffff;
+  border-color: var(--walspro-accent);
+  color: var(--walspro-ink);
   background: var(--walspro-surface-raised);
 }
 
@@ -238,7 +383,7 @@
   border-radius: 12px;
   border: 1px solid var(--walspro-danger-border);
   background: var(--walspro-danger-bg);
-  color: #ffd0d7;
+  color: var(--walspro-err-text);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -293,7 +438,7 @@
 .sc-loading-title {
   margin: 0;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .sc-loading-sub {
@@ -337,7 +482,7 @@
   font-size: clamp(22px, 2.6vw, 28px);
   font-weight: 760;
   letter-spacing: -0.02em;
-  color: #ffffff;
+  color: var(--walspro-ink);
   scroll-margin-top: 84px;
 }
 
@@ -361,7 +506,7 @@
   border-radius: var(--walspro-radius-pill);
   border: 1px solid var(--walspro-border-strong);
   background: var(--walspro-bg);
-  color: #ffffff;
+  color: var(--walspro-ink);
   font-size: 12.5px;
   font-weight: 680;
 }
@@ -434,7 +579,7 @@
   font-family: var(--walspro-font-display);
   font-size: 18px;
   font-weight: 720;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .sc-cap-grid {
@@ -463,7 +608,7 @@
 .sc-cap-name {
   font-size: 14.5px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .sc-cap-pill {
@@ -526,14 +671,14 @@
   margin-top: 3px;
   font-size: 15.5px;
   font-weight: 720;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .sc-product-title {
   margin: 0;
   font-size: 17px;
   font-weight: 720;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .sc-product-sub {
@@ -578,7 +723,7 @@
 
 .sc-variant-price {
   font-weight: 700;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .sc-variant-stock-in {
@@ -597,7 +742,7 @@
   border-radius: 12px;
   border: 1px solid var(--walspro-tone-warning-border);
   background: var(--walspro-tone-warning-bg);
-  color: #ffe0b2;
+  color: var(--walspro-warn-text);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -623,7 +768,7 @@
   margin: 0;
   font-size: 14.5px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .sc-hint-text {
@@ -638,7 +783,7 @@
   padding: 20px 22px;
   border-radius: var(--walspro-radius-card);
   border: 1px solid var(--walspro-tone-primary-border);
-  background: linear-gradient(180deg, rgba(255, 31, 77, 0.08) 0%, var(--walspro-surface) 100%);
+  background: linear-gradient(180deg, rgba(11, 122, 97, 0.06) 0%, var(--walspro-surface) 100%);
 }
 
 .sc-prompt-head {
@@ -655,7 +800,7 @@
   font-family: var(--walspro-font-display);
   font-size: 17px;
   font-weight: 720;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .sc-copy-btn {
@@ -667,7 +812,7 @@
   border-radius: 11px;
   border: 1px solid var(--walspro-border-strong);
   background: var(--walspro-bg);
-  color: #ffffff;
+  color: var(--walspro-ink);
   font: inherit;
   font-size: 13.5px;
   font-weight: 680;
@@ -704,7 +849,7 @@
   font-family: var(--walspro-font-display);
   font-size: 20px;
   font-weight: 720;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .sc-mini-grid {
@@ -724,7 +869,7 @@
   margin: 0;
   font-size: 15px;
   font-weight: 720;
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 .sc-mini-card p {
@@ -744,14 +889,14 @@
 }
 
 .sc-optional-note a {
-  color: #ff8a96;
+  color: var(--walspro-accent-fg);
   font-weight: 650;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
 .sc-optional-note a:hover {
-  color: #ffffff;
+  color: var(--walspro-ink);
 }
 
 /* --- Responsive --- */

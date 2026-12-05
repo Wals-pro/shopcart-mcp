@@ -91,7 +91,7 @@ async function startServer() {
 async function verifyViewport({ browser, origin, route, lang, viewportName, viewport, screenshotPath }) {
   const context = await browser.newContext({
     viewport,
-    colorScheme: "dark",
+    colorScheme: "light",
     deviceScaleFactor: viewportName === "mobile" ? 2 : 1
   });
   const page = await context.newPage();
@@ -178,9 +178,9 @@ async function verifyViewport({ browser, origin, route, lang, viewportName, view
     `${route} (${viewportName}) horizontal overflow: scrollWidth=${overflowMetrics.scrollWidth} > innerWidth=${overflowMetrics.innerWidth}`
   );
 
-  // Verify computed background is dark mode
+  // Verify computed background is the shared light site background (Item 1056)
   const bgColor = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  assert.equal(bgColor, "rgb(20, 20, 20)", `${route} (${viewportName}) expected #141414 obsidian background`);
+  assert.equal(bgColor, "rgb(244, 251, 248)", `${route} (${viewportName}) expected #f4fbf8 light site background`);
 
   // Capture full-page screenshot
   fs.mkdirSync(path.dirname(screenshotPath), { recursive: true });
@@ -188,7 +188,7 @@ async function verifyViewport({ browser, origin, route, lang, viewportName, view
 
   // Verify language switcher navigates directly to the sibling route
   const expectedTargetRoute = lang === "de" ? "/en/for-merchants" : "/for-merchants";
-  const langToggle = page.locator(".btn-lang");
+  const langToggle = page.locator(".sh-lang");
   assert.equal(await langToggle.isVisible(), true, `${route} (${viewportName}) language toggle must be visible`);
   assert.equal(await langToggle.getAttribute("href"), expectedTargetRoute);
   await Promise.all([

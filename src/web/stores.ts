@@ -14,12 +14,11 @@ import {
 import {
   buildGuidesCsp,
   renderAnalyticsHead,
-  renderConsentBanner,
-  renderCookieSettingsFooterLink
+  renderConsentBanner
 } from "./analytics.js";
-import { renderFaviconHeadLinks, renderShopCartWordmark, renderSparkCartSvg } from "./brand.js";
+import { renderFaviconHeadLinks } from "./brand.js";
 import { serializeJsonLd } from "./content.js";
-import { getTrademarkDisclaimer } from "./platforms.js";
+import { renderSiteFooter, renderSiteHeader, renderSiteStylesheetLink, SITE_THEME_COLOR } from "./site-chrome.js";
 
 const PLATFORM_LABELS: Readonly<Record<StorePlatform, { de: string; en: string }>> = {
   shopify: { de: "Shopify", en: "Shopify" },
@@ -171,7 +170,6 @@ export function renderStoresDirectoryPage(
   rawFilters: StoreDirectoryPageFilters = {}
 ): string {
   const de = lang === "de";
-  const otherLang: Lang = de ? "en" : "de";
   const basePath = de ? "/stores" : "/en/stores";
   const otherBasePath = de ? "/en/stores" : "/stores";
   const checkPath = de ? "/check" : "/en/check";
@@ -330,8 +328,8 @@ export function renderStoresDirectoryPage(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#141414">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="${SITE_THEME_COLOR}">
 ${renderFaviconHeadLinks()}
 <title>${escapeHtml(metaTitle)}</title>
 <meta name="description" content="${escapeHtml(metaDescription)}">
@@ -347,6 +345,7 @@ ${renderFaviconHeadLinks()}
 <meta property="og:url" content="${escapeHtml(canonicalUrl)}">
 <meta property="og:image" content="${escapeHtml(`${origin}/icon-512.png`)}">
 <meta name="twitter:card" content="summary">
+${renderSiteStylesheetLink(config)}
 <link rel="stylesheet" href="/assets/stores.css?v=${assetVersion}">
 <script defer src="/assets/stores.js?v=${assetVersion}"></script>
 ${renderAnalyticsHead(config, { lang, pageType: "stores_directory", promoActive })}
@@ -356,23 +355,7 @@ ${renderAnalyticsHead(config, { lang, pageType: "stores_directory", promoActive 
 <a class="skip-link" href="#stores-heading">${de ? "Direkt zum Shop-Verzeichnis" : "Skip to store directory"}</a>
 ${promoHtml}
 
-<header class="site-header">
-  <div class="wrap nav">
-    <a class="brand" href="/?lang=${lang}">
-      ${renderSparkCartSvg({ size: 26, className: "brand-logo" })}
-      ${renderShopCartWordmark("MCP")}
-      <span class="brand-badge">&gt; MCP_</span>
-    </a>
-    <nav class="nav-links" aria-label="${de ? "Hauptnavigation" : "Main navigation"}">
-      <a href="/?lang=${lang}">${de ? "Startseite" : "Home"}</a>
-      <a href="${basePath}" aria-current="page">${de ? "Shop-Verzeichnis" : "Store Directory"}</a>
-      <a href="/guides?lang=${lang}">${de ? "Ratgeber" : "Guides"}</a>
-      <a href="${checkPath}">${de ? "Selbstcheck" : "Self-Check"}</a>
-      <a href="/billing?lang=${lang}">${de ? "Konto &amp; Billing" : "Account &amp; Billing"}</a>
-      <a class="btn-nav" href="${escapeHtml(switchHref)}" hreflang="${otherLang}">${de ? "EN" : "DE"}</a>
-    </nav>
-  </div>
-</header>
+${renderSiteHeader({ lang, switchHref })}
 
 <main class="stores-main">
   <div class="wrap">
@@ -504,30 +487,7 @@ ${promoHtml}
   </div>
 </main>
 
-<footer class="site-footer">
-  <div class="wrap">
-    <div class="foot-row">
-      <div class="foot-brand">
-        ${renderSparkCartSvg({ size: 20, className: "foot-mark" })}
-        <span><strong>Shop<span class="brand-accent">Cart</span> MCP</strong> · by <a href="https://wals.pro" target="_blank" rel="noopener noreferrer">wals.pro</a></span>
-      </div>
-      <div class="foot-links">
-        <a href="${basePath}">${de ? "Shop-Verzeichnis" : "Store Directory"}</a>
-        <a href="/guides?lang=${lang}">${de ? "Ratgeber" : "Guides"}</a>
-        <a href="${checkPath}">${de ? "Selbstcheck" : "Self-Check"}</a>
-        <a href="/billing?lang=${lang}">${de ? "Konto &amp; Billing" : "Account &amp; Billing"}</a>
-        <a href="/privacy?lang=${lang}">${de ? "Datenschutz" : "Privacy"}</a>
-        <a href="/terms?lang=${lang}">${de ? "Nutzungsbedingungen" : "Terms"}</a>
-        <a href="/sitemap.xml">Sitemap</a>
-        <a href="https://wals.pro/policies/legal-notice" target="_blank" rel="noopener noreferrer">${
-          de ? "Impressum" : "Legal Notice"
-        }</a>
-        ${renderCookieSettingsFooterLink(config, lang)}
-      </div>
-    </div>
-    <p class="disclaimer">${escapeHtml(getTrademarkDisclaimer(lang))}</p>
-  </div>
-</footer>
+${renderSiteFooter(config, lang)}
 ${renderConsentBanner(config, lang)}
 </body>
 </html>`;

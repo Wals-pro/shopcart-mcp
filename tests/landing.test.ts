@@ -98,7 +98,7 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     expect(siteCss.text).toContain(":focus-visible");
     expect(siteCss.text).toContain("color-scheme: light");
 
-    // landing.css stays untouched for the store-check pages
+    // legacy landing.css is still served (no page links it since /check moved to site.css)
     const legacyCss = await request(app).get("/assets/landing.css").expect(200);
     expect(legacyCss.text).toContain("--walspro-accent: #ff1f4d");
 

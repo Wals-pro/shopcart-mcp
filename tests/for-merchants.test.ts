@@ -228,6 +228,13 @@ describe("B2B /for-merchants (DE) & /en/for-merchants (EN) — Agentic Storefron
       const res = await request(app).get(c.path).expect(200);
       const html = res.text;
 
+      // Shared light site chrome (Item 1056)
+      expect(html).toContain('<meta name="color-scheme" content="light">');
+      expect(html.indexOf("/assets/site.css")).toBeGreaterThan(-1);
+      expect(html.indexOf("/assets/site.css")).toBeLessThan(html.indexOf(FOR_MERCHANTS_CSS_PATH));
+      expect(html).toContain('class="sh-header"');
+      expect(html).toContain('class="sh-footer"');
+
       // Security headers & strict CSP
       expect(res.headers["content-type"]).toContain("text/html");
       expect(res.headers["content-language"]).toBe(c.lang);
@@ -303,9 +310,9 @@ describe("B2B /for-merchants (DE) & /en/for-merchants (EN) — Agentic Storefron
       expect(html).toContain("Schema.org / JSON-LD");
       expect(html).toContain("Agentic Storefront Audit");
 
-      // Spark-Cart dark-mode branding
+      // Spark-Cart branding in the shared site header
       expect(html).toContain('fill="#FF1F4D"');
-      expect(html).toContain('class="brand-wordmark"');
+      expect(html).toContain('class="sh-logo"');
 
       // JSON-LD parses cleanly with WebPage, Service, Organization, FAQPage and zero fake ratings
       const ldMatch = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
@@ -324,12 +331,12 @@ describe("B2B /for-merchants (DE) & /en/for-merchants (EN) — Agentic Storefron
       expect(html).not.toMatch(/DataForSEO|Suchvolumen|search volume|4\.9\/5|5\/5|500\+ Shops/i);
     }
 
-    // Dedicated CSS served cleanly with dark-mode tokens
+    // Dedicated page CSS served cleanly; tokens come from the shared light site.css (Item 1056)
     const css = await request(app).get(FOR_MERCHANTS_CSS_PATH).expect(200);
     expect(css.headers["content-type"]).toContain("text/css");
     expect(css.headers["x-content-type-options"]).toBe("nosniff");
-    expect(css.text).toContain("--walspro-accent: #ff1f4d");
-    expect(css.text).toContain("--walspro-bg: #141414");
+    expect(css.text).not.toContain("--walspro-accent: #ff1f4d");
+    expect(css.text).not.toContain("color-scheme: dark");
     expect(css.text).toContain("forced-colors: active");
     expect(css.text).toContain("prefers-reduced-motion");
   });

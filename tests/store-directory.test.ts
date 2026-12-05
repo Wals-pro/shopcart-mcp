@@ -305,6 +305,12 @@ describe("Web Store Directory (/stores, /en/stores, /api/stores) & CSP/XSS safet
     expect(de.text).not.toMatch(/\son[a-z]+="/i);
 
     expect(de.text).toContain('href="/assets/stores.css');
+    // Shared light site chrome (Item 1056)
+    expect(de.text).toContain('<meta name="color-scheme" content="light">');
+    expect(de.text.indexOf("/assets/site.css")).toBeGreaterThan(-1);
+    expect(de.text.indexOf("/assets/site.css")).toBeLessThan(de.text.indexOf("/assets/stores.css"));
+    expect(de.text).toContain('class="sh-header"');
+    expect(de.text).toContain('class="sh-footer"');
     expect(de.text).toContain('src="/assets/stores.js');
     expect(de.text).toContain("Kostenlos eigenen Shop prüfen &amp; eintragen");
     expect(de.text).toContain('href="/check"');
