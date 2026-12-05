@@ -198,13 +198,13 @@ a { color: var(--teal-dark); }
 .sh-footer p { margin: 0; }
 .sh-foot-grid { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 28px; }
 .sh-foot-brand p { color: var(--muted); margin-top: 8px; }
-.sh-foot-brand a { color: var(--teal-dark); }
+.sh-foot-brand p a { color: var(--teal-dark); }
 .sh-foot-col h2 { font-size: 1rem; line-height: 1.15; letter-spacing: -0.01em; margin: 0 0 10px; color: var(--ink); }
 .sh-foot-col ul { display: flex; flex-direction: column; gap: 6px; }
 .sh-foot-col a, .sh-footer .sc-cookie-settings-btn { color: var(--muted); text-decoration: none; }
 .sh-foot-col a:hover, .sh-footer .sc-cookie-settings-btn:hover { color: var(--ink); text-decoration: underline; }
 .sh-footer .sc-cookie-settings-btn { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
-.sh-disclaimer { color: var(--muted); font-size: .82rem; margin-top: 28px; }
+.sh-footer .sh-disclaimer { color: var(--muted); font-size: .82rem; margin-top: 28px; }
 
 @media (max-width: 760px) {
   .sh-header-row { flex-wrap: wrap; gap: 8px 12px; padding: 10px 0; }

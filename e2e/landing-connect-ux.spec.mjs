@@ -215,7 +215,7 @@ async function verifyLanding({
   );
 
   // Item 965: B2C shop window — 4 menu items, no promo bar, no B2B links above the footer
-  assert.equal(await page.locator(".main-nav li").count(), 4, `${route} (${viewportName}) must have exactly 4 menu items`);
+  assert.equal(await page.locator(".sh-nav li").count(), 4, `${route} (${viewportName}) must have exactly 4 menu items`);
   assert.equal(await page.locator(".promo-bar").count(), 0, `${route} (${viewportName}) must not render a promo bar`);
   const b2bAboveFooter = await page.evaluate(() =>
     [...document.querySelectorAll("header a, main a")]

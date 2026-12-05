@@ -39,6 +39,7 @@ import {
   isInternalRequest
 } from "./observability/telemetry.js";
 import { createStoreCheckRouter } from "./web/store-check.js";
+import { SITE_CSS, SITE_CSS_PATH } from "./web/site-chrome.js";
 import type { StoreCheckRateLimiter } from "./web/store-check-core.js";
 
 export interface CreateAppDeps {
@@ -236,6 +237,13 @@ export function createApp(deps: CreateAppDeps): Express {
       res.status(200).send(cachedBuffer);
     });
   }
+
+  app.get(SITE_CSS_PATH, (_req, res) => {
+    res.setHeader("Content-Type", "text/css; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=300");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.status(200).send(SITE_CSS);
+  });
 
   for (const asset of STATIC_LANDING_ASSETS) {
     const filePath = path.join(PUBLIC_DIR, asset.file);
