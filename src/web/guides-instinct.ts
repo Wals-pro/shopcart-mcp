@@ -117,7 +117,7 @@ export const INSTINCT_GUIDES: readonly GuideDefinition[] = [
         heading: "Pfad B: Streamable HTTP MCP für Open Instinct, MewCP & Agensi",
         paragraphs: [
           "Nutzt du Open Instinct (MIT-Open-Source-Alternative auf Pi, Inkbox, Maritime microVMs und Composio) oder verbindest autonome Agenten über ein MCP-Gateway wie MewCP (mewcp.com) oder Agensi (agensi.io)? Dann kannst du ShopCart direkt als Remote-MCP-Connector anbinden.",
-          "Hinterlege dazu den Streamable-HTTP-Endpoint https://shopcart.wals.pro/mcp. Das Gateway erkennt OAuth 2.1 (RFC 9728, RFC 8414, CIMD + DCR, PKCE S256) automatisch und schaltet alle sechs Read-Only-Shopping-Tools frei (inspect_store, list_collections, search_products, get_product, get_store_policies, create_cart_link). Im Free-Tarif sind 20 Abfragen/Tag dauerhaft kostenlos; lokal per CLI unter MIT-Lizenz unbegrenzt."
+          "Hinterlege dazu den Streamable-HTTP-Endpoint https://shopcart.wals.pro/mcp. Das Gateway erkennt OAuth 2.1 (RFC 9728, RFC 8414, CIMD + DCR, PKCE S256) automatisch und schaltet alle 11 Shopping-Tools frei, 10 strikt read-only plus create_cart_link (u. a. inspect_store, list_collections, search_products, get_product, get_store_policies, create_cart_link). Im Free-Tarif sind 20 Abfragen/Tag dauerhaft kostenlos; lokal per CLI unter MIT-Lizenz unbegrenzt."
         ],
         takeaway:
           "Fazit: Gateways mit OAuth 2.1 nutzen den EU-gehosteten Streamable-HTTP-Endpoint; reine Shell-Agenten nutzen dieselbe Engine lokal per One-Shot CLI."
@@ -154,7 +154,7 @@ export const INSTINCT_GUIDES: readonly GuideDefinition[] = [
               "Geschwindigkeit & Ausgabe",
               "30–120 Sekunden pro Warenkorb",
               "~1–2 Sekunden, deterministisches JSON auf stdout",
-              "~1–2 Sekunden, 6 typisierte Read-Only-MCP-Tools"
+              "~1–2 Sekunden, 11 typisierte MCP-Tools (10 read-only)"
             ],
             [
               "Zahlungssicherheit",
@@ -177,7 +177,7 @@ export const INSTINCT_GUIDES: readonly GuideDefinition[] = [
         heading: "Sicherheit: SSRF-Schutz, Prompt-Injection-Filter & striktes Read-Only",
         paragraphs: [
           "Autonome Agenten verarbeiten fremde Shop-Seiten ohne ständige Aufsicht. Genau hier schützt ShopCart sowohl in der One-Shot CLI als auch im Remote-MCP-Server mit denselben Sicherheitsmechanismen: HTTPS-only mit DNS-gepinntem SSRF-Schutz gegen interne Netze und Cloud-Metadaten-IPs, strikte Input-Validierung für Varianten-IDs und Mengen sowie Bereinigung von HTML, Skripten und versteckten Unicode-Zeichen in Produkt- und Policy-Texten.",
-          "Alle sechs Befehle und MCP-Tools arbeiten rein lesend und legen niemals serverseitig Bestellungen an. So erhältst du in WhatsApp oder iMessage ausschließlich geprüfte Produktdaten und einen klickbaren Warenkorb-Link."
+          "Zehn der elf MCP-Tools arbeiten rein lesend, create_cart_link erzeugt nur Warenkorb-Links, und keines legt serverseitig Bestellungen an. So erhältst du in WhatsApp oder iMessage ausschließlich geprüfte Produktdaten und einen klickbaren Warenkorb-Link."
         ],
         takeaway:
           "Fazit: Dieselben SSRF- und Prompt-Injection-Guardrails sichern lokale One-Shot-CLI-Läufe ebenso ab wie den gehosteten MCP-Server."
@@ -330,7 +330,7 @@ export const INSTINCT_GUIDES: readonly GuideDefinition[] = [
         heading: "Path B: Streamable HTTP MCP for Open Instinct, MewCP & Agensi",
         paragraphs: [
           "If you run Open Instinct (MIT-licensed open-source personal agent inside isolated Maritime microVMs) or connect autonomous agents through an MCP gateway such as MewCP (mewcp.com) or Agensi (agensi.io), you can connect ShopCart natively over Streamable HTTP MCP.",
-          "Point the gateway at https://shopcart.wals.pro/mcp. RFC 9728 / RFC 8414 discovery handles OAuth 2.1 + PKCE automatically and exposes all six read-only shopping tools (inspect_store, list_collections, search_products, get_product, get_store_policies, create_cart_link). Hosted usage includes 20 free lookups/day permanently; local CLI usage under the MIT license is free and unlimited."
+          "Point the gateway at https://shopcart.wals.pro/mcp. RFC 9728 / RFC 8414 discovery handles OAuth 2.1 + PKCE automatically and exposes all 11 shopping tools, 10 strictly read-only plus create_cart_link (including inspect_store, list_collections, search_products, get_product, get_store_policies, create_cart_link). Hosted usage includes 20 free lookups/day permanently; local CLI usage under the MIT license is free and unlimited."
         ],
         takeaway:
           "Takeaway: Managed OAuth 2.1 gateways connect to https://shopcart.wals.pro/mcp, while shell agents run the exact same engine locally via npx."
@@ -367,7 +367,7 @@ export const INSTINCT_GUIDES: readonly GuideDefinition[] = [
               "Speed & output",
               "30–120 seconds per multi-item cart",
               "~1–2 seconds, deterministic JSON on stdout",
-              "~1–2 seconds, 6 typed read-only MCP tools"
+              "~1–2 seconds, 11 typed MCP tools (10 read-only)"
             ],
             [
               "Payment & account safety",

@@ -1148,8 +1148,8 @@ ${
         }</h2>
         <p class="section-sub">${
           de
-            ? "Technisch ist ShopCart ein MCP-Server (Model Context Protocol) mit sechs read-only Tools: ein Shopify MCP mit Storefront-MCP- und UCP-Erkennung, dazu Adapter für WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2 und Schema.org/JSON-LD. Gehostet mit OAuth 2.1 oder lokal per <code>npx</code>, ganz ohne Konto."
-            : "Technically, ShopCart is an MCP server (Model Context Protocol) with six read-only tools: a Shopify MCP with Storefront MCP and UCP detection, plus adapters for WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2, and Schema.org/JSON-LD. Hosted with OAuth 2.1 or locally via <code>npx</code>, no account required."
+            ? "Technisch ist ShopCart ein MCP-Server (Model Context Protocol) mit 11 gehosteten Tools, davon 10 strikt read-only plus <code>create_cart_link</code>, das nur Warenkorb-Links erzeugt und nie bestellt oder bezahlt: ein Shopify MCP mit Storefront-MCP- und UCP-Erkennung, dazu Adapter für WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2 und Schema.org/JSON-LD. Gehostet mit OAuth 2.1 oder lokal per <code>npx</code>, ganz ohne Konto."
+            : "Technically, ShopCart is an MCP server (Model Context Protocol) with 11 hosted tools, 10 strictly read-only plus <code>create_cart_link</code>, which only builds cart links and never orders or pays: a Shopify MCP with Storefront MCP and UCP detection, plus adapters for WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2, and Schema.org/JSON-LD. Hosted with OAuth 2.1 or locally via <code>npx</code>, no account required."
         }</p>
       </div>
 
@@ -1464,7 +1464,7 @@ ${
       </div>
 
       <details class="dev-details">
-        <summary><span>${de ? "Die 6 read-only Tools im Detail" : "The 6 read-only tools in detail"}</span><span class="faq-icon" aria-hidden="true"></span></summary>
+        <summary><span>${de ? "Die wichtigsten Tools im Detail" : "Key tools in detail"}</span><span class="faq-icon" aria-hidden="true"></span></summary>
         <div class="grid-2 dev-tools">
           <article class="card card-flat">
             <span class="tool-tag">inspect_store</span>
