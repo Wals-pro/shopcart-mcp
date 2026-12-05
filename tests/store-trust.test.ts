@@ -810,10 +810,12 @@ describe("review findings (Gemini review, item 966)", () => {
   it("treats a missing domain age for .at as lower coverage, not as a warning sign", async () => {
     const base = createTrustFixtureFetcher();
     const fetcher = async (url: string, init: SafeFetchOptions) => {
-      if (url.startsWith("https://fixture-laden.at")) {
-        return base(url.replace("https://fixture-laden.at", "https://allbirds.com"), init).then((r) => ({
+      const parsed = new URL(url);
+      if (parsed.hostname === "fixture-laden.at") {
+        const target = new URL(parsed.pathname + parsed.search, "https://allbirds.com").toString();
+        return base(target, init).then((r) => ({
           ...r,
-          url: r.url.replace("https://allbirds.com", "https://fixture-laden.at")
+          url: new URL(new URL(r.url).pathname, "https://fixture-laden.at").toString()
         }));
       }
       return base(url, init);
