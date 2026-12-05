@@ -41,16 +41,16 @@ afterEach(() => {
 });
 
 describe("Agentic QA Scenarios & Hygiene", () => {
-  it("defines 20 unique scenarios covering all 12 core tools with zero ShopCart/Plugin/MCP leakage and >=50% natural proactive prompts", async () => {
-    expect(AGENTIC_SCENARIOS).toHaveLength(20);
+  it("defines 22 unique scenarios covering all 13 core tools with zero ShopCart/Plugin/MCP leakage and >=50% natural proactive prompts", async () => {
+    expect(AGENTIC_SCENARIOS).toHaveLength(22);
 
     const ids = new Set(AGENTIC_SCENARIOS.map((s) => s.id));
-    expect(ids.size).toBe(20);
+    expect(ids.size).toBe(22);
 
     const session = await createMcpTestSession();
     try {
       const toolNames = Array.from(session.shopcartToolNames);
-      expect(toolNames).toHaveLength(12);
+      expect(toolNames).toHaveLength(13);
 
       // Every core tool is covered by at least one scenario's requiredTools or anyOfTools
       const coveredTools = new Set(
@@ -95,12 +95,12 @@ describe("Agentic QA Scenarios & Hygiene", () => {
 });
 
 describe("Fixture MCP Server over InMemoryTransport", () => {
-  it("exposes exact real SERVER_INSTRUCTIONS, 12 real tools, and deterministic zero-network responses", async () => {
+  it("exposes exact real SERVER_INSTRUCTIONS, 13 real tools, and deterministic zero-network responses", async () => {
     const session = await createMcpTestSession();
     try {
       expect(session.serverInstructions).toBe(SERVER_INSTRUCTIONS);
       expect(session.serverInstructions).toMatch(/neutral.*independent.*zero pay-to-rank/i);
-      expect(session.tools).toHaveLength(12);
+      expect(session.tools).toHaveLength(13);
       // Guard against distrust-triggering internal affiliate/partner jargon in public tool descriptions & schemas
       for (const tool of session.tools) {
         const surface = `${tool.description} ${JSON.stringify(tool.input_schema)}`.toLowerCase();
@@ -529,7 +529,7 @@ describe("Secret Hygiene & Anthropic Client (Zero Network)", () => {
 });
 
 describe("Full Offline --dry-run Pipeline, Product Gaps Export & CLI", () => {
-  it("runs all 20 scenarios in both modes offline and generates JSON, MD & product-gaps-report.md", async () => {
+  it("runs all 22 scenarios in both modes offline and generates JSON, MD & product-gaps-report.md", async () => {
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "shopcart-agentic-qa-"));
     tempDirs.push(outDir);
 
@@ -543,15 +543,15 @@ describe("Full Offline --dry-run Pipeline, Product Gaps Export & CLI", () => {
 
     expect(report.dryRun).toBe(true);
     expect(report.schemaVersion).toBe("1.1.0");
-    expect(report.mcpServerMetadata.toolCount).toBe(12);
-    expect(report.results).toHaveLength(40);
+    expect(report.mcpServerMetadata.toolCount).toBe(13);
+    expect(report.results).toHaveLength(44);
     expect(report.routingGaps).toHaveLength(0);
     expect(report.productGapsSummary.length).toBeGreaterThanOrEqual(4);
 
     for (const mode of ["pure-mcp", "with-skill"] as const) {
       const m = report.modes[mode]!;
-      expect(m.totalScenarios).toBe(20);
-      expect(m.passedScenarios).toBe(20);
+      expect(m.totalScenarios).toBe(22);
+      expect(m.passedScenarios).toBe(22);
       expect(m.proactiveScenariosCount).toBe(12);
       expect(m.proactiveTriggeredCount).toBe(12);
       expect(m.proactiveTriggerRate).toBe(1);

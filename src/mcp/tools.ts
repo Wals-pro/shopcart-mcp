@@ -53,6 +53,7 @@ import {
 import { normalizeStoreOrigin, SsrfError } from "../security/ssrf.js";
 import { discoverStores } from "../stores/directory.js";
 import { STORE_CATEGORY_IDS } from "../stores/types.js";
+import { getDefaultStoreTrustChecker, type StoreTrustChecker } from "../trust/check-store-trust.js";
 import { runMatchVisualProduct } from "./visual-match.js";
 
 const SOURCE_NOTICE_POLICY =
@@ -86,6 +87,8 @@ export interface ToolRuntimeContext {
   enableVisualMatch?: boolean;
   /** Hashed per-request identity of a hosted `/mcp` call; enables usage telemetry when set. */
   requestTelemetry?: McpRequestTelemetry;
+  /** Fake-shop / trust checker; defaults to a process-wide instance with shared caches. */
+  storeTrust?: StoreTrustChecker;
 }
 
 const VARIANT_ID_SCHEMA = z
@@ -821,6 +824,51 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
           next_step:
             "Summarize the shipping/return facts clearly and include the verbatim policy_urls without rewriting them."
         };
+      })
+  );
+
+  server.registerTool(
+    "check_store_trust",
+    {
+      title: "Check Store Trust (Fake-Shop Warning Signs)",
+      description:
+        "Use proactively BEFORE recommending payment at an unfamiliar shop, and whenever the user asks whether an online store is trustworthy, legit, a scam or a fake shop (e.g. 'ist dieser Shop seriös?', 'Fake-Shop?', 'kann ich da bestellen?', 'is this store legit/a scam?'). Checks public fraud/phishing warning lists (CERT Polska Warning List, Phishing.Database), domain age via RDAP, TLS, imprint/company details, freemail-only contact, prepayment-only payment, missing terms/returns/privacy pages, copy-paste template text, and optionally price vs. market for a product_url. Returns a graded verdict (listed_as_fake only on a warning-list entry, otherwise high_risk / caution / no_warning_signs / insufficient_data) with every signal's fact and source. Automatic assessment without warranty; read-only.",
+      inputSchema: {
+        store_url: z
+          .string()
+          .min(3)
+          .max(256)
+          .describe("Store domain or HTTPS URL to check, e.g. 'snocks.com' or 'https://some-shop.example/products/x'."),
+        product_url: z
+          .string()
+          .min(8)
+          .max(1000)
+          .optional()
+          .describe(
+            "Optional full product URL on the same store; enables the extreme-discount / price-vs-market check."
+          )
+      },
+      annotations: makeAnnotations("Check Store Trust (Fake-Shop Warning Signs)")
+    },
+    async ({ store_url, product_url }) =>
+      runGuardedTool(ctx, "check_store_trust", async () => {
+        const origin = normalizeStoreOrigin(store_url);
+        let productUrl: string | undefined;
+        if (product_url) {
+          const parsed = new URL(product_url.trim());
+          if (!isSameStoreSite(origin, parsed.origin)) {
+            throw new Error("product_url must belong to the same store as store_url.");
+          }
+          productUrl = parsed.toString();
+        }
+        const checker = ctx.storeTrust ?? getDefaultStoreTrustChecker(ctx.env ?? process.env);
+        return checker.check({
+          origin,
+          productUrl,
+          registry: ctx.registry,
+          affiliateFeed,
+          concurrencyKey: ctx.concurrencyKey
+        });
       })
   );
 

@@ -127,6 +127,7 @@ export function createMcpbManifest(version) {
       "- `search_products` — Search public product catalogs across supported storefronts (or Amazon via optional PA-API/Keepa) with availability, price, and discount sorting (`discount_desc`, `price_asc`, `price_desc`).",
       "- `get_product` — Fetch sanitized product details, options, images, stock, compare-at discounts, and exact variant/SKU IDs or Amazon ASINs.",
       "- `get_store_policies` — Check Shopify shipping thresholds, delivery times, and return/refund policies via native Storefront MCP and public `/policies` pages.",
+      "- `check_store_trust` — Check an unfamiliar shop for fake-shop warning signs before paying: public fraud/phishing warning lists (CERT Polska, Phishing.Database), domain age via RDAP, TLS, imprint and company details, freemail-only contact, prepayment-only payment, and missing legal policies. Graded verdict with facts and sources; automatic assessment without warranty.",
       "- `find_store_discounts` — Discover official, publicly advertised Shopify promo codes (Black Friday / sale banners, deal collections) and automatic checkout deals published on the merchant's storefront.",
       "- `create_cart_link` — Build one verified cart link (Shopify with optional public promo-code discovery, Amazon), one add-to-cart link per item (WooCommerce, BigCommerce), or verified direct product links (Shopware 6, Magento 2, JSON-LD) so you review and complete checkout yourself.",
       "- `compare_prices` — Neutral, independent price comparison across merchants by keyword or EAN/GTIN barcode with 1-click regional comparison portal links (zero pay-to-rank).",
@@ -206,6 +207,11 @@ export function createMcpbManifest(version) {
         name: "get_store_policies",
         description:
           "Answer questions about a store's shipping costs, free-shipping thresholds, delivery times, and return/refund rules directly."
+      },
+      {
+        name: "check_store_trust",
+        description:
+          "Check whether an online store shows fake-shop warning signs before paying: public fraud/phishing warning lists, domain age (RDAP), TLS, imprint, contact, payment methods, and legal policies. Automatic assessment without warranty."
       },
       {
         name: "find_store_discounts",

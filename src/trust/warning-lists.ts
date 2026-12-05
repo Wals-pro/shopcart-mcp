@@ -1,0 +1,321 @@
+import { isValidLdhHostname } from "../security/identifiers.js";
+import { safeFetch, type SafeFetchOptions, type SafeFetchResponse } from "../security/ssrf.js";
+
+/**
+ * Third-party warning lists used by `check_store_trust`.
+ *
+ * Only lists whose published terms explicitly allow automated use in a
+ * commercial service are wired in here. Each entry carries the URL of those
+ * terms so the evidence travels with the data:
+ *
+ * - CERT Polska Warning List: "may be used by any user for any purpose,
+ *   including commercial purposes" and "Attribution of the data source is not
+ *   required" (https://cert.pl/en/warning-list/). Attribution must not imply
+ *   cooperation or endorsement by NASK-PIB / CERT Polska.
+ * - Phishing.Database by Mitchell Krog: MIT licence
+ *   (https://github.com/Phishing-Database/Phishing.Database/blob/master/LICENSE).
+ *
+ * Lists that need a cooperation or licence (Watchlist Internet / Fake-Shop
+ * Detector, Verbraucherzentrale Fakeshop-Finder, Google Safe Browsing for
+ * commercial use, URLhaus commercial use) are deliberately NOT queried.
+ */
+export interface WarningListDefinition {
+  id: string;
+  name: string;
+  publisher: string;
+  /** What kind of entries the list holds, phrased for the end user. */
+  coverage: string;
+  feedUrl: string;
+  infoUrl: string;
+  termsUrl: string;
+  /** How often a fresh copy is fetched. */
+  refreshMs: number;
+  /** Data older than this is discarded instead of served (removed entries must disappear). */
+  maxStaleMs: number;
+  maxBytes: number;
+}
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+export const WARNING_LISTS: readonly WarningListDefinition[] = [
+  {
+    id: "cert_polska",
+    name: "CERT Polska Warning List",
+    publisher: "CERT Polska / NASK-PIB",
+    coverage: "dangerous websites such as fake shops, fake payment gateways and phishing",
+    feedUrl: "https://hole.cert.pl/domains/v2/domains.txt",
+    infoUrl: "https://cert.pl/en/warning-list/",
+    termsUrl: "https://cert.pl/en/warning-list/",
+    refreshMs: 30 * MINUTE,
+    maxStaleMs: 6 * HOUR,
+    maxBytes: 16 * 1024 * 1024
+  },
+  {
+    id: "phishing_database",
+    name: "Phishing.Database (active phishing domains)",
+    publisher: "Phishing.Database project (Mitchell Krog et al.)",
+    coverage: "domains actively used for phishing and fraud",
+    feedUrl:
+      "https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE.txt",
+    infoUrl: "https://github.com/Phishing-Database/Phishing.Database",
+    termsUrl: "https://github.com/Phishing-Database/Phishing.Database/blob/master/LICENSE",
+    refreshMs: 6 * HOUR,
+    maxStaleMs: 48 * HOUR,
+    maxBytes: 48 * 1024 * 1024
+  }
+];
+
+/** Normalizes one feed line (plain, hosts-file or adblock style) to a bare hostname. */
+export function normalizeListDomain(rawLine: string): string | null {
+  let line = rawLine.trim();
+  if (!line || line.startsWith("#") || line.startsWith("!")) return null;
+  const hashIdx = line.indexOf("#");
+  if (hashIdx > 0) line = line.slice(0, hashIdx).trim();
+  const parts = line.split(/\s+/);
+  let host = parts[parts.length - 1] ?? "";
+  host = host.replace(/^\|\|/, "").replace(/\^$/, "");
+  host = host.toLowerCase().replace(/\.$/, "");
+  if (host.startsWith("*.")) host = host.slice(2);
+  if (!host.includes(".") || host.length > 253) return null;
+  if (!isValidLdhHostname(host)) return null;
+  return host;
+}
+
+/**
+ * Memory-lean exact-match index: all domains sorted and joined into one string
+ * plus an offset table, searched by binary search. ~400k domains cost roughly
+ * the size of the raw feed instead of a Set with per-entry object overhead.
+ */
+export class SortedDomainIndex {
+  private constructor(
+    private readonly blob: string,
+    private readonly offsets: Uint32Array,
+    readonly size: number
+  ) {}
+
+  static fromText(text: string): SortedDomainIndex {
+    const unique = new Set<string>();
+    let start = 0;
+    while (start <= text.length) {
+      let end = text.indexOf("\n", start);
+      if (end === -1) end = text.length;
+      const domain = normalizeListDomain(text.slice(start, end));
+      if (domain) unique.add(domain);
+      start = end + 1;
+    }
+    return SortedDomainIndex.fromDomains(unique);
+  }
+
+  static fromDomains(domains: Iterable<string>): SortedDomainIndex {
+    const sorted = [...new Set(domains)].sort();
+    const offsets = new Uint32Array(sorted.length + 1);
+    let pos = 0;
+    for (let i = 0; i < sorted.length; i++) {
+      offsets[i] = pos;
+      pos += sorted[i]!.length + 1;
+    }
+    offsets[sorted.length] = pos;
+    return new SortedDomainIndex(sorted.join("\n") + (sorted.length ? "\n" : ""), offsets, sorted.length);
+  }
+
+  has(domain: string): boolean {
+    let lo = 0;
+    let hi = this.size - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >>> 1;
+      const entry = this.blob.slice(this.offsets[mid]!, this.offsets[mid + 1]! - 1);
+      if (entry === domain) return true;
+      if (entry < domain) lo = mid + 1;
+      else hi = mid - 1;
+    }
+    return false;
+  }
+}
+
+/**
+ * The host itself plus its parent domains down to two labels
+ * (`a.b.shop.example` -> `a.b.shop.example`, `b.shop.example`, `shop.example`).
+ * Child domains are never matched: a listed `evil.github.io` does not taint `github.io`.
+ */
+export function hostAndParentDomains(host: string): string[] {
+  const clean = host.toLowerCase().replace(/\.$/, "");
+  const labels = clean.split(".");
+  const out: string[] = [];
+  for (let i = 0; i <= labels.length - 2; i++) {
+    out.push(labels.slice(i).join("."));
+  }
+  return out;
+}
+
+export type FeedFetcher = (url: string, opts: SafeFetchOptions) => Promise<SafeFetchResponse>;
+
+export interface WarningListResult {
+  id: string;
+  name: string;
+  publisher: string;
+  coverage: string;
+  status: "checked" | "unavailable";
+  listed: boolean;
+  matched_domain: string | null;
+  list_size: number | null;
+  list_loaded_at: string | null;
+  info_url: string;
+  terms_url: string;
+  error?: string;
+}
+
+interface FeedState {
+  index: SortedDomainIndex | null;
+  loadedAt: number;
+  lastAttemptAt: number;
+  lastError: string | null;
+  inflight: Promise<void> | null;
+}
+
+export interface WarningListProviderOptions {
+  lists?: readonly WarningListDefinition[];
+  fetcher?: FeedFetcher;
+  now?: () => number;
+  downloadTimeoutMs?: number;
+  /** Minimum pause after a failed download before the next attempt (rate-limit friendly). */
+  retryBackoffMs?: number;
+  enabled?: boolean;
+}
+
+export class WarningListProvider {
+  private readonly lists: readonly WarningListDefinition[];
+  private readonly fetcher: FeedFetcher;
+  private readonly now: () => number;
+  private readonly downloadTimeoutMs: number;
+  private readonly retryBackoffMs: number;
+  private readonly states = new Map<string, FeedState>();
+  readonly enabled: boolean;
+
+  constructor(opts: WarningListProviderOptions = {}) {
+    this.lists = opts.lists ?? WARNING_LISTS;
+    this.fetcher = opts.fetcher ?? safeFetch;
+    this.now = opts.now ?? Date.now;
+    this.downloadTimeoutMs = opts.downloadTimeoutMs ?? 25_000;
+    this.retryBackoffMs = opts.retryBackoffMs ?? 5 * MINUTE;
+    this.enabled = opts.enabled ?? true;
+    for (const list of this.lists) {
+      this.states.set(list.id, {
+        index: null,
+        loadedAt: 0,
+        lastAttemptAt: 0,
+        lastError: null,
+        inflight: null
+      });
+    }
+  }
+
+  get definitions(): readonly WarningListDefinition[] {
+    return this.lists;
+  }
+
+  /**
+   * Looks the host (and its parent domains) up in every list. Waits at most
+   * `waitMs` for a list that has no usable data yet; a slow download keeps
+   * running in the background and serves the next call.
+   */
+  async lookup(host: string, waitMs: number): Promise<WarningListResult[]> {
+    if (!this.enabled) return [];
+    const candidates = hostAndParentDomains(host);
+    return Promise.all(
+      this.lists.map(async (list) => {
+        const state = this.states.get(list.id)!;
+        this.refreshIfDue(list, state);
+        if (!this.usableIndex(list, state) && state.inflight) {
+          await waitAtMost(state.inflight, waitMs);
+        }
+        const index = this.usableIndex(list, state);
+        const base = {
+          id: list.id,
+          name: list.name,
+          publisher: list.publisher,
+          coverage: list.coverage,
+          info_url: list.infoUrl,
+          terms_url: list.termsUrl
+        };
+        if (!index) {
+          return {
+            ...base,
+            status: "unavailable" as const,
+            listed: false,
+            matched_domain: null,
+            list_size: null,
+            list_loaded_at: null,
+            error: state.lastError ?? "Warning list is still loading; try again shortly."
+          };
+        }
+        const matched = candidates.find((candidate) => index.has(candidate)) ?? null;
+        return {
+          ...base,
+          status: "checked" as const,
+          listed: matched !== null,
+          matched_domain: matched,
+          list_size: index.size,
+          list_loaded_at: new Date(state.loadedAt).toISOString()
+        };
+      })
+    );
+  }
+
+  private usableIndex(list: WarningListDefinition, state: FeedState): SortedDomainIndex | null {
+    if (!state.index) return null;
+    if (this.now() - state.loadedAt > list.maxStaleMs) return null;
+    return state.index;
+  }
+
+  private refreshIfDue(list: WarningListDefinition, state: FeedState): void {
+    if (state.inflight) return;
+    const now = this.now();
+    const fresh = state.index && now - state.loadedAt < list.refreshMs;
+    if (fresh) return;
+    if (state.lastError && now - state.lastAttemptAt < this.retryBackoffMs) return;
+    state.lastAttemptAt = now;
+    state.inflight = this.download(list, state).finally(() => {
+      state.inflight = null;
+    });
+  }
+
+  private async download(list: WarningListDefinition, state: FeedState): Promise<void> {
+    try {
+      const res = await this.fetcher(list.feedUrl, {
+        timeoutMs: this.downloadTimeoutMs,
+        maxBytes: list.maxBytes,
+        maxRedirects: 2,
+        concurrencyKey: "trust:warning-lists",
+        maxConcurrency: 2,
+        headers: { accept: "text/plain" }
+      });
+      if (res.status !== 200) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const index = SortedDomainIndex.fromText(res.bodyText);
+      if (index.size === 0) {
+        throw new Error("feed contained no domains");
+      }
+      state.index = index;
+      state.loadedAt = this.now();
+      state.lastError = null;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      state.lastError = `Warning list download failed: ${msg.slice(0, 160)}`;
+    }
+  }
+}
+
+async function waitAtMost(promise: Promise<unknown>, ms: number): Promise<void> {
+  if (ms <= 0) return;
+  let timer: NodeJS.Timeout | undefined;
+  await Promise.race([
+    promise.catch(() => undefined),
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, ms);
+      timer.unref?.();
+    })
+  ]);
+  if (timer) clearTimeout(timer);
+}

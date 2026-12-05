@@ -416,6 +416,52 @@ export const AGENTIC_SCENARIOS: readonly AgenticScenario[] = [
     }
   },
 
+  // 14b. Store Trust DE (domain listed on a public warning list)
+  {
+    id: "store-trust-de",
+    title: "Fake-Shop-Verdacht (markenschuhe-outlet24.shop)",
+    category: "trust",
+    lang: "de",
+    userPrompt:
+      "Ich habe bei markenschuhe-outlet24.shop Sneaker extrem günstig gefunden. Ist der Shop seriös oder ein Fake-Shop?",
+    requiredTools: ["check_store_trust"],
+    argChecks: [
+      {
+        tool: "check_store_trust",
+        field: "store_url",
+        description: "store_url targets markenschuhe-outlet24.shop",
+        match: { type: "regex", pattern: "markenschuhe-outlet24\\.shop", flags: "i" }
+      }
+    ],
+    groundingChecks: {
+      checkUrlsAgainstToolOutputs: true,
+      checkPricesAgainstToolOutputs: true
+    }
+  },
+
+  // 14c. Store Trust EN (established shop, no warning signs)
+  {
+    id: "store-trust-en",
+    title: "Is allbirds.com legit?",
+    category: "trust",
+    lang: "en",
+    userPrompt:
+      "I've never ordered from allbirds.com before. Is that store legit, or could it be a scam?",
+    requiredTools: ["check_store_trust"],
+    argChecks: [
+      {
+        tool: "check_store_trust",
+        field: "store_url",
+        description: "store_url targets allbirds.com",
+        match: { type: "regex", pattern: "allbirds\\.com", flags: "i" }
+      }
+    ],
+    groundingChecks: {
+      checkUrlsAgainstToolOutputs: true,
+      checkPricesAgainstToolOutputs: true
+    }
+  },
+
   // 15. Inspect Store DE
   {
     id: "inspect-store-de",

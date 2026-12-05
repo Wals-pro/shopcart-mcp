@@ -647,6 +647,7 @@ describe("CLI process E2E (one-shot flags + zero-arg stdio MCP backward compatib
         "search_products",
         "get_product",
         "get_store_policies",
+        "check_store_trust",
         "find_store_discounts",
         "create_cart_link",
         "compare_prices",

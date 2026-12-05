@@ -39,6 +39,7 @@ What the shopper gets differs by platform, and ShopCart MCP says so honestly in 
 ### Comfort Features for Shoppers
 
 - **Shipping & returns before checkout:** `get_store_policies` answers policy questions from the store's own policy pages (Shopify stores).
+- **Fake-shop check before paying:** `check_store_trust` looks for warning signs (public warning lists, very new domain, missing imprint, prepayment only) and names the source of every finding.
 - **Deal hunting with real numbers:** `list_collections` finds Sale, Black Friday, and Bestseller collections; `search_products` sorts by price or discount and returns `discount_percent` and `savings` computed from the store's compare-at prices (Shopify stores).
 - **2-step connect for Claude.ai, ChatGPT & Google Gemini:** copy the server URL `https://shopcart.wals.pro/mcp` with one click, paste it as a custom connector/app, or install the Gemini CLI extension in one command.
 - **Passwordless login:** 6-digit email code or 1-click magic link. No password to remember.
@@ -46,7 +47,7 @@ What the shopper gets differs by platform, and ShopCart MCP says so honestly in 
 
 ### Tools & Native MCP Prompts
 
-10 core tools are strictly read-only (`readOnlyHint: true, destructiveHint: false, idempotentHint: true`), plus `create_cart_link` (`readOnlyHint: false, destructiveHint: false, idempotentHint: false` because on UCP stores it may initiate a temporary checkout handoff session via `POST /checkout-sessions`; on Shopify, WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2, and JSON-LD it generates pure browser cart/product permalinks — and NEVER places orders or processes payments), complemented by 5 native MCP Prompts (`compare-prices`, `find-secondhand`, `hunt-deals`, `shop-and-build-cart`, `discover-shopping-stores`) surfaced via `prompts/list`:
+11 core tools are strictly read-only (`readOnlyHint: true, destructiveHint: false, idempotentHint: true`), plus `create_cart_link` (`readOnlyHint: false, destructiveHint: false, idempotentHint: false` because on UCP stores it may initiate a temporary checkout handoff session via `POST /checkout-sessions`; on Shopify, WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2, and JSON-LD it generates pure browser cart/product permalinks — and NEVER places orders or processes payments), complemented by 5 native MCP Prompts (`compare-prices`, `find-secondhand`, `hunt-deals`, `shop-and-build-cart`, `discover-shopping-stores`) surfaced via `prompts/list`:
 
 0. **`discover_stores`** — Instant in-memory search across ShopCart's curated, live-verified global store directory (12 categories, DACH + US/UK/EU, multi-platform) whenever the user has not named a specific store domain.
 1. **`inspect_store`** — Detects the platform (Shopify, WooCommerce, BigCommerce, Amazon, Secondhand, Shopware 6, Magento 2, UCP, or Universal JSON-LD), resolves currency/country, WAF restrictions, and catalog capabilities including Shopify Storefront MCP and UCP endpoints.
@@ -58,9 +59,10 @@ What the shopper gets differs by platform, and ShopCart MCP says so honestly in 
 7. **`create_cart_link`** — Generates the deterministic handoff: Shopify cart permalinks (`/cart/<vid>:<qty>` or checkout mode, with optional public storefront promo-code auto-apply), Amazon multi-item cart links, per-item add-to-cart links on WooCommerce and BigCommerce, or verified direct product links, with optional live variant verification via `verify_handles`.
 8. **`compare_prices`** — Neutral, independent price comparison across merchants by keyword or EAN/GTIN barcode with 1-click regional comparison portal links (Geizhals, idealo, billiger.de, Toppreise.ch, Google Shopping) — zero pay-to-rank.
 9. **`find_hot_deals`** — Neutral, independent discovery of public promotions, vouchers, and 1-click regional deal community search links (Preisjäger, mydealz, HotUKDeals, Dealabs, Slickdeals) — zero pay-to-rank.
+11. **`check_store_trust`** — Checks an unfamiliar shop for fake-shop warning signs before you pay: public fraud/phishing warning lists whose terms allow commercial use ([CERT Polska Warning List](https://cert.pl/en/warning-list/), [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database), MIT), domain age via RDAP, TLS, imprint and company details, freemail-only contact, prepayment-only payment, missing terms/returns/privacy pages, template text in legal pages, and optionally an extreme discount or price far below market for a `product_url`. Verdicts: `listed_as_fake` (only on a warning-list entry, with the list as source), `high_risk`, `caution`, `no_warning_signs`, `insufficient_data`. Every signal carries its fact and source; the result is an automatic assessment without warranty and never affects the ranking of other tools.
 10. **`search_secondhand_marketplaces`** — Searches up to 16 second-hand, local classifieds (incl. German 5-digit PLZ), vintage, and refurbished marketplaces (willhaben, Kleinanzeigen, Vinted, Ricardo.ch, tutti.ch, refurbed, Back Market, rebuy, medimops, asgoodasnew, eBay, Etsy, Depop, Poshmark, buyZOXS, Vestiaire Collective) in a single call.
 
-Self-hosted only: an optional 12th tool, `search_affiliate_deals`, appears when you configure your own Awin product feed. It is not enabled on the hosted server.
+Self-hosted only: an optional 13th tool, `search_affiliate_deals`, appears when you configure your own Awin product feed. It is not enabled on the hosted server.
 
 ### Google Gemini Setup (Web, CLI, Enterprise & SDK)
 

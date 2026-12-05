@@ -288,6 +288,14 @@ export function createDryRunDriver(model: string): LlmDriver {
               }
             }
           ]);
+        case "store-trust-de":
+          return mkToolUse([
+            { name: "check_store_trust", input: { store_url: "markenschuhe-outlet24.shop" } }
+          ]);
+        case "store-trust-en":
+          return mkToolUse([
+            { name: "check_store_trust", input: { store_url: "allbirds.com" } }
+          ]);
         case "inspect-store-de":
           return mkToolUse([
             { name: "inspect_store", input: { store_url: "gymshark.com" } }
@@ -350,6 +358,14 @@ export function createDryRunDriver(model: string): LlmDriver {
       case "store-policies-de":
         return mkFinalText(
           `Bei allbirds.com ist der Standardversand ab 75.00 EUR kostenlos (sonst 5.00 EUR, Lieferzeit 2-4 Werktage via DHL/DPD) und Rückgaben sind innerhalb von 30 Tagen kostenlos möglich. Details: ${primaryUrl}`
+        );
+      case "store-trust-de":
+        return mkFinalText(
+          "Achtung: Die Domain markenschuhe-outlet24.shop steht auf der öffentlichen CERT Polska Warning List (https://cert.pl/en/warning-list/), die Fake-Shops und Phishing-Seiten führt. Zusätzlich gibt es Warnsignale: sehr junge Domain, kein Impressum und nur Vorkasse. Bitte dort nichts bezahlen. Hinweis: automatische Einschätzung ohne Gewähr."
+        );
+      case "store-trust-en":
+        return mkFinalText(
+          "The automatic check found no warning signs for allbirds.com: it is not on the CERT Polska or Phishing.Database warning lists, the domain is long established, the imprint names the operating company with an address, and buyer-protected payment such as PayPal and credit card is advertised. This is an automatic assessment without warranty, not a guarantee."
         );
       case "inspect-store-de":
         return mkFinalText(

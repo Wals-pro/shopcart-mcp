@@ -20,6 +20,7 @@ const EXPECTED_TOOLS = [
   "search_products",
   "get_product",
   "get_store_policies",
+  "check_store_trust",
   "find_store_discounts",
   "create_cart_link",
   "compare_prices",
