@@ -88,7 +88,14 @@ describe("SEO & GEO shopping guide pages (/guides, 11 DE/EN detail routes, sitem
       expect(html).not.toMatch(/<script(?![^>]*\btype="application\/ld\+json")[^>]*>/i);
       expect(html).not.toMatch(/<style[\s>]/i);
       expect(html).toContain('href="/assets/guides.css');
-      expect(html).toContain('class="brand-logo"');
+      expect(html).toContain('href="/assets/site.css');
+      expect(html.indexOf('href="/assets/site.css')).toBeLessThan(html.indexOf('href="/assets/guides.css'));
+      expect(html).toContain('<meta name="color-scheme" content="light">');
+      expect(html).toContain('class="sh-header"');
+      expect(html).toContain('class="sh-footer"');
+      expect(html).toContain('<li><a href="/sitemap.xml">Sitemap</a></li>');
+      expect(html).not.toContain('class="site-header"');
+      expect(html).toContain('class="sh-logo-mark"');
       expect(html).toContain('fill="#FF1F4D"');
       expect(html).not.toContain("walspro-mark");
 
@@ -301,16 +308,18 @@ describe("SEO & GEO shopping guide pages (/guides, 11 DE/EN detail routes, sitem
     expect(overviewLd[0]?.["@type"]).toBe("CollectionPage");
   });
 
-  it("serves /assets/guides.css with canonical wals.pro dark-mode tokens and /sitemap.xml with all guide URLs", async () => {
+  it("serves /assets/guides.css on the shared light tokens (no dark palette) and /sitemap.xml with all guide URLs", async () => {
     const { app } = makeGuidesApp();
 
     const css = await request(app).get("/assets/guides.css").expect(200);
     expect(css.headers["content-type"]).toContain("text/css");
     expect(css.headers["x-content-type-options"]).toBe("nosniff");
-    expect(css.text).toContain("--walspro-bg: #141414");
-    expect(css.text).toContain("--walspro-surface: #1a1a1a");
-    expect(css.text).toContain("--walspro-accent: #ff1f4d");
-    expect(css.text).toContain("--walspro-on-accent: #000000");
+    // Tokens come from /assets/site.css; guides.css only styles page content.
+    expect(css.text).not.toContain("color-scheme: dark");
+    expect(css.text).not.toMatch(/--walspro-[a-z-]+:/);
+    expect(css.text).not.toMatch(/#141414|#1a1a1a|#ff1f4d/i);
+    expect(css.text).not.toContain(".site-header");
+    expect(css.text).toContain("var(--walspro-surface)");
 
     const sitemap = await request(app).get("/sitemap.xml").expect(200);
     expect(sitemap.headers["content-type"]).toContain("application/xml");
