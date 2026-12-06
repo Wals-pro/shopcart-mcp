@@ -153,7 +153,7 @@ a { color: var(--teal-dark); }
 .btn-small { min-height: 40px; padding: 8px 16px; font-size: .95rem; }
 .w-full { width: 100%; }
 
-/* Shared header (4 menu items, language switch, CTA) */
+/* Shared header (one main navigation for all pages, language switch, CTA) */
 .sh-wrap { width: min(1160px, 100% - 32px); margin-inline: auto; }
 .sh-header {
   position: sticky; top: 0; z-index: 20;
@@ -176,6 +176,10 @@ a { color: var(--teal-dark); }
   color: var(--ink); font-weight: 600; text-decoration: none;
 }
 .sh-nav a:hover { background: var(--teal-soft); }
+.sh-nav a[aria-current] { background: var(--teal-soft); color: var(--teal-dark); }
+.sh-nav .sh-nav-merchant { margin-left: 10px; padding-left: 16px; border-left: 1px solid var(--line); }
+.sh-nav .sh-nav-merchant a { border: 1px solid var(--teal); color: var(--teal-dark); background: var(--surface); }
+.sh-nav .sh-nav-merchant a:hover, .sh-nav .sh-nav-merchant a[aria-current] { background: var(--teal-soft); }
 .sh-actions { display: flex; align-items: center; gap: 10px; }
 .sh-lang {
   display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 40px;
@@ -209,52 +213,76 @@ a { color: var(--teal-dark); }
 @media (max-width: 760px) {
   .sh-header-row { flex-wrap: wrap; gap: 8px 12px; padding: 10px 0; }
   .sh-nav { order: 3; width: 100%; margin-left: 0; }
-  .sh-nav ul { justify-content: space-between; gap: 2px; }
-  .sh-nav a { padding: 8px 10px; font-size: .95rem; }
+  .sh-nav ul { flex-wrap: wrap; justify-content: center; gap: 4px 2px; }
+  .sh-nav a { padding: 6px 10px; font-size: .92rem; }
+  .sh-nav .sh-nav-merchant { margin-left: 4px; padding-left: 0; border-left: 0; }
   .sh-actions { margin-left: auto; }
   .sh-foot-grid { grid-template-columns: 1fr; }
 }
 `;
 
+/** Pages that have a main-navigation entry (marked with aria-current). */
+export type SiteNavKey = "home" | "guides" | "check" | "merchants";
+
 export interface SiteHeaderOptions {
   lang: Lang;
-  /** True on the home page: menu items are in-page anchors. */
-  onHome?: boolean;
+  /** Page the visitor is on; its nav entry gets aria-current. */
+  current?: SiteNavKey;
+  /** True on a sub-page of `current` (guide articles): aria-current="true" instead of "page". */
+  currentIsSection?: boolean;
   /** URL of the same page in the other language. */
   switchHref: string;
   /** data-track-location of the header CTA (home keeps "hero"). */
   ctaLocation?: string;
 }
 
+/**
+ * Language URL scheme (Item 1116): German without prefix, English under /en.
+ * `localePath("/check", "en")` -> "/en/check", `localePath("/", "en")` -> "/en".
+ */
+export function localePath(dePath: string, lang: Lang): string {
+  if (lang === "de") return dePath;
+  return dePath === "/" ? "/en" : `/en${dePath}`;
+}
 
-export function getSiteNavItems(lang: Lang): Array<[string, string]> {
-  return lang === "de"
-    ? [
-        ["#kategorien", "Entdecken"],
-        ["#deals", "Deals"],
-        ["#so-gehts", "So geht’s"],
-        ["#faq", "Fragen"]
-      ]
-    : [
-        ["#kategorien", "Browse"],
-        ["#deals", "Deals"],
-        ["#so-gehts", "How it works"],
-        ["#faq", "FAQ"]
-      ];
+export interface SiteNavItem {
+  key: SiteNavKey | "deals" | "browse";
+  href: string;
+  label: string;
+  /** Merchant area: rendered as a separate pill on the right. */
+  merchant?: boolean;
+}
+
+/** One main navigation for every page; section anchors point to the home page. */
+export function getSiteNavItems(lang: Lang): SiteNavItem[] {
+  const de = lang === "de";
+  const home = localePath("/", lang);
+  return [
+    { key: "browse", href: `${home}#kategorien`, label: de ? "Entdecken" : "Browse" },
+    { key: "deals", href: `${home}#deals`, label: "Deals" },
+    { key: "guides", href: localePath("/guides", lang), label: de ? "Ratgeber" : "Guides" },
+    { key: "check", href: localePath("/check", lang), label: de ? "Shop prüfen" : "Check store" },
+    { key: "merchants", href: localePath("/for-merchants", lang), label: de ? "Für Shops" : "For merchants", merchant: true }
+  ];
 }
 
 export function renderSiteHeader(opts: SiteHeaderOptions): string {
   const { lang } = opts;
   const de = lang === "de";
   const otherLang: Lang = de ? "en" : "de";
-  const base = opts.onHome ? "" : `/?lang=${lang}`;
   const location = opts.ctaLocation ?? "nav";
+  const currentValue = opts.currentIsSection ? "true" : "page";
   const items = getSiteNavItems(lang)
-    .map(([hash, label]) => `<li><a href="${base}${hash}">${label}</a></li>`)
+    .map((item) => {
+      const current = item.key === opts.current ? ` aria-current="${currentValue}"` : "";
+      const cls = item.merchant ? ` class="sh-nav-merchant"` : "";
+      return `<li${cls}><a href="${item.href}"${current}>${item.label}</a></li>`;
+    })
     .join("\n        ");
+  const homeCurrent = opts.current === "home" ? ` aria-current="page"` : "";
   return `<header class="sh-header">
   <div class="sh-wrap sh-header-row">
-    <a class="sh-logo" href="/?lang=${lang}" aria-label="ShopCart ${de ? "Startseite" : "home"}">
+    <a class="sh-logo" href="${localePath("/", lang)}"${homeCurrent} aria-label="ShopCart ${de ? "Startseite" : "home"}">
       ${renderSparkCartSvg({ size: 34, className: "sh-logo-mark" })}
       <span>Shop<span class="brand-accent">Cart</span></span>
     </a>
@@ -285,16 +313,16 @@ export function renderSiteFooter(config: AppConfig, lang: Lang, opts: SiteFooter
   return `<footer class="sh-footer">
   <div class="sh-wrap sh-foot-grid">
     <div class="sh-foot-brand">
-      <a class="sh-logo" href="/?lang=${lang}">${renderSparkCartSvg({ size: 28, className: "sh-logo-mark" })}<span>Shop<span class="brand-accent">Cart</span></span></a>
+      <a class="sh-logo" href="${localePath("/", lang)}">${renderSparkCartSvg({ size: 28, className: "sh-logo-mark" })}<span>Shop<span class="brand-accent">Cart</span></span></a>
       <p>${de ? "Ein Projekt von" : "A project by"} <a href="https://wals.pro" target="_blank" rel="noopener noreferrer">wals.pro</a></p>
     </div>
     <nav class="sh-foot-col" aria-label="${de ? "Für Shops und Technik" : "For stores and tech"}">
       <h2>${de ? "Für Shops &amp; Technik" : "For stores &amp; tech"}</h2>
       <ul>
-        <li><a href="${de ? "/check" : "/en/check"}">${de ? "Shop prüfen" : "Check store"}</a></li>
-        <li><a href="${de ? "/for-merchants" : "/en/for-merchants"}">${de ? "Für Shops" : "For merchants"}</a></li>
+        <li><a href="${localePath("/check", lang)}">${de ? "Shop prüfen" : "Check store"}</a></li>
+        <li><a href="${localePath("/for-merchants", lang)}">${de ? "Für Shops" : "For merchants"}</a></li>
         <li><a href="${escapeHtml(config.repoUrl)}" target="_blank" rel="noopener noreferrer">${de ? "Für Entwickler (GitHub)" : "For developers (GitHub)"}</a></li>
-        <li><a href="/guides?lang=${lang}">${de ? "Anleitungen &amp; Ratgeber" : "Guides"}</a></li>
+        <li><a href="${localePath("/guides", lang)}">${de ? "Anleitungen &amp; Ratgeber" : "Guides"}</a></li>
         <li><a href="/llms.txt">llms.txt</a></li>${opts.extraTechLinksHtml ? `\n        ${opts.extraTechLinksHtml}` : ""}
       </ul>
     </nav>
@@ -302,8 +330,8 @@ export function renderSiteFooter(config: AppConfig, lang: Lang, opts: SiteFooter
       <h2>${de ? "Konto &amp; Rechtliches" : "Account &amp; legal"}</h2>
       <ul>
         <li><a href="/billing?lang=${lang}">${de ? "Konto &amp; Abo" : "Account &amp; billing"}</a></li>
-        <li><a href="/privacy?lang=${lang}">${de ? "Datenschutz" : "Privacy"}</a></li>
-        <li><a href="/terms?lang=${lang}">${de ? "Nutzungsbedingungen" : "Terms"}</a></li>
+        <li><a href="${localePath("/privacy", lang)}">${de ? "Datenschutz" : "Privacy"}</a></li>
+        <li><a href="${localePath("/terms", lang)}">${de ? "Nutzungsbedingungen" : "Terms"}</a></li>
         <li><a href="https://wals.pro/policies/legal-notice" target="_blank" rel="noopener noreferrer">${de ? "Impressum" : "Legal notice"}</a></li>
         <li><a href="/.well-known/security.txt">security.txt</a></li>
         ${cookieLink ? `<li>${cookieLink}</li>` : ""}

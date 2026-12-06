@@ -18,7 +18,7 @@ import {
 } from "./analytics.js";
 import { renderFaviconHeadLinks } from "./brand.js";
 import { serializeJsonLd } from "./content.js";
-import { renderSiteFooter, renderSiteHeader, renderSiteStylesheetLink, SITE_THEME_COLOR } from "./site-chrome.js";
+import { localePath, renderSiteFooter, renderSiteHeader, renderSiteStylesheetLink, SITE_THEME_COLOR } from "./site-chrome.js";
 
 const PLATFORM_LABELS: Readonly<Record<StorePlatform, { de: string; en: string }>> = {
   shopify: { de: "Shopify", en: "Shopify" },
@@ -98,7 +98,7 @@ function renderStoreCard(store: StoreDiscoveryItem, lang: Lang): string {
   const de = lang === "de";
   const checkBase = de ? "/check" : "/en/check";
   const checkHref = `${checkBase}?url=${encodeURIComponent(store.url)}`;
-  const testHref = `/?lang=${lang}#start`;
+  const testHref = `${localePath("/", lang)}#start`;
   const platformLabel = getPlatformLabel(store.platform, lang);
 
   const countriesHtml = store.countries

@@ -7,7 +7,7 @@ import {
   renderCookieSettingsFooterLink
 } from "./analytics.js";
 import { renderFaviconHeadLinks, renderShopCartWordmark, renderSparkCartSvg } from "./brand.js";
-import { renderSiteFooter, renderSiteHeader, renderSiteStylesheetLink } from "./site-chrome.js";
+import { localePath, renderSiteFooter, renderSiteHeader, renderSiteStylesheetLink } from "./site-chrome.js";
 import {
   CLAUDE_DIRECTORY_URL,
   CONNECT_SETTINGS_URLS,
@@ -340,7 +340,7 @@ function renderConnectSwitcher(config: AppConfig, lang: Lang, slot: "hero" | "de
   const installLinks = buildInstallLinks(config);
   const copied = de ? "Kopiert ✓" : "Copied ✓";
   const trackLocation = slot === "hero" ? "hero" : "one_click";
-  const guidesHref = de ? "/guides" : "/en/guides";
+  const guidesHref = localePath("/guides", lang);
   const claudeCodeCmd = `claude mcp add --transport http shopcart ${mcpUrl}`;
 
   return `<div
@@ -574,13 +574,13 @@ export function renderLandingPage(config: AppConfig, lang: Lang): string {
   const promoEndShort = de ? promoEnd.replace(/\.\d{4}$/, ".") : promoEnd.replace(/,\s*\d{4}$/, "");
   const otherLang = de ? "en" : "de";
   const assetVersion = encodeURIComponent(config.version);
-  const pageUrl = `${origin}/?lang=${lang}`;
+  const pageUrl = `${origin}${localePath("/", lang)}`;
   const freeLimit = config.freeDailyLimit;
   const cookieLink = renderCookieSettingsFooterLink(config, lang);
 
   const faq = getFaq(config, lang);
   const promptHead = startPromptHead(config, lang);
-  const guidesHref = `/guides?lang=${lang}`;
+  const guidesHref = localePath("/guides", lang);
 
   const title = de
     ? "ShopCart – KI Shopping Assistent für Claude, ChatGPT & Gemini"
@@ -674,8 +674,8 @@ ${renderFaviconHeadLinks()}
 <title>${escapeHtml(title)}</title>
 <meta name="description" content="${escapeHtml(description)}">
 <link rel="canonical" href="${escapeHtml(pageUrl)}">
-<link rel="alternate" hreflang="de" href="${escapeHtml(`${origin}/?lang=de`)}">
-<link rel="alternate" hreflang="en" href="${escapeHtml(`${origin}/?lang=en`)}">
+<link rel="alternate" hreflang="de" href="${escapeHtml(`${origin}/`)}">
+<link rel="alternate" hreflang="en" href="${escapeHtml(`${origin}/en`)}">
 <link rel="alternate" hreflang="x-default" href="${escapeHtml(`${origin}/`)}">
 <link rel="alternate" type="text/plain" title="llms.txt" href="${escapeHtml(`${origin}/llms.txt`)}">
 <meta property="og:type" content="website">
@@ -695,7 +695,7 @@ ${renderAnalyticsHead(config, { lang, pageType: "landing", promoActive })}
 <body class="home">
 <a class="skip-link" href="#main">${de ? "Direkt zum Inhalt" : "Skip to content"}</a>
 
-${renderSiteHeader({ lang, onHome: true, switchHref: `/?lang=${otherLang}`, ctaLocation: "hero" })}
+${renderSiteHeader({ lang, current: "home", switchHref: localePath("/", otherLang), ctaLocation: "hero" })}
 
 <main id="main">
   <!-- Hero: shop window -->

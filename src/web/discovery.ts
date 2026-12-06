@@ -335,8 +335,7 @@ Sitemap: ${config.appOrigin}/sitemap.xml
 
 export const SITEMAP_PATHS: readonly string[] = [
   "/",
-  "/?lang=de",
-  "/?lang=en",
+  "/en",
   "/for-merchants",
   "/en/for-merchants",
   "/stores",
@@ -344,10 +343,13 @@ export const SITEMAP_PATHS: readonly string[] = [
   "/check",
   "/en/check",
   "/guides",
+  "/en/guides",
   ...GUIDE_DEFINITIONS.map((g) => g.path),
   "/billing",
   "/privacy",
+  "/en/privacy",
   "/terms",
+  "/en/terms",
   "/llms.txt",
   "/llms-full.txt",
   "/SKILL.md"
@@ -367,8 +369,7 @@ export function renderSitemapXml(config: AppConfig): string {
   const guideByPath = new Map(GUIDE_DEFINITIONS.map((g) => [g.path, g]));
   const priorities: Record<string, string> = {
     "/": "1.0",
-    "/?lang=de": "0.9",
-    "/?lang=en": "0.9",
+    "/en": "0.9",
     "/for-merchants": "0.8",
     "/en/for-merchants": "0.8",
     "/stores": "0.9",
@@ -376,14 +377,15 @@ export function renderSitemapXml(config: AppConfig): string {
     "/check": "0.9",
     "/en/check": "0.9",
     "/guides": "0.9",
+    "/en/guides": "0.9",
     ...Object.fromEntries(GUIDE_DEFINITIONS.map((g) => [g.path, "0.8"]))
   };
 
   const alternatesFor = (p: string): Array<{ hreflang: string; href: string }> => {
-    if (p === "/" || p === "/?lang=de" || p === "/?lang=en") {
+    if (p === "/" || p === "/en") {
       return [
-        { hreflang: "de", href: `${origin}/?lang=de` },
-        { hreflang: "en", href: `${origin}/?lang=en` },
+        { hreflang: "de", href: `${origin}/` },
+        { hreflang: "en", href: `${origin}/en` },
         { hreflang: "x-default", href: `${origin}/` }
       ];
     }
@@ -408,12 +410,21 @@ export function renderSitemapXml(config: AppConfig): string {
         { hreflang: "x-default", href: `${origin}/check` }
       ];
     }
-    if (p === "/guides") {
+    if (p === "/guides" || p === "/en/guides") {
       return [
-        { hreflang: "de", href: `${origin}/guides?lang=de` },
-        { hreflang: "en", href: `${origin}/guides?lang=en` },
+        { hreflang: "de", href: `${origin}/guides` },
+        { hreflang: "en", href: `${origin}/en/guides` },
         { hreflang: "x-default", href: `${origin}/guides` }
       ];
+    }
+    for (const legal of ["/privacy", "/terms"]) {
+      if (p === legal || p === `/en${legal}`) {
+        return [
+          { hreflang: "de", href: `${origin}${legal}` },
+          { hreflang: "en", href: `${origin}/en${legal}` },
+          { hreflang: "x-default", href: `${origin}${legal}` }
+        ];
+      }
     }
     const guide = guideByPath.get(p);
     if (guide) {

@@ -365,18 +365,18 @@ describe("B2B /for-merchants (DE) & /en/for-merchants (EN) — Agentic Storefron
     expect(indexNowUrls).toContain(`https://shopcart.wals.pro${FOR_MERCHANTS_EN_PATH}`);
 
     // Discreet navigation & homepage cross-links (DE & EN)
-    const homeDe = await request(app).get("/?lang=de").expect(200);
+    const homeDe = await request(app).get("/").expect(200);
     expect(homeDe.text).toContain('href="/for-merchants"');
     expect(homeDe.text).toContain("Für Shops");
 
-    const homeEn = await request(app).get("/?lang=en").expect(200);
+    const homeEn = await request(app).get("/en").expect(200);
     expect(homeEn.text).toContain('href="/en/for-merchants"');
     expect(homeEn.text).toContain("For merchants");
 
-    const guidesDe = await request(app).get("/guides?lang=de").expect(200);
+    const guidesDe = await request(app).get("/guides").expect(200);
     expect(guidesDe.text).toContain('href="/for-merchants"');
 
-    const guidesEn = await request(app).get("/guides?lang=en").expect(200);
+    const guidesEn = await request(app).get("/en/guides").expect(200);
     expect(guidesEn.text).toContain('href="/en/for-merchants"');
   });
 

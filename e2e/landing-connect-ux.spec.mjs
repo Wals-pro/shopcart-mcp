@@ -214,15 +214,16 @@ async function verifyLanding({
     `${route} (${viewportName}) horizontal overflow: ${overflow.scrollWidth} > ${overflow.innerWidth}`
   );
 
-  // Item 965: B2C shop window — 4 menu items, no promo bar, no B2B links above the footer
-  assert.equal(await page.locator(".sh-nav li").count(), 4, `${route} (${viewportName}) must have exactly 4 menu items`);
+  // Item 965/1116: B2C shop window — shared 5-item main menu (Shop-Check and merchant area in the
+  // header nav), no promo bar, no B2B links inside the page content
+  assert.equal(await page.locator(".sh-nav li").count(), 5, `${route} (${viewportName}) must have exactly 5 menu items`);
   assert.equal(await page.locator(".promo-bar").count(), 0, `${route} (${viewportName}) must not render a promo bar`);
-  const b2bAboveFooter = await page.evaluate(() =>
-    [...document.querySelectorAll("header a, main a")]
+  const b2bInMain = await page.evaluate(() =>
+    [...document.querySelectorAll("main a")]
       .map((a) => a.getAttribute("href") || "")
       .filter((href) => /^\/(en\/)?(check|for-merchants)\b/.test(href))
   );
-  assert.deepEqual(b2bAboveFooter, [], `${route} (${viewportName}) B2B links must stay in the footer`);
+  assert.deepEqual(b2bInMain, [], `${route} (${viewportName}) B2B links must stay out of the page content`);
   assert(await page.locator('footer a[href$="check"]').count(), `${route} (${viewportName}) footer must link the store check`);
 
   // "Warenkorb-Link fertig" badge and deal badges never cover card text; nothing is clipped

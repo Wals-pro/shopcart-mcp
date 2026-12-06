@@ -82,7 +82,7 @@ export const UPDATED_ISO = "2026-11-26";
 export const SOURCES_DE: GuideSource[] = [
   {
     label: "ShopCart MCP Produktseite & Dokumentation",
-    url: "https://shopcart.wals.pro/?lang=de",
+    url: "https://shopcart.wals.pro/",
     retrieved: "26.11.2026"
   },
   {
@@ -105,7 +105,7 @@ export const SOURCES_DE: GuideSource[] = [
 export const SOURCES_EN: GuideSource[] = [
   {
     label: "ShopCart MCP Product Page & Documentation",
-    url: "https://shopcart.wals.pro/?lang=en",
+    url: "https://shopcart.wals.pro/en",
     retrieved: "2026-11-26"
   },
   {

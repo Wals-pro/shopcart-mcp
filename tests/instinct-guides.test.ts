@@ -72,10 +72,10 @@ describe("Instinct & Autonomous Agent support (DE/EN guides, #setup tab, /SKILL.
       ["de", "/guides/instinct-warenkorb-erstellen"],
       ["en", "/guides/instinct-shopping-cart"]
     ] as const) {
-      const res = await request(app).get(`/?lang=${lang}`).expect(200);
+      const res = await request(app).get(lang === "en" ? "/en" : "/").expect(200);
       // Item 965: developer/agent setup moved off the consumer home page.
       expect(res.text).not.toContain('id="tab-instinct"');
-      expect(res.text).toContain(`href="/guides?lang=${lang}"`);
+      expect(res.text).toContain(`href="${lang === "en" ? "/en/guides" : "/guides"}"`);
 
       const guide = await request(app).get(guidePath).expect(200);
       expect(guide.text).toContain("npx -y shopcart-mcp");

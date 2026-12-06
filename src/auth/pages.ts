@@ -554,8 +554,8 @@ ${analyticsHead}
 
   <p class="foot">
     ${de ? "Mit der Anmeldung akzeptierst du unsere" : "By continuing you agree to our"}
-    <a href="/privacy?lang=${p.lang}" target="_blank" rel="noopener">${de ? "Datenschutzerklärung" : "Privacy Policy"}</a> ·
-    <a href="/terms?lang=${p.lang}" target="_blank" rel="noopener">${de ? "Nutzungsbedingungen" : "Terms"}</a> ·
+    <a href="${p.lang === "en" ? "/en/privacy" : "/privacy"}" target="_blank" rel="noopener">${de ? "Datenschutzerklärung" : "Privacy Policy"}</a> ·
+    <a href="${p.lang === "en" ? "/en/terms" : "/terms"}" target="_blank" rel="noopener">${de ? "Nutzungsbedingungen" : "Terms"}</a> ·
     <a href="https://wals.pro/policies/legal-notice" target="_blank" rel="noopener">${de ? "Impressum" : "Legal Notice"}</a>${cookieSettings}
   </p>
 </main>
@@ -637,7 +637,7 @@ ${analyticsHead}
 <body class="auth-body">
 <main class="card" data-state="${escapeHtml(p.kind)}" data-banner="${escapeHtml(bannerClass)}">
   <div class="top">
-    <a class="brand" href="/?lang=${p.lang}">${renderSparkCartSvg({ size: 24, className: "brand-logo" })}${renderShopCartWordmark("MCP")} <span class="brand-sub">by wals.pro</span></a>
+    <a class="brand" href="${p.lang === "en" ? "/en" : "/"}">${renderSparkCartSvg({ size: 24, className: "brand-logo" })}${renderShopCartWordmark("MCP")} <span class="brand-sub">by wals.pro</span></a>
   </div>
 
   <h1>${escapeHtml(heading)}</h1>
@@ -646,11 +646,11 @@ ${analyticsHead}
   <a class="btn primary" href="${escapeHtml(billingHref)}">${
     de ? "Zu Konto & Billing anmelden" : "Sign in to Account & Billing"
   }</a>
-  <a class="btn secondary" href="/?lang=${p.lang}">${de ? "Zur Startseite" : "Back to homepage"}</a>
+  <a class="btn secondary" href="${p.lang === "en" ? "/en" : "/"}">${de ? "Zur Startseite" : "Back to homepage"}</a>
 
   <p class="foot">
-    <a href="/privacy?lang=${p.lang}">${de ? "Datenschutz" : "Privacy Policy"}</a> ·
-    <a href="/terms?lang=${p.lang}">${de ? "Nutzungsbedingungen" : "Terms"}</a> ·
+    <a href="${p.lang === "en" ? "/en/privacy" : "/privacy"}">${de ? "Datenschutz" : "Privacy Policy"}</a> ·
+    <a href="${p.lang === "en" ? "/en/terms" : "/terms"}">${de ? "Nutzungsbedingungen" : "Terms"}</a> ·
     <a href="https://wals.pro/policies/legal-notice" target="_blank" rel="noopener">${de ? "Impressum" : "Legal Notice"}</a>${cookieSettings}
   </p>
 </main>

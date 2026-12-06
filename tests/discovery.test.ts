@@ -132,7 +132,7 @@ describe("Agent discovery (GEO/AEO): llms.txt, llms-full.txt, robots.txt, sitema
     expect(res.text.startsWith('<?xml version="1.0" encoding="UTF-8"?>')).toBe(true);
     expect(res.text).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"');
     expect(res.text).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
-    for (const required of ["/", "/?lang=de", "/?lang=en", "/check", "/en/check", "/guides", "/billing", "/privacy", "/terms", "/llms.txt", "/llms-full.txt"]) {
+    for (const required of ["/", "/", "/en", "/check", "/en/check", "/guides", "/billing", "/privacy", "/terms", "/llms.txt", "/llms-full.txt"]) {
       expect(SITEMAP_PATHS).toContain(required);
     }
     expect(res.text).toContain('hreflang="de" href="https://shopcart.wals.pro/check"');
@@ -213,10 +213,11 @@ describe("Agent discovery (GEO/AEO): llms.txt, llms-full.txt, robots.txt, sitema
     const { app } = makeApp();
     const res = await request(app).get("/").expect(200);
     expect(res.headers.link).toContain('<https://shopcart.wals.pro/llms.txt>; rel="alternate"; type="text/plain"');
-    expect(res.headers.vary).toContain("Accept-Language");
+    // "/" is always German: no language negotiation on the same URL (Item 1116)
+    expect(res.headers.vary ?? "").not.toContain("Accept-Language");
     expect(res.text).toContain('<link rel="alternate" type="text/plain" title="llms.txt" href="https://shopcart.wals.pro/llms.txt">');
-    expect(res.text).toContain('<link rel="canonical" href="https://shopcart.wals.pro/?lang=');
-    expect(res.text).toContain('hreflang="de" href="https://shopcart.wals.pro/?lang=de"');
-    expect(res.text).toContain('hreflang="en" href="https://shopcart.wals.pro/?lang=en"');
+    expect(res.text).toContain('<link rel="canonical" href="https://shopcart.wals.pro/">');
+    expect(res.text).toContain('hreflang="de" href="https://shopcart.wals.pro/"');
+    expect(res.text).toContain('hreflang="en" href="https://shopcart.wals.pro/en"');
   });
 });

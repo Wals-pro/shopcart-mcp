@@ -678,7 +678,7 @@ ${renderAnalyticsHead(config, { lang: copy.lang, pageType: "for_merchants" })}
 <body>
 <a class="skip-link" href="#main-heading">${escapeHtml(copy.skipLabel)}</a>
 
-${renderSiteHeader({ lang: copy.lang, switchHref: copy.switchPath })}
+${renderSiteHeader({ lang: copy.lang, current: "merchants", switchHref: copy.switchPath })}
 
 <main>
   <section class="fm-hero">
@@ -850,10 +850,7 @@ body {
   max-width: 100%;
   overflow-x: clip;
   font-family: var(--walspro-font-body);
-  background:
-    radial-gradient(54% 34% at 86% 0%, rgba(11, 122, 97, 0.12), transparent 62%),
-    radial-gradient(42% 28% at 10% 16%, rgba(255, 225, 207, 0.45), transparent 62%),
-    var(--walspro-bg);
+  background: var(--walspro-bg);
   color: var(--walspro-ink);
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
