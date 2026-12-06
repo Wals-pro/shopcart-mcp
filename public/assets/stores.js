@@ -165,7 +165,7 @@
     checkBtn.appendChild(createEl("span", "visually-hidden", ` (${String(store.name || "")})`));
 
     const testBtn = createEl("a", "store-btn store-btn-primary");
-    testBtn.href = `/?lang=${lang}#start`;
+    testBtn.href = `${lang === "en" ? "/en" : "/"}#start`;
     testBtn.textContent = de ? "In Claude/ChatGPT testen" : "Test in Claude/ChatGPT";
     testBtn.appendChild(createEl("span", "visually-hidden", ` (${String(store.name || "")})`));
 

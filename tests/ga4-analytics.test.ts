@@ -328,7 +328,7 @@ describe("GA4 env validation, CSP, consent banner, privacy policy & zero-pre-con
   it("stays completely inactive with zero GA4 CSP entries, scripts, or banner when GA4_MEASUREMENT_ID is unset or invalid", async () => {
     const { app } = makeApp({ GA4_MEASUREMENT_ID: "invalid-id" });
 
-    for (const route of ["/?lang=de", "/guides?lang=en", "/privacy?lang=de", "/terms?lang=en", "/billing/login?lang=de"]) {
+    for (const route of ["/", "/en/guides", "/privacy", "/en/terms", "/billing/login?lang=de"]) {
       const res = await request(app).get(route).expect(200);
       const csp = String(res.headers["content-security-policy"] ?? "");
       expect(csp, `${route} CSP`).not.toContain("googletagmanager.com");
@@ -389,12 +389,12 @@ describe("GA4 env validation, CSP, consent banner, privacy policy & zero-pre-con
       pageType: string;
       strictStyle: boolean;
     }> = [
-      { name: "landing DE", res: await request(app).get("/?lang=de").expect(200), lang: "de", pageType: "landing", strictStyle: true },
-      { name: "landing EN", res: await request(app).get("/?lang=en").expect(200), lang: "en", pageType: "landing", strictStyle: true },
-      { name: "guides index DE", res: await request(app).get("/guides?lang=de").expect(200), lang: "de", pageType: "guides_index", strictStyle: true },
+      { name: "landing DE", res: await request(app).get("/").expect(200), lang: "de", pageType: "landing", strictStyle: true },
+      { name: "landing EN", res: await request(app).get("/en").expect(200), lang: "en", pageType: "landing", strictStyle: true },
+      { name: "guides index DE", res: await request(app).get("/guides").expect(200), lang: "de", pageType: "guides_index", strictStyle: true },
       { name: "guide detail EN", res: await request(app).get("/en/guides/shop-with-claude").expect(200), lang: "en", pageType: "guide", strictStyle: true },
-      { name: "privacy DE", res: await request(app).get("/privacy?lang=de").expect(200), lang: "de", pageType: "legal", strictStyle: true },
-      { name: "terms EN", res: await request(app).get("/terms?lang=en").expect(200), lang: "en", pageType: "legal", strictStyle: true },
+      { name: "privacy DE", res: await request(app).get("/privacy").expect(200), lang: "de", pageType: "legal", strictStyle: true },
+      { name: "terms EN", res: await request(app).get("/en/terms").expect(200), lang: "en", pageType: "legal", strictStyle: true },
       { name: "billing login DE", res: await request(app).get("/billing/login?lang=de").expect(200), lang: "de", pageType: "billing", strictStyle: false },
       {
         name: "billing success EN",
@@ -440,12 +440,12 @@ describe("GA4 env validation, CSP, consent banner, privacy policy & zero-pre-con
         expect(p.res.text).toContain("Nur notwendige");
         expect(p.res.text).toContain("Alle akzeptieren");
         expect(p.res.text).toContain("Cookie-Einstellungen");
-        expect(p.res.text).toContain('href="/privacy?lang=de"');
+        expect(p.res.text).toContain('href="/privacy"');
       } else {
         expect(p.res.text).toContain("Essential only");
         expect(p.res.text).toContain("Accept all");
         expect(p.res.text).toContain("Cookie settings");
-        expect(p.res.text).toContain('href="/privacy?lang=en"');
+        expect(p.res.text).toContain('href="/en/privacy"');
       }
     }
 
@@ -458,7 +458,7 @@ describe("GA4 env validation, CSP, consent banner, privacy policy & zero-pre-con
   it("documents Google Analytics 4 transparently on /privacy in DE and EN (GDPR Art. 6(1)(a) & § 165(3) TKG 2021)", async () => {
     const { app } = makeApp();
 
-    const de = await request(app).get("/privacy?lang=de").expect(200);
+    const de = await request(app).get("/privacy").expect(200);
     expect(de.text).toContain("Google Analytics 4");
     expect(de.text).toContain("Google Ireland Limited");
     expect(de.text).toContain("Art. 6 Abs. 1 lit. a DSGVO");
@@ -469,7 +469,7 @@ describe("GA4 env validation, CSP, consent banner, privacy policy & zero-pre-con
     expect(de.text).toContain("Cookie-Einstellungen");
     expect(de.text).toContain("shopcart_consent_v1");
 
-    const en = await request(app).get("/privacy?lang=en").expect(200);
+    const en = await request(app).get("/en/privacy").expect(200);
     expect(en.text).toContain("Google Analytics 4");
     expect(en.text).toContain("Google Ireland Limited");
     expect(en.text).toContain("Art. 6(1)(a) GDPR");
@@ -601,7 +601,7 @@ describe("GA4 env validation, CSP, consent banner, privacy policy & zero-pre-con
   it("tracks all funnel events without PII and deduplicates purchase via sessionStorage", () => {
     const grantedJson = JSON.stringify({ version: 1, analytics: true, updatedAt: "2026-11-26T00:00:00Z" });
     const h = createAnalyticsHarness({
-      href: "https://shopcart.wals.pro/?lang=de",
+      href: "https://shopcart.wals.pro/",
       ga4Id: "G-TEST123456",
       pageLang: "de",
       pageType: "landing",

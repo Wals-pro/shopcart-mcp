@@ -1,7 +1,7 @@
 /* Legal pages and 404: light content card on top of site.css (tokens, base, header, footer). */
 body {
   min-height: 100dvh;
-  background: radial-gradient(58% 36% at 85% 0%, rgba(11, 122, 97, 0.07), transparent 60%), var(--walspro-bg);
+  background: var(--walspro-bg);
   -webkit-font-smoothing: antialiased;
 }
 .wrap { max-width: 780px; margin: 0 auto; padding: 32px 22px 56px; }

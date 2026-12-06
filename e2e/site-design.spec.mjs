@@ -5,6 +5,12 @@
  * each page answers with the expected status, has no horizontal overflow, and
  * shows no console or CSP errors.
  *
+ * Navigation (Item 1116): every website page shows the same 5 main-menu items
+ * (visible on desktop and mobile), the language link points to the same page in
+ * the other language, /check is one click away from / (desktop and mobile), and
+ * legacy ?lang= links answer with a 301 to the /en path scheme. The OAuth
+ * consent and magic-link screens are focused auth cards without site menu.
+ *
  * Usage:
  *   pnpm build && node e2e/site-design.spec.mjs                  # boots the app locally
  *   BASE_URL=https://shopcart.wals.pro node e2e/site-design.spec.mjs   # live (UA walspro-qa)
@@ -40,25 +46,57 @@ const OAUTH_QUERY = new URLSearchParams({
   lang: "de"
 });
 
+// Expected main menu (href, label) per language; same on every website page.
+const NAV = {
+  de: [
+    ["/#kategorien", "Entdecken"],
+    ["/#deals", "Deals"],
+    ["/guides", "Ratgeber"],
+    ["/check", "Shop prüfen"],
+    ["/for-merchants", "Für Shops"]
+  ],
+  en: [
+    ["/en#kategorien", "Browse"],
+    ["/en#deals", "Deals"],
+    ["/en/guides", "Guides"],
+    ["/en/check", "Check store"],
+    ["/en/for-merchants", "For merchants"]
+  ]
+};
+
+// lang: page language; nav: false for auth cards; switch: expected language link (path, query ignored).
 function pages(origin) {
   const oauthQuery = new URLSearchParams(OAUTH_QUERY);
   oauthQuery.set("resource", `${origin}/mcp`);
   return [
-    { key: "home", path: "/?lang=de", status: 200 },
-    { key: "check", path: "/check", status: 200 },
-    { key: "for-merchants", path: "/for-merchants", status: 200 },
-    { key: "stores", path: "/stores", status: 200 },
-    { key: "guides", path: "/guides?lang=de", status: 200 },
-    { key: "guide-claude", path: "/guides/mit-claude-online-einkaufen", status: 200 },
-    { key: "guide-gemini", path: "/guides/gemini-warenkorb-erstellen", status: 200 },
-    { key: "billing", path: "/billing?lang=de", status: 200 },
-    { key: "privacy", path: "/privacy?lang=de", status: 200 },
-    { key: "terms", path: "/terms?lang=de", status: 200 },
-    { key: "not-found", path: "/gibt-es-nicht?lang=de", status: 404 },
-    { key: "oauth-authorize", path: `/oauth/authorize?${oauthQuery}`, status: 200 },
-    { key: "auth-magic", path: "/auth/magic?lang=de", status: [200, 400] }
+    { key: "home", lang: "de", path: "/", status: 200, switch: "/en" },
+    { key: "check", lang: "de", path: "/check", status: 200, switch: "/en/check" },
+    { key: "for-merchants", lang: "de", path: "/for-merchants", status: 200, switch: "/en/for-merchants" },
+    { key: "stores", lang: "de", path: "/stores", status: 200, switch: "/en/stores" },
+    { key: "guides", lang: "de", path: "/guides", status: 200, switch: "/en/guides" },
+    { key: "guide-claude", lang: "de", path: "/guides/mit-claude-online-einkaufen", status: 200, switch: "/en/guides/shop-with-claude" },
+    { key: "guide-gemini", lang: "de", path: "/guides/gemini-warenkorb-erstellen", status: 200 },
+    { key: "billing", lang: "de", path: "/billing?lang=de", status: 200, switch: "/billing" },
+    { key: "privacy", lang: "de", path: "/privacy", status: 200, switch: "/en/privacy" },
+    { key: "terms", lang: "de", path: "/terms", status: 200, switch: "/en/terms" },
+    { key: "not-found", lang: "de", path: "/gibt-es-nicht?lang=de", status: 404, switch: "/en" },
+    { key: "oauth-authorize", lang: "de", path: `/oauth/authorize?${oauthQuery}`, status: 200, nav: false },
+    { key: "auth-magic", lang: "de", path: "/auth/magic?lang=de", status: [200, 400], nav: false },
+    { key: "home", lang: "en", path: "/en", status: 200, switch: "/" },
+    { key: "check", lang: "en", path: "/en/check", status: 200, switch: "/check" },
+    { key: "for-merchants", lang: "en", path: "/en/for-merchants", status: 200, switch: "/for-merchants" },
+    { key: "guides", lang: "en", path: "/en/guides", status: 200, switch: "/guides" }
   ];
 }
+
+// Legacy language links: 301 to the path-prefixed URL.
+const REDIRECTS = [
+  ["/?lang=en", "/en"],
+  ["/?lang=de", "/"],
+  ["/guides?lang=en", "/en/guides"],
+  ["/check?lang=en", "/en/check"],
+  ["/privacy?lang=en", "/en/privacy"]
+];
 
 async function loadPlaywright() {
   try {
@@ -150,15 +188,72 @@ async function capture(browser, origin, page, variant) {
     assert(!/dark/.test(info.scheme), `${page.key} ${variant}: color-scheme ${info.scheme}`);
   }
   assert.equal(errors.length, 0, `${page.key} ${variant}: console errors\n${errors.join("\n")}`);
-  const file = path.join(SCREENSHOT_DIR, `${page.key}-de-${variant}.png`);
+  const label = `${page.key}-${page.lang} ${variant}`;
+  if (page.nav !== false) {
+    const nav = await tab.evaluate(() => {
+      const links = [...document.querySelectorAll(".sh-header .sh-nav a")];
+      return {
+        items: links.map((a) => [a.getAttribute("href"), a.textContent.trim()]),
+        visible: links.map((a) => {
+          const r = a.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && r.right <= window.innerWidth + 1 && getComputedStyle(a).visibility !== "hidden";
+        }),
+        lang: document.querySelector(".sh-header .sh-lang")?.getAttribute("href") ?? null
+      };
+    });
+    assert.deepEqual(nav.items, NAV[page.lang], `${label}: main menu differs`);
+    assert(nav.visible.every(Boolean), `${label}: menu item not visible (${JSON.stringify(nav.visible)})`);
+    if (page.switch) {
+      assert.equal(nav.lang?.split("?")[0], page.switch, `${label}: language link`);
+    }
+  }
+  const file = path.join(SCREENSHOT_DIR, `${page.key}-${page.lang}-${variant}.png`);
   if (mobile) {
     await tab.screenshot({ path: file });
   } else {
     await tab.screenshot({ path: file, fullPage: true, clip: { x: 0, y: 0, width: 1440, height: Math.min(info.height, 16000) } });
   }
   await context.close();
-  console.log(`PASS ${page.key} ${variant} HTTP ${status} bg=${info.bg} scheme=${info.scheme} -> ${file}`);
+  console.log(`PASS ${page.key}-${page.lang} ${variant} HTTP ${status} bg=${info.bg} scheme=${info.scheme} -> ${file}`);
   return { key: page.key, variant, status, file };
+}
+
+function newContext(browser, variant) {
+  const mobile = variant === "mobile";
+  return browser.newContext({
+    viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    deviceScaleFactor: mobile ? 2 : 1,
+    isMobile: mobile,
+    hasTouch: mobile,
+    userAgent: QA_UA,
+    locale: "de-DE"
+  });
+}
+
+// From the home page, "Shop prüfen" / "Check store" is one visible click away.
+async function checkOneClick(browser, origin, variant) {
+  for (const [home, target] of [["/", "/check"], ["/en", "/en/check"]]) {
+    const context = await newContext(browser, variant);
+    const tab = await context.newPage();
+    await tab.goto(origin + home, { waitUntil: "load" });
+    const link = tab.locator(`.sh-header .sh-nav a[href="${target}"]`);
+    assert(await link.isVisible(), `${home} ${variant}: ${target} link not visible`);
+    await Promise.all([tab.waitForURL((url) => url.pathname === target), variant === "mobile" ? link.tap() : link.click()]);
+    assert.equal(await tab.evaluate(() => document.querySelector('.sh-nav a[aria-current="page"]')?.getAttribute("href")), target);
+    await context.close();
+    console.log(`PASS one-click ${home} -> ${target} ${variant}`);
+  }
+}
+
+async function checkRedirects(browser, origin) {
+  const context = await newContext(browser, "desktop");
+  for (const [from, to] of REDIRECTS) {
+    const res = await context.request.get(origin + from, { maxRedirects: 0 });
+    assert.equal(res.status(), 301, `${from}: HTTP ${res.status()}`);
+    assert.equal(res.headers().location, to, `${from}: Location`);
+    console.log(`PASS redirect ${from} -> 301 ${to}`);
+  }
+  await context.close();
 }
 
 async function main() {
@@ -166,7 +261,9 @@ async function main() {
   const local = BASE_URL ? undefined : await startLocalServer();
   const origin = BASE_URL ?? local.origin;
   const only = process.env.PAGES?.split(",").filter(Boolean);
-  const list = pages(BASE_URL ?? "https://shopcart.wals.pro").filter((p) => !only || only.includes(p.key));
+  const list = pages(BASE_URL ?? "https://shopcart.wals.pro").filter(
+    (p) => !only || only.includes(p.key) || only.includes(`${p.key}-${p.lang}`)
+  );
   const { chromium } = await loadPlaywright();
   const executablePath = resolveChromiumExecutable(chromium);
   const browser = await chromium.launch({ headless: true, ...(executablePath ? { executablePath } : {}) });
@@ -178,7 +275,21 @@ async function main() {
           await capture(browser, origin, page, variant);
         } catch (error) {
           failures.push(String(error?.message ?? error));
-          console.log(`FAIL ${page.key} ${variant}: ${error?.message ?? error}`);
+          console.log(`FAIL ${page.key}-${page.lang} ${variant}: ${error?.message ?? error}`);
+        }
+      }
+    }
+    if (!only) {
+      for (const step of [
+        () => checkOneClick(browser, origin, "desktop"),
+        () => checkOneClick(browser, origin, "mobile"),
+        () => checkRedirects(browser, origin)
+      ]) {
+        try {
+          await step();
+        } catch (error) {
+          failures.push(String(error?.message ?? error));
+          console.log(`FAIL ${error?.message ?? error}`);
         }
       }
     }
@@ -190,7 +301,7 @@ async function main() {
     console.error(`${failures.length} failure(s)`);
     process.exit(1);
   }
-  console.log(`OK ${list.length} pages x 2 viewports`);
+  console.log(`OK ${list.length} pages x 2 viewports${only ? "" : " + one-click + redirects"}`);
 }
 
 await main();

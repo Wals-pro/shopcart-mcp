@@ -203,16 +203,16 @@ describe("Unified Spark Cart brand & icon suite (Option A, #FF1F4D)", () => {
     }).toString();
 
     const htmlPages: Array<{ route: string; expectedStatus: number; acceptHtml?: boolean }> = [
-      { route: "/?lang=de", expectedStatus: 200 },
-      { route: "/?lang=en", expectedStatus: 200 },
-      { route: "/guides?lang=de", expectedStatus: 200 },
+      { route: "/", expectedStatus: 200 },
+      { route: "/en", expectedStatus: 200 },
+      { route: "/guides", expectedStatus: 200 },
       { route: "/guides/mit-claude-online-einkaufen", expectedStatus: 200 },
       { route: "/billing?lang=de", expectedStatus: 200 },
       { route: "/billing/login?lang=en", expectedStatus: 200 },
       { route: `/oauth/authorize?${oauthQuery}`, expectedStatus: 200 },
       { route: "/auth/magic?token=invalid_test_token&lang=de", expectedStatus: 400 },
-      { route: "/privacy?lang=de", expectedStatus: 200 },
-      { route: "/terms?lang=en", expectedStatus: 200 },
+      { route: "/privacy", expectedStatus: 200 },
+      { route: "/en/terms", expectedStatus: 200 },
       { route: "/non-existent-brand-qa-page?lang=de", expectedStatus: 404, acceptHtml: true }
     ];
 

@@ -400,7 +400,7 @@ export function getFaq(config: AppConfig, lang: Lang): FaqItem[] {
 
 export function buildJsonLd(config: AppConfig, lang: Lang): Record<string, unknown> {
   const origin = config.appOrigin;
-  const pageUrl = `${origin}/?lang=${lang}`;
+  const pageUrl = `${origin}${lang === "en" ? "/en" : "/"}`;
   const de = lang === "de";
   const faq = getFaq(config, lang);
   const howTo = getHowTo(lang);

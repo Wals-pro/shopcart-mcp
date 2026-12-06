@@ -657,20 +657,20 @@ describe("MCP tool integration & /privacy + /terms affiliate disclosure", () => 
     });
 
     // 1. Verify /privacy and /terms include DE + EN EU/DACH/FTC & Amazon PartnerNet disclosures
-    const privDe = await request(app).get("/privacy?lang=de").expect(200);
+    const privDe = await request(app).get("/privacy").expect(200);
     expect(privDe.text).toContain("utm_source=shopcart.wals.pro");
     expect(privDe.text).toContain("affiliate_disclosure: true");
     expect(privDe.text).toContain("Als Amazon-Partner verdient Wals Professional Services GmbH an qualifizierten Verkäufen");
 
-    const privEn = await request(app).get("/privacy?lang=en").expect(200);
+    const privEn = await request(app).get("/en/privacy").expect(200);
     expect(privEn.text).toContain("As an Amazon Associate, Wals Professional Services GmbH earns from qualifying purchases");
     expect(privEn.text).toContain("16 CFR Part 255");
 
-    const termsDe = await request(app).get("/terms?lang=de").expect(200);
+    const termsDe = await request(app).get("/terms").expect(200);
     expect(termsDe.text).toContain("Affiliate-");
     expect(termsDe.text).toContain("Als Amazon-Partner verdient Wals Professional Services GmbH an qualifizierten Verkäufen");
 
-    const termsEn = await request(app).get("/terms?lang=en").expect(200);
+    const termsEn = await request(app).get("/en/terms").expect(200);
     expect(termsEn.text).toContain("Affiliate &amp; Partner Link Disclosure");
     expect(termsEn.text).toContain("As an Amazon Associate, Wals Professional Services GmbH earns from qualifying purchases");
 

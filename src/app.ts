@@ -40,6 +40,7 @@ import {
 } from "./observability/telemetry.js";
 import { createStoreCheckRouter } from "./web/store-check.js";
 import { SITE_CSS, SITE_CSS_PATH } from "./web/site-chrome.js";
+import { legacyLangRedirect } from "./web/lang-redirect.js";
 import type { StoreCheckRateLimiter } from "./web/store-check-core.js";
 
 export interface CreateAppDeps {
@@ -421,6 +422,9 @@ export function createApp(deps: CreateAppDeps): Express {
   });
 
   // 8. Landing Page (DE/EN), Product-specific Legal Routes, & Account/Billing Portal
+  // Website language scheme (Item 1116): German without prefix, English under /en;
+  // legacy ?lang= links on website pages answer with a 301.
+  app.use(legacyLangRedirect);
   const landingCsp = buildLandingCsp(config.ga4MeasurementId);
   const legalCsp = buildLegalCsp(config.ga4MeasurementId);
 
@@ -430,7 +434,6 @@ export function createApp(deps: CreateAppDeps): Express {
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader("Cache-Control", "public, max-age=60");
-    res.setHeader("Vary", "Accept-Language");
     res.setHeader("Content-Language", lang);
     // Agent discovery (GEO/AEO): point AI agents and crawlers at the machine-readable summaries.
     res.setHeader(
@@ -443,9 +446,9 @@ export function createApp(deps: CreateAppDeps): Express {
     res.status(200).type("html").send(renderLandingPage(config, lang));
   };
 
-  app.get("/", (req, res) => {
-    const lang = detectLang(req.query.lang, req.headers["accept-language"]);
-    sendLanding(res, lang);
+  // "/" is always German (one language per URL, so canonical/hreflang stay correct).
+  app.get("/", (_req, res) => {
+    sendLanding(res, "de");
   });
 
   app.get("/en", (_req, res) => {
@@ -501,25 +504,19 @@ export function createApp(deps: CreateAppDeps): Express {
     });
   }
 
-  app.get("/privacy", (req, res) => {
-    const lang = detectLang(req.query.lang, req.headers["accept-language"]);
+  const sendLegal = (res: Response, html: string): void => {
     res.setHeader("Content-Security-Policy", legalCsp);
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
     res.setHeader("Cache-Control", "public, max-age=300");
-    res.status(200).type("html").send(renderPrivacyPage(config, lang));
-  });
+    res.status(200).type("html").send(html);
+  };
 
-  app.get("/terms", (req, res) => {
-    const lang = detectLang(req.query.lang, req.headers["accept-language"]);
-    res.setHeader("Content-Security-Policy", legalCsp);
-    res.setHeader("X-Content-Type-Options", "nosniff");
-    res.setHeader("X-Frame-Options", "DENY");
-    res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-    res.setHeader("Cache-Control", "public, max-age=300");
-    res.status(200).type("html").send(renderTermsPage(config, lang));
-  });
+  app.get("/privacy", (_req, res) => sendLegal(res, renderPrivacyPage(config, "de")));
+  app.get("/en/privacy", (_req, res) => sendLegal(res, renderPrivacyPage(config, "en")));
+  app.get("/terms", (_req, res) => sendLegal(res, renderTermsPage(config, "de")));
+  app.get("/en/terms", (_req, res) => sendLegal(res, renderTermsPage(config, "en")));
 
   app.use(createForMerchantsRouter(config));
   app.use(createStoresRouter(config));
@@ -541,7 +538,7 @@ export function createApp(deps: CreateAppDeps): Express {
   app.use((req, res) => {
     const accept = String(req.headers.accept ?? "");
     if (req.method === "GET" && accept.includes("text/html") && !accept.includes("application/json")) {
-      const lang = detectLang(req.query.lang, req.headers["accept-language"]);
+      const lang = req.path === "/en" || req.path.startsWith("/en/") ? "en" : detectLang(req.query.lang, req.headers["accept-language"]);
       res.setHeader("Content-Security-Policy", legalCsp);
       res.setHeader("X-Content-Type-Options", "nosniff");
       res.setHeader("X-Frame-Options", "DENY");

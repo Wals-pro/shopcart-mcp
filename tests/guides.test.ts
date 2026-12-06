@@ -291,11 +291,11 @@ describe("SEO & GEO shopping guide pages (/guides, 11 DE/EN detail routes, sitem
   it("links all 11 DE + EN guides from /guides and supports ?lang=de and ?lang=en", async () => {
     const { app } = makeGuidesApp();
 
-    const deRes = await request(app).get("/guides?lang=de").expect(200);
+    const deRes = await request(app).get("/guides").expect(200);
     expect(deRes.text).toContain('<html lang="de">');
     expect(deRes.text).toContain("Kurz gesagt:");
 
-    const enRes = await request(app).get("/guides?lang=en").expect(200);
+    const enRes = await request(app).get("/en/guides").expect(200);
     expect(enRes.text).toContain('<html lang="en">');
     expect(enRes.text).toContain("TL;DR:");
 
@@ -349,7 +349,8 @@ describe("SEO & GEO shopping guide pages (/guides, 11 DE/EN detail routes, sitem
     const xssPayload = '"><script>alert(1)</script>';
     const res = await request(app)
       .get(`/guides?lang=${encodeURIComponent(xssPayload)}`)
-      .expect(200);
+      .expect(301);
+    expect(res.headers.location).toBe("/guides");
     expect(res.text).not.toContain("<script>alert(1)</script>");
     expect(res.text).not.toContain(xssPayload);
 

@@ -37,7 +37,7 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
   it("serves the light consumer home page (DE & EN) with strict CSP, home.css, analytics hooks and kept meta", async () => {
     const { app } = makeLandingApp();
 
-    const de = await request(app).get("/?lang=de").expect(200);
+    const de = await request(app).get("/").expect(200);
     expect(de.headers["content-security-policy"]).toContain("script-src 'self'");
     expect(de.headers["content-security-policy"]).toContain("style-src 'self'");
     expect(de.text).toContain('href="/assets/home.css');
@@ -53,15 +53,15 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
 
     // Title, meta, hreflang and llms.txt stay unchanged
     expect(de.text).toContain("<title>ShopCart – KI Shopping Assistent für Claude, ChatGPT &amp; Gemini</title>");
-    expect(de.text).toContain('<link rel="alternate" hreflang="de" href="https://shopcart.wals.pro/?lang=de">');
-    expect(de.text).toContain('<link rel="alternate" hreflang="en" href="https://shopcart.wals.pro/?lang=en">');
+    expect(de.text).toContain('<link rel="alternate" hreflang="de" href="https://shopcart.wals.pro/">');
+    expect(de.text).toContain('<link rel="alternate" hreflang="en" href="https://shopcart.wals.pro/en">');
     expect(de.text).toContain('<link rel="alternate" hreflang="x-default" href="https://shopcart.wals.pro/">');
     expect(de.text).toContain('title="llms.txt" href="https://shopcart.wals.pro/llms.txt"');
     expect(de.text).toContain("/.well-known/security.txt");
-    expect(de.text).toContain("/privacy?lang=de");
-    expect(de.text).toContain("/terms?lang=de");
+    expect(de.text).toContain("/privacy");
+    expect(de.text).toContain("/terms");
 
-    const en = await request(app).get("/?lang=en").expect(200);
+    const en = await request(app).get("/en").expect(200);
     expect(en.text).toContain("<title>ShopCart – AI Shopping Assistant for Claude, ChatGPT &amp; Gemini</title>");
     expect(en.text).toContain(
       "Independent open-source tool by wals.pro, not affiliated with or endorsed by Shopify, WooCommerce (Automattic), Amazon, BigCommerce, Shopware, or Adobe (Magento)."
@@ -116,10 +116,10 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     expect(billing.text).toContain('class="sh-footer"');
   });
 
-  it("is a B2C shop window: 4 nav items, product showcase, example chips, categories, deals, steps, trust; B2B only in the footer", async () => {
+  it("is a B2C shop window: shared 5-item nav, product showcase, example chips, categories, deals, steps, trust; no B2B content in main", async () => {
     const { app } = makeLandingApp();
 
-    const de = await request(app).get("/?lang=de").expect(200);
+    const de = await request(app).get("/").expect(200);
     expect(de.headers["content-language"]).toBe("de");
     expect(de.text).toContain("Gute Preise finden, <span>ohne Tab-Chaos.</span>");
     expect(de.text).toContain("Sag deiner KI, was du willst.");
@@ -150,14 +150,19 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     expect(hero.indexOf('class="promo-hint"')).toBeGreaterThan(hero.indexOf('class="free-line"'));
     expect(hero).toContain("BLACKFRIDAY");
 
-    // Exactly 4 menu items, no B2B links in the header
+    // One main navigation for all pages (Item 1116): 5 items, section anchors point to the home page,
+    // Shop-Check and the merchant area are visible from the start page.
     const header = de.text.slice(de.text.indexOf('class="sh-header"'), de.text.indexOf("</header>"));
     const nav = header.slice(header.indexOf("<nav"), header.indexOf("</nav>"));
-    expect(nav.match(/<li>/g)).toHaveLength(4);
-    for (const label of ["Entdecken", "Deals", "So geht’s", "Fragen"]) expect(nav).toContain(`>${label}</a>`);
+    expect(nav.match(/<li[ >]/g)).toHaveLength(5);
+    expect(nav).toContain('href="/#kategorien">Entdecken</a>');
+    expect(nav).toContain('href="/#deals">Deals</a>');
+    expect(nav).toContain('href="/guides">Ratgeber</a>');
+    expect(nav).toContain('href="/check">Shop prüfen</a>');
+    expect(nav).toContain('<li class="sh-nav-merchant"><a href="/for-merchants">Für Shops</a>');
+    expect(header).toContain('class="sh-logo" href="/" aria-current="page"');
     const main = de.text.slice(de.text.indexOf('id="main"'), de.text.indexOf("<footer"));
     for (const b2b of ['href="/check"', 'href="/for-merchants"', "Für Entwickler", "Für Shops"]) {
-      expect(header).not.toContain(b2b);
       expect(main).not.toContain(b2b);
     }
     // ... but they remain reachable from the footer
@@ -165,7 +170,7 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     expect(footer).toContain('href="/check">Shop prüfen</a>');
     expect(footer).toContain('href="/for-merchants">Für Shops</a>');
     expect(footer).toContain("Für Entwickler");
-    expect(footer).toContain('href="/guides?lang=de"');
+    expect(footer).toContain('href="/guides"');
     expect(footer).toContain('href="/llms.txt"');
     await request(app).get("/check").expect(200);
     await request(app).get("/for-merchants").expect(200);
@@ -206,12 +211,14 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     expect(en.text).toContain("Cart link ready");
     expect(en.text).toContain("Examples with made-up prices");
     const enNav = en.text.slice(en.text.indexOf('<nav class="sh-nav"'), en.text.indexOf("</nav>"));
-    expect(enNav.match(/<li>/g)).toHaveLength(4);
-    expect(en.text).toContain('href="/en/check">Check store</a>');
+    expect(enNav.match(/<li[ >]/g)).toHaveLength(5);
+    expect(enNav).toContain('href="/en#kategorien">Browse</a>');
+    expect(enNav).toContain('href="/en/check">Check store</a>');
+    expect(enNav).toContain('href="/en/for-merchants">For merchants</a>');
 
     // Without an active promo there is no promo hint at all
     const { app: noPromo } = makeLandingApp({ PROMO_FREE_PRO_UNTIL: "2020-01-01T00:00:00Z" });
-    const plain = await request(noPromo).get("/?lang=de").expect(200);
+    const plain = await request(noPromo).get("/").expect(200);
     expect(plain.text).not.toContain("BLACKFRIDAY");
     expect(plain.text).not.toContain('class="promo-hint"');
   });
@@ -223,9 +230,9 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     expect(expectedDe).toContain("https://shopcart.wals.pro/llms.txt");
     expect(expectedDe).toContain("Wunsch-Shop");
 
-    const de = await request(app).get("/?lang=de").expect(200);
+    const de = await request(app).get("/").expect(200);
     const en = await request(app).get("/en").expect(200);
-    const enQuery = await request(app).get("/?lang=en").expect(200);
+    const enQuery = await request(app).get("/en").expect(200);
     expect(en.text).toBe(enQuery.text);
 
     // /en/guides overview route resolves cleanly for the EN "Other MCP clients" link
@@ -366,7 +373,7 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
   it("keeps the honest platform capability data and comfort features; the consumer home page stays free of the matrix and tool jargon (DE + EN)", async () => {
     const { app } = makeLandingApp();
     for (const lang of ["de", "en"] as const) {
-      const res = await request(app).get(`/?lang=${lang}`).expect(200);
+      const res = await request(app).get(lang === "en" ? "/en" : "/").expect(200);
       const html = res.text;
 
       // Item 965: the platform matrix and tool names live in llms.txt / guides, not on the consumer home page
@@ -417,7 +424,7 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     const { app, config } = makeLandingApp();
 
     for (const lang of ["de", "en"] as const) {
-      const res = await request(app).get(`/?lang=${lang}`).expect(200);
+      const res = await request(app).get(lang === "en" ? "/en" : "/").expect(200);
       const match = res.text.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
       expect(match).not.toBeNull();
       const data = JSON.parse(match![1]!) as { "@context": string; "@graph": Array<Record<string, any>> };
@@ -426,7 +433,7 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
 
       const app_ = byType("SoftwareApplication")!;
       expect(app_.name).toBe("ShopCart");
-      expect(app_.url).toBe(`https://shopcart.wals.pro/?lang=${lang}`);
+      expect(app_.url).toBe(`https://shopcart.wals.pro${lang === "en" ? "/en" : "/"}`);
       expect(JSON.stringify(app_.offers)).toContain('"price":"0"');
       expect(app_.inLanguage).toBe(lang);
 
@@ -470,13 +477,13 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
       expect(match![1]).not.toMatch(/aggregateRating|reviewCount|ratingValue/);
     }
 
-    const de = await request(app).get("/?lang=de").expect(200);
+    const de = await request(app).get("/").expect(200);
     expect(de.text).toContain('"name":"In 30 Sekunden mit Claude, ChatGPT oder Gemini einkaufen"');
   });
 
   it("keeps live-verified example carts for the simulation data and never renders unverified merchant cart links", async () => {
     const { app } = makeLandingApp();
-    const de = await request(app).get("/?lang=de").expect(200);
+    const de = await request(app).get("/").expect(200);
     // Item 965: the consumer home page shows illustrative products only, no merchant carts
     expect(de.text).not.toContain('id="sim-player"');
     expect(de.text).not.toMatch(/SNOCKS|KERNenergie|PURELEI|Allbirds/);
@@ -512,7 +519,7 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
         expect(sc.steps).toHaveLength(4);
       }
       // No other merchant cart permalink anywhere on the rendered page (e.g. the old shop.allbirds.eu bug)
-      const page = (await request(app).get(`/?lang=${lang}`).expect(200)).text.replace(/&quot;/g, '"');
+      const page = (await request(app).get(lang === "en" ? "/en" : "/").expect(200)).text.replace(/&quot;/g, '"');
       const allowed = new Set(Object.values(VERIFIED_CARTS).map((v) => v.url));
       const found = page.match(/https:\/\/[a-z0-9.-]+\/cart\/[0-9][0-9:,]*[^"\s<]*/g) ?? [];
       for (const url of found) expect(allowed.has(url), url).toBe(true);
@@ -540,7 +547,7 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     });
 
     // Item 965: the consumer home page does not embed the demo video; resolveDemoMedia stays for reuse
-    const ytHtml = await request(ytApp).get("/?lang=de").expect(200);
+    const ytHtml = await request(ytApp).get("/").expect(200);
     expect(ytHtml.text).not.toContain("youtube-nocookie.com");
     expect(ytHtml.text).not.toContain("<iframe");
 
@@ -577,7 +584,7 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
       defaultAspect: "16:9"
     });
 
-    const deHtml = await request(legacyApp).get("/?lang=de").expect(200);
+    const deHtml = await request(legacyApp).get("/").expect(200);
     expect(deHtml.text).not.toContain("<video");
 
     // Direct v2 GCS URLs also get their canonical poster automatically
@@ -610,7 +617,7 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     });
     expect(JSON.stringify(resolveDemoMedia(customCfg, "en"))).not.toContain("javascript:");
 
-    const customEn = await request(customApp).get("/?lang=en").expect(200);
+    const customEn = await request(customApp).get("/en").expect(200);
     expect(customEn.text).not.toContain("javascript:");
     expect(customEn.text).not.toContain('poster="');
   });

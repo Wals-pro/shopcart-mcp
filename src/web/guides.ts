@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import type { AppConfig } from "../config.js";
-import { detectLang, escapeHtml, type Lang } from "../auth/pages.js";
+import { escapeHtml, type Lang } from "../auth/pages.js";
 import { isPromoFreeProActive } from "../billing/quota.js";
 import {
   buildGuidesCsp,
@@ -11,7 +11,7 @@ import { renderFaviconHeadLinks } from "./brand.js";
 import { ANSWER_PAGE_GUIDES } from "./guides-answer-pages.js";
 import { GEMINI_GUIDES } from "./guides-gemini.js";
 import { INSTINCT_GUIDES } from "./guides-instinct.js";
-import { renderSiteFooter, renderSiteHeader, renderSiteStylesheetLink, SITE_THEME_COLOR } from "./site-chrome.js";
+import { localePath, renderSiteFooter, renderSiteHeader, renderSiteStylesheetLink, SITE_THEME_COLOR } from "./site-chrome.js";
 import {
   getComfortFeatures,
   getHandoffSentence,
@@ -1739,7 +1739,7 @@ function renderOneClickButtons(
   const geminiBtn = `<a class="btn-primary" data-track-event="connect_ai_click" data-track-client="gemini" data-track-location="guide" href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer">${
     de ? "In Google Gemini öffnen ↗" : "Open Google Gemini ↗"
   }</a>`;
-  const geminiSetupBtn = `<a class="btn-secondary" data-track-event="connect_ai_click" data-track-client="gemini" data-track-location="guide" href="/?lang=${lang}#setup">${
+  const geminiSetupBtn = `<a class="btn-secondary" data-track-event="connect_ai_click" data-track-client="gemini" data-track-location="guide" href="${localePath("/", lang)}#setup">${
     de ? "Gemini-Setup (Web &amp; CLI) →" : "Gemini setup (Web &amp; CLI) →"
   }</a>`;
   const claudeBtn = `<a class="${primaryAssistant === "claude" ? "btn-primary" : "btn-secondary"}" data-track-event="connect_ai_click" data-track-client="claude" data-track-location="guide" href="${escapeHtml(claudeUrl)}" target="_blank" rel="noopener noreferrer">${
@@ -2017,14 +2017,14 @@ ${renderAnalyticsHead(config, { lang: guide.lang, pageType: "guide" })}
 </head>
 <body>
 ${renderPromoBar(config, guide.lang)}
-${renderSiteHeader({ lang: guide.lang, switchHref })}
+${renderSiteHeader({ lang: guide.lang, current: "guides", currentIsSection: true, switchHref })}
 
 <main class="guide-main">
   <div class="wrap">
     <nav class="breadcrumbs" aria-label="Breadcrumb">
-      <a href="/?lang=${guide.lang}">ShopCart MCP</a>
+      <a href="${localePath("/", guide.lang)}">ShopCart MCP</a>
       <span aria-hidden="true">/</span>
-      <a href="/guides?lang=${guide.lang}">Guides</a>
+      <a href="${localePath("/guides", guide.lang)}">Guides</a>
       <span aria-hidden="true">/</span>
       <span aria-current="page">${escapeHtml(guide.category)}</span>
     </nav>
@@ -2108,7 +2108,7 @@ export function renderGuidesOverviewPage(config: AppConfig, lang: Lang): string 
   const origin = config.appOrigin;
   const de = lang === "de";
   const otherLang: Lang = de ? "en" : "de";
-  const canonicalUrl = `${origin}/guides`;
+  const canonicalUrl = `${origin}${localePath("/guides", lang)}`;
   const ogImage = `${origin}/icon-512.png`;
 
   const metaTitle = de
@@ -2191,9 +2191,9 @@ ${renderFaviconHeadLinks()}
 <title>${escapeHtml(metaTitle)}</title>
 <meta name="description" content="${escapeHtml(metaDescription)}">
 <link rel="canonical" href="${escapeHtml(canonicalUrl)}">
-<link rel="alternate" hreflang="de" href="${escapeHtml(`${origin}/guides?lang=de`)}">
-<link rel="alternate" hreflang="en" href="${escapeHtml(`${origin}/guides?lang=en`)}">
-<link rel="alternate" hreflang="x-default" href="${escapeHtml(canonicalUrl)}">
+<link rel="alternate" hreflang="de" href="${escapeHtml(`${origin}/guides`)}">
+<link rel="alternate" hreflang="en" href="${escapeHtml(`${origin}/en/guides`)}">
+<link rel="alternate" hreflang="x-default" href="${escapeHtml(`${origin}/guides`)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ShopCart MCP by wals.pro">
 <meta property="og:locale" content="${de ? "de_DE" : "en_US"}">
@@ -2212,7 +2212,7 @@ ${renderAnalyticsHead(config, { lang, pageType: "guides_index" })}
 </head>
 <body>
 ${renderPromoBar(config, lang)}
-${renderSiteHeader({ lang, switchHref: `/guides?lang=${otherLang}` })}
+${renderSiteHeader({ lang, current: "guides", switchHref: localePath("/guides", otherLang) })}
 
 <main class="guide-main">
   <div class="wrap">
@@ -2285,9 +2285,8 @@ export function createGuidesRouter(config: AppConfig): Router {
     res.status(200).send(GUIDES_CSS);
   });
 
-  router.get("/guides", (req: Request, res: Response) => {
-    const lang = detectLang(req.query.lang, req.headers["accept-language"]);
-    sendGuideHtml(res, renderGuidesOverviewPage(config, lang), guidesCsp);
+  router.get("/guides", (_req: Request, res: Response) => {
+    sendGuideHtml(res, renderGuidesOverviewPage(config, "de"), guidesCsp);
   });
 
   router.get("/en/guides", (_req: Request, res: Response) => {

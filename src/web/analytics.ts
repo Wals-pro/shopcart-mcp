@@ -187,7 +187,7 @@ export function renderAnalyticsHead(
 export function renderConsentBanner(config: AppConfig, lang: Lang): string {
   if (!hasValidGa4Id(config.ga4MeasurementId)) return "";
   const de = lang === "de";
-  const privacyHref = `/privacy?lang=${lang}`;
+  const privacyHref = lang === "en" ? "/en/privacy" : "/privacy";
 
   const title = de ? "Datenschutz & Analyse" : "Privacy & Analytics";
   const bodyText = de

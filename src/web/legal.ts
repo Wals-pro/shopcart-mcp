@@ -2,15 +2,24 @@ import type { AppConfig } from "../config.js";
 import { escapeHtml, type Lang } from "../auth/pages.js";
 import { renderAnalyticsHead, renderConsentBanner } from "./analytics.js";
 import { renderFaviconHeadLinks } from "./brand.js";
-import { SITE_CSS_PATH, SITE_THEME_COLOR, renderSiteFooter, renderSiteHeader } from "./site-chrome.js";
+import { SITE_CSS_PATH, SITE_THEME_COLOR, localePath, renderSiteFooter, renderSiteHeader } from "./site-chrome.js";
 import { getTrademarkDisclaimer } from "./platforms.js";
+
+function renderLegalAlternates(origin: string, lang: Lang, path: string): string {
+  return `<link rel="canonical" href="${escapeHtml(`${origin}${localePath(path, lang)}`)}">
+<link rel="alternate" hreflang="de" href="${escapeHtml(`${origin}${path}`)}">
+<link rel="alternate" hreflang="en" href="${escapeHtml(`${origin}${localePath(path, "en")}`)}">
+<link rel="alternate" hreflang="x-default" href="${escapeHtml(`${origin}${path}`)}">
+`;
+}
 
 function renderLegalShell(
   lang: Lang,
   title: string,
   path: string,
   bodyHtml: string,
-  config?: AppConfig
+  config?: AppConfig,
+  indexable = true
 ): string {
   const de = lang === "de";
   const otherLang = de ? "en" : "de";
@@ -26,13 +35,13 @@ function renderLegalShell(
 <meta name="theme-color" content="${SITE_THEME_COLOR}">
 ${renderFaviconHeadLinks()}
 <title>${escapeHtml(title)} — ShopCart MCP</title>
-<link rel="stylesheet" href="${SITE_CSS_PATH}?v=${version}">
+${indexable && config ? renderLegalAlternates(config.appOrigin, lang, path) : ""}<link rel="stylesheet" href="${SITE_CSS_PATH}?v=${version}">
 <link rel="stylesheet" href="/assets/legal.css?v=${version}">
 ${analyticsHead}
 </head>
 <body>
 <a class="skip-link" href="#main">${de ? "Zum Inhalt springen" : "Skip to content"}</a>
-${renderSiteHeader({ lang, switchHref: `${path}?lang=${otherLang}` })}
+${renderSiteHeader({ lang, switchHref: localePath(path, otherLang) })}
 <div class="wrap">
   <main id="main" class="card">
     ${bodyHtml}
@@ -180,7 +189,7 @@ export function renderTermsPage(config: AppConfig, lang: Lang): string {
 <p>Ausgehende Produkt- und Warenkorb-Links können reine UTM-Herkunftsparameter (<code>utm_source=shopcart.wals.pro</code>) sowie — bei teilnehmenden Partnern oder Produkt-Feeds (z. B. Awin, Impact, Sovrn Commerce, Direktpartner, Amazon PartnerNet) — gekennzeichnete Affiliate-Links (<code>affiliate_disclosure: true</code>) enthalten. Durch qualifizierte Käufe über solche Partner-Links kann Wals Professional Services GmbH eine Provision erhalten; der Kaufpreis für dich bleibt unverändert. Als Amazon-Partner verdient Wals Professional Services GmbH an qualifizierten Verkäufen.</p>
 
 <h2>6. Kontakt</h2>
-<p>Support: <a href="mailto:support@wals.pro">support@wals.pro</a> · <a href="/privacy?lang=de">Datenschutzerklärung</a> · <a href="https://wals.pro/policies/legal-notice" target="_blank" rel="noopener">Impressum</a>.</p>
+<p>Support: <a href="mailto:support@wals.pro">support@wals.pro</a> · <a href="/privacy">Datenschutzerklärung</a> · <a href="https://wals.pro/policies/legal-notice" target="_blank" rel="noopener">Impressum</a>.</p>
 
 <div class="disclaimer">${escapeHtml(getTrademarkDisclaimer("de"))}</div>
 `
@@ -208,7 +217,7 @@ export function renderTermsPage(config: AppConfig, lang: Lang): string {
 <p>Outbound product and cart links may carry non-monetized UTM attribution parameters (<code>utm_source=shopcart.wals.pro</code>) and, for participating merchants or partner product feeds (e.g., Awin, Impact, Sovrn Commerce, direct merchant programs, or Amazon Associates), clearly disclosed affiliate links (<code>affiliate_disclosure: true</code>). Qualifying purchases via partner links may earn Wals Professional Services GmbH a commission at no extra cost to you. As an Amazon Associate, Wals Professional Services GmbH earns from qualifying purchases.</p>
 
 <h2>6. Contact</h2>
-<p>Support: <a href="mailto:support@wals.pro">support@wals.pro</a> · <a href="/privacy?lang=en">Privacy Policy</a> · <a href="https://wals.pro/policies/legal-notice" target="_blank" rel="noopener">Legal Notice</a>.</p>
+<p>Support: <a href="mailto:support@wals.pro">support@wals.pro</a> · <a href="/en/privacy">Privacy Policy</a> · <a href="https://wals.pro/policies/legal-notice" target="_blank" rel="noopener">Legal Notice</a>.</p>
 
 <div class="disclaimer">${escapeHtml(getTrademarkDisclaimer("en"))}</div>
 `;
@@ -222,14 +231,14 @@ export function renderNotFoundPage(lang: Lang, config?: AppConfig): string {
     ? `
 <h1>404 — Seite nicht gefunden</h1>
 <p class="updated">Die angeforderte Seite existiert leider nicht oder wurde verschoben.</p>
-<p><a href="/?lang=de">Zur Startseite</a> · <a href="/guides?lang=de">Zu den Shopping-Guides</a> · <a href="/billing?lang=de">Konto &amp; Billing</a></p>
+<p><a href="/">Zur Startseite</a> · <a href="/guides">Zu den Shopping-Guides</a> · <a href="/billing?lang=de">Konto &amp; Billing</a></p>
 `
     : `
 <h1>404 — Page not found</h1>
 <p class="updated">The requested page does not exist or has been moved.</p>
-<p><a href="/?lang=en">Back to homepage</a> · <a href="/guides?lang=en">Browse Shopping Guides</a> · <a href="/billing?lang=en">Account &amp; Billing</a></p>
+<p><a href="/en">Back to homepage</a> · <a href="/en/guides">Browse Shopping Guides</a> · <a href="/billing?lang=en">Account &amp; Billing</a></p>
 `;
-  return renderLegalShell(lang, de ? "Seite nicht gefunden (404)" : "Page not found (404)", "/", body, config);
+  return renderLegalShell(lang, de ? "Seite nicht gefunden (404)" : "Page not found (404)", "/", body, config, false);
 }
 
 export function renderSecurityTxt(config: AppConfig): string {

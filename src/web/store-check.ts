@@ -222,7 +222,7 @@ ${renderAnalyticsHead(config, { lang, pageType: "store_check", promoActive })}
 <a class="skip-link" href="#check-main">${de ? "Direkt zum Shop-Check" : "Skip to store check"}</a>
 ${promoBarHtml}
 
-${renderSiteHeader({ lang, switchHref: otherPath })}
+${renderSiteHeader({ lang, current: "check", switchHref: otherPath })}
 
 <main id="check-main" class="sc-check-main">
   <section class="sc-check-hero">
