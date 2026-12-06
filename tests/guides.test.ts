@@ -360,4 +360,18 @@ describe("SEO & GEO shopping guide pages (/guides, 11 DE/EN detail routes, sitem
       expect(g.metaDescription.length, `${g.path} metaDescription <= 160`).toBeLessThanOrEqual(160);
     }
   });
+
+  it("shows the guide hub meta line in German on /guides and in English on /en/guides", async () => {
+    const { app } = makeGuidesApp();
+    const metaLine = (html: string) => html.match(/<span class="meta-date">([\s\S]*?)<\/span>/)?.[1] ?? "";
+
+    const de = metaLine((await request(app).get("/guides").expect(200)).text);
+    expect(de).toContain("Nur lesend · Claude");
+    expect(de).toContain("&amp; mehr");
+    expect(de).not.toMatch(/read-only|& more/i);
+
+    const en = metaLine((await request(app).get("/en/guides").expect(200)).text);
+    expect(en).toContain("Read-only · Claude");
+    expect(en).toContain("&amp; more");
+  });
 });
