@@ -1,5 +1,5 @@
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { MemoryStore } from "../src/store/memory.js";
@@ -65,6 +65,19 @@ function extractJsonLdBlocks(html: string): Array<Record<string, unknown>> {
     blocks.push(JSON.parse(raw) as Record<string, unknown>);
   }
   return blocks;
+}
+
+
+// The Black Friday promo window (PROMO_FREE_PRO_UNTIL 2026-12-06) is in the past now; promo-path
+// assertions pin only Date (not timers) inside the window so they stay deterministic.
+async function atPromoTime<T>(fn: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-01T12:00:00+01:00"));
+  try {
+    return await fn();
+  } finally {
+    vi.useRealTimers();
+  }
 }
 
 describe("SEO & GEO shopping guide pages (/guides, 11 DE/EN detail routes, sitemap & CSS)", () => {
@@ -197,7 +210,8 @@ describe("SEO & GEO shopping guide pages (/guides, 11 DE/EN detail routes, sitem
     }
   });
 
-  it("upgrades existing guides to evergreen Question H1s and moves Black Friday promo to optional seasonal note on /en/guides/chatgpt-shopify-cart", async () => {
+  it("upgrades existing guides to evergreen Question H1s and moves Black Friday promo to optional seasonal note on /en/guides/chatgpt-shopify-cart", () =>
+    atPromoTime(async () => {
     const { app: promoApp } = makeGuidesApp({ PROMO_FREE_PRO_UNTIL: "2026-12-06T23:59:59+01:00" });
     const { app: evergreenApp } = makeGuidesApp({ PROMO_FREE_PRO_UNTIL: "2025-01-01T00:00:00Z" });
 
@@ -225,7 +239,7 @@ describe("SEO & GEO shopping guide pages (/guides, 11 DE/EN detail routes, sitem
     expect(extractTagContent(claudeEn.text, "h1")).toBe(
       "Can Claude Build a Shopping Cart? Shop Any Store via MCP (2026)"
     );
-  });
+    }));
 
   it("covers honest Amazon permalink reality and 4-column Shopify MCP comparison tables with all technical PAA", async () => {
     const { app } = makeGuidesApp();

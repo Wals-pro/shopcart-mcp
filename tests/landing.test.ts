@@ -1,5 +1,5 @@
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { MemoryStore } from "../src/store/memory.js";
@@ -31,6 +31,19 @@ function makeLandingApp(extraEnv: Record<string, string> = {}) {
     ...extraEnv
   });
   return { config, app: createApp({ config, store: new MemoryStore() }) };
+}
+
+
+// The Black Friday promo window (PROMO_FREE_PRO_UNTIL 2026-12-06) is in the past now; promo-path
+// assertions pin only Date (not timers) inside the window so they stay deterministic.
+async function atPromoTime<T>(fn: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-01T12:00:00+01:00"));
+  try {
+    return await fn();
+  } finally {
+    vi.useRealTimers();
+  }
 }
 
 describe("Landing page, static assets, CSP & demo video embeds", () => {
@@ -116,7 +129,8 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     expect(billing.text).toContain('class="sh-footer"');
   });
 
-  it("is a B2C shop window: shared 5-item nav, product showcase, example chips, categories, deals, steps, trust; no B2B content in main", async () => {
+  it("is a B2C shop window: shared 5-item nav, product showcase, example chips, categories, deals, steps, trust; no B2B content in main", () =>
+    atPromoTime(async () => {
     const { app } = makeLandingApp();
 
     const de = await request(app).get("/").expect(200);
@@ -221,7 +235,7 @@ describe("Landing page, static assets, CSP & demo video embeds", () => {
     const plain = await request(noPromo).get("/").expect(200);
     expect(plain.text).not.toContain("BLACKFRIDAY");
     expect(plain.text).not.toContain('class="promo-hint"');
-  });
+    }));
 
   it("renders the streamlined 4-tab Connect client switcher (Claude default, ChatGPT, Cursor/CLI, Other MCP) in DE & EN with strict CSP and WAI-ARIA", async () => {
     const { app, config } = makeLandingApp();

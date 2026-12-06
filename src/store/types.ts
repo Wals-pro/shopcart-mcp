@@ -1,5 +1,82 @@
 export type UserPlan = "free" | "pro";
 export type UserStatus = "active" | "trialing" | "past_due" | "canceled";
+
+export const USER_STATUSES: readonly UserStatus[] = ["active", "trialing", "past_due", "canceled"];
+
+/**
+ * SC1 billing state table (docs/state-machines/sc1-billing-entitlement.md).
+ *
+ * `plan` is the booked Stripe tier, `status` mirrors the Stripe subscription status. Neither is
+ * an entitlement on its own: access is derived exclusively by `getEffectiveEntitlement`
+ * (src/billing/quota.ts). Grace end is evaluated lazily from `currentPeriodEnd`; nothing is
+ * written when grace ends, so `pro + past_due + expired currentPeriodEnd` is the one canonical
+ * stored form of "dunning, grace over" (entitlement: free).
+ *
+ * Legal stored combinations (status -> allowed plans). Everything else is illegal and is
+ * normalized fail-closed to `free + canceled`.
+ */
+export const LEGAL_BILLING_STATES: Readonly<Record<UserStatus, readonly UserPlan[]>> = {
+  // free+active: never subscribed (default for new users); pro+active: paid
+  active: ["free", "pro"],
+  trialing: ["pro"],
+  // pro+past_due: dunning (grace until currentPeriodEnd);
+  // free+past_due: first payment of a delayed-payment checkout failed (never had Pro)
+  past_due: ["free", "pro"],
+  canceled: ["free"]
+};
+
+export function isUserStatus(value: unknown): value is UserStatus {
+  return typeof value === "string" && (USER_STATUSES as readonly string[]).includes(value);
+}
+
+export function isLegalBillingState(plan: UserPlan, status: UserStatus): boolean {
+  return LEGAL_BILLING_STATES[status]?.includes(plan) ?? false;
+}
+
+/**
+ * Fail-closed normalization of a stored (plan, status) pair. Unknown status strings and illegal
+ * combinations (e.g. pro+canceled, free+trialing) become free+canceled so they can never grant Pro.
+ * A missing status field keeps the historical default `active` (all write paths set a status;
+ * entitlement for free+active is free).
+ */
+export function normalizeBillingState(
+  rawPlan: unknown,
+  rawStatus: unknown
+): { plan: UserPlan; status: UserStatus } {
+  const plan: UserPlan = rawPlan === "pro" ? "pro" : "free";
+  const status: UserStatus | null =
+    rawStatus === undefined || rawStatus === null ? "active" : isUserStatus(rawStatus) ? rawStatus : null;
+  if (status === null || !isLegalBillingState(plan, status)) {
+    return { plan: "free", status: "canceled" };
+  }
+  return { plan, status };
+}
+
+/**
+ * Stripe subscription.status -> stored (plan, status). Deterministic: independent of the
+ * current time, so replaying the same event always yields the same stored state. Whether a
+ * past_due subscription still grants Pro (grace) is decided only by the entitlement.
+ * Every Stripe status not listed (incomplete, incomplete_expired, unpaid, paused, canceled,
+ * unknown future values) maps fail-closed to free+canceled.
+ */
+export const STRIPE_SUBSCRIPTION_STATUS_MAP: Readonly<
+  Record<string, { plan: UserPlan; status: UserStatus }>
+> = {
+  active: { plan: "pro", status: "active" },
+  trialing: { plan: "pro", status: "trialing" },
+  past_due: { plan: "pro", status: "past_due" }
+};
+
+export function mapStripeSubscriptionStatus(stripeStatus: string): {
+  plan: UserPlan;
+  status: UserStatus;
+} {
+  const mapped = Object.prototype.hasOwnProperty.call(STRIPE_SUBSCRIPTION_STATUS_MAP, stripeStatus)
+    ? STRIPE_SUBSCRIPTION_STATUS_MAP[stripeStatus]
+    : undefined;
+  return mapped ? { ...mapped } : { plan: "free", status: "canceled" };
+}
+
 export type ClientAuthMethod = "none" | "client_secret_post" | "client_secret_basic";
 
 export interface UserRecord {
@@ -55,12 +132,8 @@ export function normalizeDeletedStripeSubscriptionIds(raw: unknown): string[] {
   return out.slice(-MAX_DELETED_STRIPE_SUBSCRIPTION_IDS);
 }
 
-/**
- * Pure transactional state transition for Stripe webhook updates.
- * Shared between MemoryStore and FirestoreStore so both enforce identical
- * tombstone, monotonic watermark, and same-second tie-breaker invariants.
- */
-export function computeStripeWebhookUserTransition(
+/** Raw transition without the legal-target-state guard; use computeStripeWebhookUserTransition. */
+function computeRawStripeWebhookUserTransition(
   existing: UserRecord,
   params: StripeWebhookUpdateParams
 ): {
@@ -211,6 +284,70 @@ export function computeStripeWebhookUserTransition(
       };
     }
   }
+}
+
+/**
+ * Pure transactional state transition for Stripe webhook updates.
+ * Shared between MemoryStore and FirestoreStore so both enforce identical
+ * tombstone, monotonic watermark, same-second tie-breaker and legal-target-state invariants.
+ *
+ * Fail-closed guard: if a transition would ever produce an illegal (plan, status) pair
+ * (see LEGAL_BILLING_STATES), the target is normalized to free+canceled instead of being
+ * written as-is. Rejecting the event outright would keep a possibly stale Pro state.
+ */
+export function computeStripeWebhookUserTransition(
+  existing: UserRecord,
+  params: StripeWebhookUpdateParams
+): {
+  result: StripeWebhookUpdateResult;
+  patch: Partial<Omit<UserRecord, "id" | "email" | "createdAt">> | null;
+} {
+  const out = computeRawStripeWebhookUserTransition(existing, params);
+  if (!out.patch || (out.patch.plan === undefined && out.patch.status === undefined)) {
+    return out;
+  }
+  const targetPlan = out.patch.plan ?? existing.plan;
+  const targetStatus = out.patch.status ?? existing.status;
+  if (isUserStatus(targetStatus) && isLegalBillingState(targetPlan, targetStatus)) {
+    return out;
+  }
+  return {
+    result: { applied: true, reason: "normalized_illegal_target_state" },
+    patch: { ...out.patch, plan: "free", status: "canceled" }
+  };
+}
+
+/**
+ * SC2 Stripe webhook idempotency (docs/state-machines/sc2-stripe-webhook-idempotency.md).
+ * stripe_events/{eventId}: absent -> processing (lease) -> done; processing -> absent on a
+ * processing error (release). A processing claim whose lease expired (instance crashed after
+ * claiming) may be taken over by a Stripe retry instead of being acknowledged as duplicate
+ * forever. Documents without a `state` field were written by the pre-lease code and are
+ * treated as done.
+ */
+export const STRIPE_EVENT_LEASE_MS = 10 * 60 * 1000;
+export const STRIPE_EVENT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+export type StripeEventClaimDecision = "claim" | "duplicate" | "takeover";
+
+function toMillis(value: unknown): number | null {
+  if (value instanceof Date) return value.getTime();
+  if (value && typeof (value as { toMillis?: unknown }).toMillis === "function") {
+    const ms = (value as { toMillis: () => number }).toMillis();
+    return Number.isFinite(ms) ? ms : null;
+  }
+  return null;
+}
+
+export function decideStripeEventClaim(
+  existing: Record<string, unknown> | undefined,
+  now: Date
+): StripeEventClaimDecision {
+  if (!existing) return "claim";
+  if (existing.state !== "processing") return "duplicate";
+  const leaseUntil = toMillis(existing.leaseUntil);
+  if (leaseUntil !== null && leaseUntil > now.getTime()) return "duplicate";
+  return "takeover";
 }
 
 export interface OAuthClientRecord {
@@ -376,7 +513,11 @@ export interface StorageBackend {
   ): Promise<{ allowed: boolean; used: number }>;
 
   // Stripe Webhook Idempotency & Transactional Entitlement Updates
-  claimStripeEvent(eventId: string, type: string): Promise<boolean>;
+  /** true = this delivery owns processing; false = duplicate (done, or processing under a live lease). */
+  claimStripeEvent(eventId: string, type: string, now?: Date): Promise<boolean>;
+  /** Marks a claimed event as processed (state done). */
+  completeStripeEvent(eventId: string, now?: Date): Promise<void>;
+  /** Drops the claim after a processing error so Stripe's retry can process the event. */
   releaseStripeEvent(eventId: string): Promise<void>;
   applyStripeWebhookUpdate(
     userId: string,

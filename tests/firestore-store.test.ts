@@ -399,6 +399,51 @@ describe("FirestoreStore security hardening", () => {
     expect(await store.claimStripeEvent("evt_123", "customer.subscription.deleted")).toBe(true);
   });
 
+  it("claimStripeEvent uses a processing lease: duplicate while live or done, takeover after a crash, legacy claims stay done", async () => {
+    const db = new FakeFirestore();
+    const store = new FirestoreStore("test-project", db as unknown as Firestore);
+    const t0 = new Date("2026-12-07T12:00:00Z");
+    const leaseMs = 10 * 60 * 1000;
+
+    expect(await store.claimStripeEvent("evt_lease", "invoice.payment_failed", t0)).toBe(true);
+    const doc = db.collections.get("stripe_events")!.get("evt_lease")!;
+    expect(doc.state).toBe("processing");
+    expect((doc.leaseUntil as Timestamp).toMillis()).toBe(t0.getTime() + leaseMs);
+    expect((doc.expiresAt as Timestamp).toMillis()).toBe(t0.getTime() + 30 * 24 * 3600 * 1000);
+
+    // concurrent delivery while the first is still processing
+    expect(await store.claimStripeEvent("evt_lease", "invoice.payment_failed", new Date(t0.getTime() + leaseMs - 1))).toBe(false);
+    // crash: lease expired -> a Stripe retry may take over
+    expect(await store.claimStripeEvent("evt_lease", "invoice.payment_failed", new Date(t0.getTime() + leaseMs))).toBe(true);
+    await store.completeStripeEvent("evt_lease");
+    expect(db.collections.get("stripe_events")!.get("evt_lease")!.state).toBe("done");
+    expect(await store.claimStripeEvent("evt_lease", "invoice.payment_failed", new Date(t0.getTime() + 100 * leaseMs))).toBe(false);
+
+    // documents written by the pre-lease code (no state) are treated as processed
+    db.ensureCollection("stripe_events").set("evt_legacy", { type: "x", processedAt: Timestamp.fromDate(t0) });
+    expect(await store.claimStripeEvent("evt_legacy", "x", new Date(t0.getTime() + 100 * leaseMs))).toBe(false);
+
+    // completing a missing claim is a no-op; unsafe IDs are rejected
+    await store.completeStripeEvent("evt_missing");
+    await expect(store.claimStripeEvent("a/b", "x")).rejects.toThrow("Invalid Stripe event ID");
+  });
+
+  it("maps stored billing state fail-closed: unknown status or illegal plan/status pairs never grant Pro", async () => {
+    const db = new FakeFirestore();
+    const store = new FirestoreStore("test-project", db as unknown as Firestore);
+    const users = db.ensureCollection("users");
+    const base = { email: "x@example.de", createdAt: Timestamp.now(), updatedAt: Timestamp.now() };
+    users.set("u_unknown", { ...base, plan: "pro", status: "unpaid" });
+    users.set("u_illegal", { ...base, plan: "pro", status: "canceled", currentPeriodEnd: Timestamp.fromMillis(Date.now() + 86400000) });
+    users.set("u_missing", { ...base, plan: "free" });
+    users.set("u_grace", { ...base, plan: "pro", status: "past_due" });
+
+    expect(await store.getUserById("u_unknown")).toMatchObject({ plan: "free", status: "canceled" });
+    expect(await store.getUserById("u_illegal")).toMatchObject({ plan: "free", status: "canceled" });
+    expect(await store.getUserById("u_missing")).toMatchObject({ plan: "free", status: "active" });
+    expect(await store.getUserById("u_grace")).toMatchObject({ plan: "pro", status: "past_due" });
+  });
+
   it("applyStripeWebhookUpdate executes transactionally with tombstone and monotonic watermark protection", async () => {
     const db = new FakeFirestore();
     const store = new FirestoreStore("test-project", db as unknown as Firestore);
