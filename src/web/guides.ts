@@ -2221,7 +2221,7 @@ ${renderSiteHeader({ lang, current: "guides", switchHref: localePath("/guides", 
         <span class="kicker">${de ? "DE & EN Ratgeber-Übersicht" : "EN & DE Guide Hub"}</span>
         <span class="meta-date">${
           de
-            ? "Read-only · Claude, ChatGPT &amp; Google Gemini · Shopify, WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2 &amp; mehr"
+            ? "Nur lesend · Claude, ChatGPT &amp; Google Gemini · Shopify, WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2 &amp; mehr"
             : "Read-only · Claude, ChatGPT &amp; Google Gemini · Shopify, WooCommerce, BigCommerce, Amazon, Shopware 6, Magento 2 &amp; more"
         }</span>
       </div>
