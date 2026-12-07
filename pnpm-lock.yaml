@@ -19,16 +19,16 @@ importers:
         version: 5.3.0
       nodemailer:
         specifier: ^10.6.1
-        version: 10.6.1
+        version: 10.6.3
       stripe:
         specifier: ^23.2.0
         version: 23.2.0(@types/node@22.20.5)
       tldts:
-        specifier: 7.5.3
-        version: 7.5.3
+        specifier: 7.6.4
+        version: 7.6.4
       undici:
         specifier: ^8.13.1
-        version: 8.13.1
+        version: 8.14.0
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1081,8 +1081,8 @@ packages:
     resolution: {integrity: sha512-dRB78srN/l6gqWulah9SrxeYnxeddIG30+GOqK/9OlLVyLg3HPnr6SqOWTWOXKRwC2eGYCkZ59NNuSgvSrpgOA==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
-  nodemailer@10.6.1:
-    resolution: {integrity: sha512-d7kfFfS/tR4Aca+SBvRaQ+MXKNv7d2JiRe5TxaRcFT/kYMh4GGPnW9aKksTIEvyEbA7d/7HYWE4YPDEHxzJj/g==}
+  nodemailer@10.6.3:
+    resolution: {integrity: sha512-Dv3Q5hYfKOhVzrs6NeJDJm29wurE9pgoVLu7u/o7yvyRQxh1TFTVMPmBtgAZA7SS3SP2nC3RcwMf7vgxlyc21g==}
     engines: {node: '>=20.0.0'}
 
   object-assign@4.1.1:
@@ -1281,8 +1281,8 @@ packages:
   tldts-core@7.6.4:
     resolution: {integrity: sha512-QywQ9lgQyZMuc3NVlqmuxHOhlwirSdvgD/vDLvX8dZYcYgy1cdri5rY/TXDHcF4J3VBSdJLcJNIJI6zGJ7jE+w==}
 
-  tldts@7.5.3:
-    resolution: {integrity: sha512-Gt09nFFdNq5+Gm7qubL33O+g1UZ6lAlV3QXUTbXpqYWS+OI58IqzuxUrwk/D6S6jLNvEZrHaBtXIGMh1mW1poA==}
+  tldts@7.6.4:
+    resolution: {integrity: sha512-wp+ZdvQyov404xynNcjbXoJyeGM28W/aCwMmry/rJ+Y0SsObukJYkWwuxWGbNpIjeqMaEbNUtXPNtPPfI5cTFA==}
     hasBin: true
 
   toidentifier@1.0.1:
@@ -1306,8 +1306,8 @@ packages:
   undici-types@6.21.0:
     resolution: {integrity: sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ==}
 
-  undici@8.13.1:
-    resolution: {integrity: sha512-Kt7EaPjh0s93lJH/PmW3d5rhkcpUa6fS3jqZ7+YGxNd9L7Xy/i827xe4C2uhhq+pJebM4tQOl5AgHmW11G5Skg==}
+  undici@8.14.0:
+    resolution: {integrity: sha512-MqM6wqORYo0jb1WFUwFKZTFWFz6VeBMPj9op5Hq+RvlrQjISQCyLEfx5+/iqOLWC/LL1HliJ5t0NP1BgYpXeVQ==}
     engines: {node: '>=22.19.0'}
 
   unpipe@1.0.0:
@@ -2323,7 +2323,7 @@ snapshots:
       fetch-blob: 3.2.0
       formdata-polyfill: 4.0.10
 
-  nodemailer@10.6.1: {}
+  nodemailer@10.6.3: {}
 
   object-assign@4.1.1: {}
 
@@ -2576,7 +2576,7 @@ snapshots:
 
   tldts-core@7.6.4: {}
 
-  tldts@7.5.3:
+  tldts@7.6.4:
     dependencies:
       tldts-core: 7.6.4
 
@@ -2619,7 +2619,7 @@ snapshots:
 
   undici-types@6.21.0: {}
 
-  undici@8.13.1: {}
+  undici@8.14.0: {}
 
   unpipe@1.0.0: {}
 
