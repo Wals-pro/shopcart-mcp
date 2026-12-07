@@ -13,6 +13,7 @@ import {
 } from "../src/billing/stripe.js";
 import { createCsrfPair, hashPassword, sha256Hex } from "../src/auth/crypto.js";
 import { MemoryStore } from "../src/store/memory.js";
+import { getEffectiveEntitlement } from "../src/billing/quota.js";
 import type { UserRecord } from "../src/store/types.js";
 
 function makeUser(overrides: Partial<UserRecord> = {}): UserRecord {
@@ -713,7 +714,8 @@ describe("Stripe checkout polish (locale + allow_promotion_codes)", () => {
     expect(u.plan).toBe("pro");
     expect(u.status).toBe("past_due");
 
-    // 3c. past_due with expired period end (basil+ -> downgraded to free)
+    // 3c. past_due with expired period end (basil+): stored form stays pro+past_due (deterministic
+    // mapping, SC1); the entitlement is free because grace (currentPeriodEnd) is over.
     const subExpired = sign({
       id: "evt_sub_pastdue_expired_basil",
       object: "event",
@@ -738,9 +740,10 @@ describe("Stripe checkout polish (locale + allow_promotion_codes)", () => {
       .send(subExpired.payload)
       .expect(200);
     u = (await store.getUserById(user.id))!;
-    expect(u.plan).toBe("free");
+    expect(u.plan).toBe("pro");
     expect(u.status).toBe("past_due");
     expect(u.currentPeriodEnd?.getTime()).toBe(pastSec * 1000);
+    expect(getEffectiveEntitlement(u, config, new Date(pastSec * 1000 + 1000)).isPaidPro).toBe(false);
 
     // 4. Legacy pre-basil customer.subscription.updated (top-level current_period_end)
     const subLegacy = sign({

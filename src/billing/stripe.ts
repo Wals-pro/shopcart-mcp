@@ -1,6 +1,7 @@
 import Stripe from "stripe";
 import type { AppConfig } from "../config.js";
-import type { StorageBackend, UserPlan, UserRecord, UserStatus } from "../store/types.js";
+import { mapStripeSubscriptionStatus } from "../store/types.js";
+import type { StorageBackend, UserRecord } from "../store/types.js";
 
 const MIN_STRIPE_TRIAL_LEAD_MS = 48 * 3600 * 1000;
 
@@ -145,20 +146,6 @@ export function extractSubscriptionPeriodEnd(sub: Stripe.Subscription): Date | n
   }
 
   return null;
-}
-
-function mapStripeSubscriptionState(
-  subStatus: string,
-  periodEnd: Date | null,
-  now = new Date()
-): { plan: UserPlan; status: UserStatus } {
-  if (subStatus === "active") return { plan: "pro", status: "active" };
-  if (subStatus === "trialing") return { plan: "pro", status: "trialing" };
-  if (subStatus === "past_due") {
-    const inGrace = periodEnd !== null && periodEnd.getTime() > now.getTime();
-    return { plan: inGrace ? "pro" : "free", status: "past_due" };
-  }
-  return { plan: "free", status: "canceled" };
 }
 
 export class StripeWebhookSignatureError extends Error {
@@ -311,7 +298,7 @@ export async function processStripeWebhook(
 
         if (user) {
           const periodEnd = extractSubscriptionPeriodEnd(sub);
-          const mapped = mapStripeSubscriptionState(sub.status, periodEnd);
+          const mapped = mapStripeSubscriptionStatus(sub.status);
           await store.applyStripeWebhookUpdate(user.id, {
             eventCreated,
             kind: "subscription_update",
@@ -364,6 +351,11 @@ export async function processStripeWebhook(
     await store.releaseStripeEvent(event.id).catch(() => undefined);
     throw err;
   }
+
+  // Best effort: if marking done fails, the claim stays "processing" until its lease expires and a
+  // Stripe retry re-applies the event. Re-applying is safe (watermark + tombstones make every
+  // transition idempotent), so this must not turn a successful delivery into a 500.
+  await store.completeStripeEvent(event.id).catch(() => undefined);
 
   return { received: true, type: event.type };
 }

@@ -1,5 +1,5 @@
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { sha256Base64Url, sha256Hex } from "../src/auth/crypto.js";
 import {
@@ -77,6 +77,19 @@ async function startOAuthFlow(app: ReturnType<typeof createApp>, lang: "de" | "e
   const cookies = extractCookies(authGet.headers["set-cookie"]);
 
   return { clientId, verifier, challenge, redirectUri, csrf, cookies, html: authGet.text };
+}
+
+
+// The Black Friday promo window (PROMO_FREE_PRO_UNTIL 2026-12-06) is in the past now; promo-path
+// assertions pin only Date (not timers) inside the window so they stay deterministic.
+async function atPromoTime<T>(fn: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-01T12:00:00+01:00"));
+  try {
+    return await fn();
+  } finally {
+    vi.useRealTimers();
+  }
 }
 
 describe("Passwordless Email OTP + Magic Link Authentication", () => {
@@ -237,7 +250,8 @@ describe("Passwordless Email OTP + Magic Link Authentication", () => {
     await request(app).get(magicPath).set("Cookie", cookiesWithBind).expect(410);
   });
 
-  it("completes /billing/login via both 6-digit OTP and 1-click Magic Link", async () => {
+  it("completes /billing/login via both 6-digit OTP and 1-click Magic Link", () =>
+    atPromoTime(async () => {
     const { app, emailSender, store } = makeOtpTestApp();
 
     // Flow A: /billing/login -> 6-digit OTP -> /billing
@@ -301,7 +315,7 @@ describe("Passwordless Email OTP + Magic Link Authentication", () => {
 
     const user = await store.getUserByEmail("billing-magic@example.com");
     expect(user?.id).toBe(sha256Hex("billing-magic@example.com"));
-  });
+    }));
 
   it("locks challenge after 5 failed OTP attempts so even the correct code and magic link fail", async () => {
     const { otpService, emailSender } = makeOtpTestApp();

@@ -1,6 +1,8 @@
 import { timingSafeEqualStr } from "../auth/crypto.js";
 import {
   computeStripeWebhookUserTransition,
+  decideStripeEventClaim,
+  STRIPE_EVENT_LEASE_MS,
   normalizeDeletedStripeSubscriptionIds,
   type EmailAuthChallengeRecord,
   type EmailChallengeVerifyResult,
@@ -25,7 +27,7 @@ export class MemoryStore implements StorageBackend {
   private readonly sessions = new Map<string, WebSessionRecord>();
   private readonly emailChallenges = new Map<string, EmailAuthChallengeRecord>();
   private readonly usage = new Map<string, number>();
-  private readonly stripeEvents = new Set<string>();
+  private readonly stripeEvents = new Map<string, Record<string, unknown>>();
 
   async ping(): Promise<boolean> {
     return true;
@@ -325,10 +327,19 @@ export class MemoryStore implements StorageBackend {
     return { allowed: true, used: next };
   }
 
-  async claimStripeEvent(eventId: string, _type: string): Promise<boolean> {
-    if (this.stripeEvents.has(eventId)) return false;
-    this.stripeEvents.add(eventId);
+  async claimStripeEvent(eventId: string, _type: string, now = new Date()): Promise<boolean> {
+    const decision = decideStripeEventClaim(this.stripeEvents.get(eventId), now);
+    if (decision === "duplicate") return false;
+    this.stripeEvents.set(eventId, {
+      state: "processing",
+      leaseUntil: new Date(now.getTime() + STRIPE_EVENT_LEASE_MS)
+    });
     return true;
+  }
+
+  async completeStripeEvent(eventId: string, _now = new Date()): Promise<void> {
+    const rec = this.stripeEvents.get(eventId);
+    if (rec) rec.state = "done";
   }
 
   async releaseStripeEvent(eventId: string): Promise<void> {

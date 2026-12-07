@@ -2,6 +2,10 @@ import { Firestore, Timestamp } from "@google-cloud/firestore";
 import { sha256Hex, timingSafeEqualStr } from "../auth/crypto.js";
 import {
   computeStripeWebhookUserTransition,
+  decideStripeEventClaim,
+  STRIPE_EVENT_LEASE_MS,
+  STRIPE_EVENT_RETENTION_MS,
+  normalizeBillingState,
   normalizeDeletedStripeSubscriptionIds,
   type EmailAuthChallengeRecord,
   type EmailChallengeVerifyResult,
@@ -19,7 +23,6 @@ import {
 } from "./types.js";
 
 const GRPC_NOT_FOUND = 5;
-const GRPC_ALREADY_EXISTS = 6;
 const FAMILY_REVOCATION_TTL_MS = 95 * 24 * 3600 * 1000;
 const MAX_BATCH_WRITES = 400;
 
@@ -94,11 +97,7 @@ export class FirestoreStore implements StorageBackend {
       email: String(data.email),
       passwordHash: typeof data.passwordHash === "string" ? data.passwordHash : "",
       passwordSalt: typeof data.passwordSalt === "string" ? data.passwordSalt : "",
-      plan: data.plan === "pro" ? "pro" : "free",
-      status:
-        data.status === "trialing" || data.status === "past_due" || data.status === "canceled"
-          ? data.status
-          : "active",
+      ...normalizeBillingState(data.plan, data.status),
       stripeCustomerId: typeof data.stripeCustomerId === "string" ? data.stripeCustomerId : null,
       stripeSubscriptionId:
         typeof data.stripeSubscriptionId === "string" ? data.stripeSubscriptionId : null,
@@ -706,27 +705,39 @@ export class FirestoreStore implements StorageBackend {
     });
   }
 
-  async claimStripeEvent(eventId: string, type: string): Promise<boolean> {
+  async claimStripeEvent(eventId: string, type: string, now = new Date()): Promise<boolean> {
     if (!isSafeFirestoreDocId(eventId)) {
       throw new Error("Invalid Stripe event ID");
     }
+    const ref = this.db.collection("stripe_events").doc(eventId);
+    return this.db.runTransaction(async (tx) => {
+      const snap = await tx.get(ref);
+      const decision = decideStripeEventClaim(snap.exists ? snap.data() : undefined, now);
+      if (decision === "duplicate") {
+        return false;
+      }
+      tx.set(ref, {
+        type,
+        state: "processing",
+        processedAt: Timestamp.fromDate(now),
+        leaseUntil: Timestamp.fromDate(new Date(now.getTime() + STRIPE_EVENT_LEASE_MS)),
+        expiresAt: Timestamp.fromDate(new Date(now.getTime() + STRIPE_EVENT_RETENTION_MS))
+      });
+      return true;
+    });
+  }
+
+  async completeStripeEvent(eventId: string, now = new Date()): Promise<void> {
+    if (!isSafeFirestoreDocId(eventId)) return;
     try {
-      const now = new Date();
-      const expiresAt = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
       await this.db
         .collection("stripe_events")
         .doc(eventId)
-        .create({
-          type,
-          processedAt: Timestamp.fromDate(now),
-          expiresAt: Timestamp.fromDate(expiresAt)
-        });
-      return true;
+        .update({ state: "done", completedAt: Timestamp.fromDate(now) });
     } catch (err) {
-      if (isGrpcErrorCode(err, GRPC_ALREADY_EXISTS)) {
-        return false;
+      if (!isGrpcErrorCode(err, GRPC_NOT_FOUND)) {
+        throw err;
       }
-      throw err;
     }
   }
 

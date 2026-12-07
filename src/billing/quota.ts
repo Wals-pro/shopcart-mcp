@@ -18,6 +18,25 @@ export function isPromoFreeProActive(config: AppConfig, now = new Date()): boole
   return now.getTime() <= config.promoFreeProUntil.getTime();
 }
 
+/**
+ * SC1 entitlement table (docs/state-machines/sc1-billing-entitlement.md), fail-closed:
+ * - pro + active | trialing            -> paid Pro
+ * - pro + past_due + currentPeriodEnd > now -> paid Pro (grace)
+ * - everything else                      -> not paid (free, or pro_promo while the promo runs)
+ * Grace applies only to past_due; it is evaluated lazily, nothing is written at grace end.
+ */
+export function isPaidProBillingState(
+  user: Pick<UserRecord, "plan" | "status" | "currentPeriodEnd">,
+  now = new Date()
+): boolean {
+  if (user.plan !== "pro") return false;
+  if (user.status === "active" || user.status === "trialing") return true;
+  if (user.status === "past_due") {
+    return user.currentPeriodEnd !== null && user.currentPeriodEnd.getTime() > now.getTime();
+  }
+  return false;
+}
+
 export interface EffectiveEntitlement {
   effectivePlan: "pro" | "pro_promo" | "free";
   dailyLimit: number;
@@ -31,11 +50,7 @@ export function getEffectiveEntitlement(
   now = new Date()
 ): EffectiveEntitlement {
   const promoActive = isPromoFreeProActive(config, now);
-  const inGrace =
-    user.currentPeriodEnd !== null && user.currentPeriodEnd.getTime() > now.getTime();
-  const isPaidPro =
-    user.plan === "pro" &&
-    (user.status === "active" || user.status === "trialing" || inGrace);
+  const isPaidPro = isPaidProBillingState(user, now);
 
   if (isPaidPro) {
     return {
