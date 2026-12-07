@@ -210,7 +210,7 @@ describe("SEO & GEO shopping guide pages (/guides, 11 DE/EN detail routes, sitem
     }
   });
 
-  it("upgrades existing guides to evergreen Question H1s and moves Black Friday promo to optional seasonal note on /en/guides/chatgpt-shopify-cart", () =>
+  it("upgrades existing guides to evergreen Question H1s without the expired Black Friday seasonal note on /en/guides/chatgpt-shopify-cart", () =>
     atPromoTime(async () => {
     const { app: promoApp } = makeGuidesApp({ PROMO_FREE_PRO_UNTIL: "2026-12-06T23:59:59+01:00" });
     const { app: evergreenApp } = makeGuidesApp({ PROMO_FREE_PRO_UNTIL: "2025-01-01T00:00:00Z" });
@@ -220,7 +220,9 @@ describe("SEO & GEO shopping guide pages (/guides, 11 DE/EN detail routes, sitem
       "Can ChatGPT Create a Shopping Cart? Yes — via Open MCP (2026 Guide)"
     );
     expect(extractTagContent(chatgptEnPromo.text, "title").toLowerCase()).not.toContain("black friday");
-    expect(chatgptEnPromo.text).toContain('class="seasonal-note"');
+    // Die Black-Friday-Aktion ist am 06.12.2026 abgelaufen; kein Guide trägt mehr eine Seasonal Note.
+    expect(chatgptEnPromo.text).not.toContain('class="seasonal-note"');
+    expect(chatgptEnPromo.text).not.toContain("December 6, 2026");
 
     const chatgptEnPostPromo = await request(evergreenApp).get("/en/guides/chatgpt-shopify-cart").expect(200);
     expect(chatgptEnPostPromo.text).not.toContain('class="seasonal-note"');

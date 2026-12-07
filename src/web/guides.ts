@@ -503,8 +503,8 @@ const CORE_GUIDES: readonly GuideDefinition[] = [
         text: "Egal ob Wichtelgeschenk unter 30 € oder Premium-Adventskalender unter 100 € — per max_price bleibt jede Empfehlung exakt im Rahmen."
       },
       {
-        lead: "Black-Friday-Launch-Vorteil bis 06.12.2026.",
-        text: "Alle angemeldeten Konten erhalten während der Launch-Aktion automatisch 500 kostenlose Tool-Abfragen pro Tag für ausgiebige Geschenke-Sessions."
+        lead: "Dauerhaft kostenlos starten.",
+        text: "Im gehosteten Free-Tarif sind 20 Tool-Abfragen pro Tag dauerhaft kostenlos; für ausgiebige Geschenke-Sessions bietet Pro 500 Abfragen pro Tag für 9 €/Monat."
       }
     ],
     primaryAssistant: "claude",
@@ -590,12 +590,12 @@ const CORE_GUIDES: readonly GuideDefinition[] = [
           "Fazit: Du profitierst von schnellem KI-Vergleich, behältst aber volle Transparenz bei Endpreis, Lieferzeit und Bezahlung."
       },
       {
-        heading: "Black-Friday-Aktion: 500 kostenlose Abfragen pro Tag bis 06.12.2026",
+        heading: "Tarife: 20 Abfragen pro Tag dauerhaft kostenlos, Pro mit 500 pro Tag",
         paragraphs: [
-          "Während der Black-Friday-Launch-Aktion bis einschließlich 06.12.2026 schaltet ShopCart MCP für alle angemeldeten gehosteten Konten automatisch das volle Pro-Kontingent mit 500 Tool-Abfragen pro Tag kostenlos frei — ideal für ausführliche Adventskalender- und Weihnachts-Recherchen. Danach bleibt der Free-Tarif mit 20 Abfragen pro Tag dauerhaft kostenlos (Pro optional 9 €/Monat, monatlich kündbar)."
+          "Im gehosteten Free-Tarif stehen allen angemeldeten Konten 20 Tool-Abfragen pro Tag dauerhaft kostenlos zur Verfügung. Für ausführliche Adventskalender- und Weihnachts-Recherchen bietet der Pro-Tarif 500 Tool-Abfragen pro Tag für 9 €/Monat, monatlich kündbar. Lokal über npx -y shopcart-mcp (MIT-Lizenz) ist die Nutzung unbegrenzt kostenlos."
         ],
         takeaway:
-          "Fazit: Perfektes Timing für Black Week und Weihnachtseinkäufe — kostenlos testen, ohne Kreditkarte und jederzeit read-only."
+          "Fazit: Kostenlos testen, ohne Kreditkarte und jederzeit read-only — Pro nur, wenn du mehr Abfragen brauchst."
       }
     ],
     howToName: "Adventskalender und Black-Friday-Geschenke mit KI finden",
@@ -644,9 +644,9 @@ const CORE_GUIDES: readonly GuideDefinition[] = [
           "Nein. ShopCart MCP arbeitet strikt lesend. Du öffnest den geprüften Warenkorb-Link selbst im Browser, kontrollierst Versandkosten sowie Liefertermin und bezahlst wie gewohnt beim Händler."
       },
       {
-        question: "Wie viele Suchen kann ich während der Black Week kostenlos durchführen?",
+        question: "Wie viele Suchen kann ich kostenlos durchführen?",
         answer:
-          "Während der Black-Friday-Launch-Aktion bis zum 06.12.2026 stehen allen angemeldeten Konten automatisch 500 Tool-Abfragen pro Tag gratis zur Verfügung. Danach bleiben 20 Abfragen pro Tag im Free-Tarif dauerhaft kostenlos."
+          "Im gehosteten Free-Tarif sind 20 Abfragen pro Tag dauerhaft kostenlos. Der Pro-Tarif bietet 500 Abfragen pro Tag für 9 €/Monat. Lokal über npx -y shopcart-mcp (MIT-Lizenz) ist die Nutzung unbegrenzt kostenlos."
       }
     ],
     hreflang: {
@@ -893,10 +893,6 @@ const CORE_GUIDES: readonly GuideDefinition[] = [
     tldrLabel: "Direct Answer:",
     tldrText:
       "Yes — ChatGPT can create a real, verified shopping cart in 2026 using the open Model Context Protocol (MCP). Even after OpenAI scaled back standalone Instant Checkout, connecting ShopCart MCP (https://shopcart.wals.pro/mcp) lets ChatGPT check live stock, sizes, and prices on public Shopify, WooCommerce, BigCommerce, Shopware 6, and Magento 2 stores — plus official Amazon multi-item cart links — and return a strictly read-only cart link or verified product links.",
-    seasonalNote: {
-      label: "Seasonal Note (Black Friday Launch):",
-      text: "Through December 6, 2026, every signed-in hosted ShopCart MCP account automatically receives 500 free tool calls/day for holiday gift and sale shopping — no credit card required."
-    },
     intro:
       "Most web results still claim ChatGPT can only draft text grocery lists or shop through one US-only delivery app. In 2026, ChatGPT supports custom OAuth 2.1 MCP connectors — letting your assistant check live inventory and hand you a ready-to-open shopping cart for public Shopify brands in seconds, plus verified links on other store platforms.",
     takeawaysHeading: "Key Takeaways",
