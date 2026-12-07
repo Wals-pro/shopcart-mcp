@@ -45,11 +45,12 @@
     "dev:server": "tsx src/server.ts",
     "prepublishOnly": "npm run build",
     "qa:agentic": "tsx qa/agentic/cli.ts",
+    "qa:e2e:state-machines": "tsx qa/e2e/state-machines.ts",
     "start": "node dist/server.js",
     "start:stdio": "node dist/cli.js",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit && tsc -p qa/agentic/tsconfig.json --noEmit"
+    "typecheck": "tsc --noEmit && tsc -p qa/agentic/tsconfig.json --noEmit && tsc -p qa/e2e/tsconfig.json --noEmit"
   },
   "dependencies": {
     "@google-cloud/firestore": "^9.4.1",

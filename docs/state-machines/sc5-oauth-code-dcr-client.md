@@ -6,7 +6,7 @@ Alle Fundstellen beziehen sich auf den Stand des PRs, der dieses Dokument eingef
 
 ## Zustände & Übergänge
 
-### Authorization-Code (`OAuthCodeRecord`, `src/store/types.ts:365-377`)
+### Authorization-Code (`OAuthCodeRecord`, `src/store/types.ts:389-377`)
 
 ```mermaid
 stateDiagram-v2
@@ -17,7 +17,7 @@ stateDiagram-v2
     CodeAbgelaufen --> [*]: terminal
 ```
 
-### DCR-Client (`OAuthClientRecord`, `src/store/types.ts:353-363`)
+### DCR-Client (`OAuthClientRecord`, `src/store/types.ts:377-363`)
 
 ```mermaid
 stateDiagram-v2
@@ -103,7 +103,7 @@ Lücken (per `grep` auf `consumeOAuthCode`, `invalid_grant`, `activated` in `tes
 
 ## Verweise
 
-- `src/store/types.ts:353-377`, `:335-341`; `src/store/memory.ts:84-115`; `src/store/firestore.ts:189-317`
+- `src/store/types.ts:377-377`, `:335-341`; `src/store/memory.ts:84-115`; `src/store/firestore.ts:189-317`
 - `src/auth/router.ts:31-36` (TTL-Konstanten), `:166-187` (Client-Auflösung), `:206-291` (Registrierung), `:293-353` (Abschluss der Autorisierung), `:846-1008` (Code-Tausch)
 - `src/auth/cimd.ts`
 - Vorgänger und Folge: `docs/state-machines/sc4-email-otp-magic-link.md`, `docs/state-machines/sc3-oauth-refresh-rotation.md`

@@ -1,4 +1,4 @@
-# Store-Readability-Klassifikation — leitet aus dem öffentlichen Selbstcheck ab, ob ein Shop für KI-Assistenten lesbar ist
+# SC7 Store-Readability-Klassifikation — leitet aus dem öffentlichen Selbstcheck ab, ob ein Shop für KI-Assistenten lesbar ist
 Owner/Repo: shopcart-mcp · Persistenz: keine (abgeleitet pro Anfrage, nicht gespeichert; nur als Log-Feld `result` und als anonymes GA4-Event nach Consent) · Prio: mittel
 
 Alle Fundstellen im Format `pfad:zeile`, Stand des PRs, der dieses Dokument eingeführt hat (Basis `bf433cd`). Wo der Code etwas nicht regelt, steht es ausdrücklich so da.

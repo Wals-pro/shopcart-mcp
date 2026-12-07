@@ -13,6 +13,7 @@ import {
   isLegalBillingState,
   LEGAL_BILLING_STATES,
   mapStripeSubscriptionStatus,
+  STRIPE_SUBSCRIPTION_STATUS_MAP,
   normalizeBillingState,
   STRIPE_EVENT_LEASE_MS,
   USER_STATUSES,
@@ -97,6 +98,10 @@ describe("SC1 billing state table (UserStatus x UserPlan)", () => {
   });
 
   it("maps every Stripe subscription status deterministically; unknown statuses fail closed", () => {
+    // Every documented Stripe status has an explicit, deliberate entry (no silent fall-through).
+    expect(Object.keys(STRIPE_SUBSCRIPTION_STATUS_MAP).sort()).toEqual(
+      ["active", "canceled", "incomplete", "incomplete_expired", "past_due", "paused", "trialing", "unpaid"]
+    );
     expect(mapStripeSubscriptionStatus("active")).toEqual({ plan: "pro", status: "active" });
     expect(mapStripeSubscriptionStatus("trialing")).toEqual({ plan: "pro", status: "trialing" });
     // past_due is time-independent: grace is decided only by the entitlement

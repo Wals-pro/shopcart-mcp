@@ -6,7 +6,7 @@ Alle Fundstellen beziehen sich auf den Stand des PRs, der dieses Dokument eingef
 
 ## Zustände & Übergänge
 
-Eine Challenge (`chal_…`) gehört zu einer E-Mail-Adresse und einem Zweck (`oauth` oder `billing`) und trägt einen OTP-Hash, einen Magic-Token-Hash und einen Browser-Bind-Hash (`src/store/types.ts:411-427`). Beide Wege (OTP und Magic Link) teilen sich **denselben** Zähler `attempts` und dasselbe Flag `used`.
+Eine Challenge (`chal_…`) gehört zu einer E-Mail-Adresse und einem Zweck (`oauth` oder `billing`) und trägt einen OTP-Hash, einen Magic-Token-Hash und einen Browser-Bind-Hash (`src/store/types.ts:435-427`). Beide Wege (OTP und Magic Link) teilen sich **denselben** Zähler `attempts` und dasselbe Flag `used`.
 
 ```mermaid
 stateDiagram-v2
@@ -123,7 +123,7 @@ Lücken:
 
 ## Verweise
 
-- `src/auth/email-otp.ts` (ganz), `src/store/types.ts:411-436`, `src/store/memory.ts:218-309`, `src/store/firestore.ts:544-673`
+- `src/auth/email-otp.ts` (ganz), `src/store/types.ts:435-436`, `src/store/memory.ts:218-309`, `src/store/firestore.ts:544-673`
 - `src/auth/router.ts:442-844` (Authorize-POST, Magic-Link-GET), `src/web/billing.ts:497`, `:630`
 - `src/auth/pages.ts:575-600` (Magic-Link-Ergebnisseiten), `src/config.ts:143-177`
 - Folgedokument: `docs/state-machines/sc5-oauth-code-dcr-client.md` (was nach erfolgreicher Challenge passiert)

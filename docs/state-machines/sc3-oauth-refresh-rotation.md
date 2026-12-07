@@ -6,7 +6,7 @@ Alle Fundstellen beziehen sich auf den Stand des PRs, der dieses Dokument eingef
 
 ## Zustände & Übergänge
 
-Eine Token-Familie (`familyId`, Präfix `fam_`) entsteht beim Tausch eines Authorization-Codes (`src/auth/router.ts:966`) und enthält pro Rotation ein Access- und ein Refresh-Token (`src/store/types.ts:379-391`). Zustände eines einzelnen Refresh-Tokens ergeben sich aus `rotatedAt`, `revoked`, `expiresAt` und dem Familien-Marker.
+Eine Token-Familie (`familyId`, Präfix `fam_`) entsteht beim Tausch eines Authorization-Codes (`src/auth/router.ts:966`) und enthält pro Rotation ein Access- und ein Refresh-Token (`src/store/types.ts:403-391`). Zustände eines einzelnen Refresh-Tokens ergeben sich aus `rotatedAt`, `revoked`, `expiresAt` und dem Familien-Marker.
 
 ```mermaid
 stateDiagram-v2
@@ -71,7 +71,7 @@ Was ein legitimer Client im False-Positive-Fall erlebt:
 
 - Typischer Fall: Der Client sendet `refresh_token`, der Server rotiert erfolgreich (`rotatedAt` gesetzt, neue Tokens gespeichert), die Antwort geht auf dem Weg verloren (Timeout, Verbindungsabbruch, mehrere Instanzen/Prozesse des Clients, Client-Absturz vor dem Speichern). Der Client wiederholt mit dem **alten** Refresh-Token. Der Server sieht `rotatedAt !== null` → `replayed` → Familie samt dem nie ausgelieferten Nachfolger und allen Access-Tokens revoked → HTTP 400 `invalid_grant` (`router.ts:1046-1052`). Jeder weitere Request (auch mit einem eventuell doch angekommenen neuen Token) scheitert: `/mcp` mit 401 `invalid_token` (`bearer.ts:67-75`), `/oauth/token` mit 400 `invalid_grant` („invalid, revoked, or expired“).
 - Dasselbe passiert bei zwei parallelen Refresh-Requests desselben Clients (z. B. zwei Tabs/Threads): Der erste gewinnt, der zweite sieht ein rotiertes Token und löscht die Familie. Zweiter und erster Client verlieren die Sitzung.
-- **Gnadenfrist: keine.** Der Code vergleicht `rotatedAt` nur gegen `null`; es gibt weder ein Zeitfenster, in dem das rotierte Token erneut akzeptiert oder idempotent beantwortet wird, noch eine Zwischenspeicherung der letzten Antwort (`memory.ts:137`, `firestore.ts:381`; `RotateRefreshTokenParams.now` dient nur der Zeitquelle, nicht einer Toleranz, `types.ts:438-447`). Das Feld `rotatedAt` wird zwar mit Zeitstempel gespeichert, aber nirgends zeitlich ausgewertet.
+- **Gnadenfrist: keine.** Der Code vergleicht `rotatedAt` nur gegen `null`; es gibt weder ein Zeitfenster, in dem das rotierte Token erneut akzeptiert oder idempotent beantwortet wird, noch eine Zwischenspeicherung der letzten Antwort (`memory.ts:137`, `firestore.ts:381`; `RotateRefreshTokenParams.now` dient nur der Zeitquelle, nicht einer Toleranz, `types.ts:462-447`). Das Feld `rotatedAt` wird zwar mit Zeitstempel gespeichert, aber nirgends zeitlich ausgewertet.
 - Recovery-Pfad: Der Client muss einen neuen Authorization-Code-Flow starten (`/oauth/authorize` mit E-Mail-OTP oder Magic Link, siehe SC4, dann Code-Tausch), der eine **neue** Familie erzeugt (`router.ts:966`). Der Server hat dafür keinen Endpunkt zum „Entsperren“ der alten Familie; der Marker wird nur durch TTL-Ablauf (95 d, sofern eine TTL-Policy existiert) oder manuell gelöscht. Der OAuth-Client (DCR) bleibt dabei bestehen (siehe SC5). Das Nutzerkonto ist nicht betroffen.
 - Radius: genau eine Familie, also eine Verbindung eines Clients für einen Nutzer. Andere Familien desselben Nutzers/Clients bleiben gültig. Der `client_mismatch`-Fall betrifft die Familie des **Opfer**-Tokens, nicht die des anfragenden Clients; wer ein fremdes Refresh-Token vorlegt, kann es damit gezielt invalidieren (Denial of Service auf diese Familie, nur mit Kenntnis des Tokenwerts).
 - `POST /oauth/revoke` ist nicht an einen Client gebunden (keine Authentifizierung, keine Prüfung des `client_id`); wer den Tokenwert kennt, kann die Familie widerrufen (`router.ts:1093-1106`). RFC 7009 verlangt Client-Bindung; der Code regelt das nicht.
@@ -105,7 +105,7 @@ Lücken (kein Test gefunden, per `grep` nach `client_mismatch`, `resource_mismat
 
 ## Verweise
 
-- `src/store/types.ts:379-391` (OAuthTokenRecord), `:301-322` (Rotations-Parameter/-Ergebnis), `:346-348` (StorageBackend-Methoden)
+- `src/store/types.ts:403-391` (OAuthTokenRecord), `:301-322` (Rotations-Parameter/-Ergebnis), `:346-348` (StorageBackend-Methoden)
 - `src/store/memory.ts:117-198`, `src/store/firestore.ts:319-513`
 - `src/auth/router.ts:846-1106` (Token- und Revocation-Endpunkt), `src/auth/bearer.ts`
 - Folgedokumente: `docs/state-machines/sc4-email-otp-magic-link.md`, `docs/state-machines/sc5-oauth-code-dcr-client.md`

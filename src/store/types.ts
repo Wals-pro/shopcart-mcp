@@ -52,19 +52,43 @@ export function normalizeBillingState(
   return { plan, status };
 }
 
+/** Every subscription status the Stripe API documents (stripe-node 23, `Subscription.Status`). */
+export type StripeSubscriptionStatus =
+  | "active"
+  | "trialing"
+  | "past_due"
+  | "canceled"
+  | "incomplete"
+  | "incomplete_expired"
+  | "unpaid"
+  | "paused";
+
 /**
  * Stripe subscription.status -> stored (plan, status). Deterministic: independent of the
  * current time, so replaying the same event always yields the same stored state. Whether a
  * past_due subscription still grants Pro (grace) is decided only by the entitlement.
- * Every Stripe status not listed (incomplete, incomplete_expired, unpaid, paused, canceled,
- * unknown future values) maps fail-closed to free+canceled.
+ *
+ * Every documented Stripe status is mapped explicitly (the Record type forces a decision for
+ * each one), so no paying subscription can fall through to the fail-closed default:
+ * - active, trialing, past_due: the subscription is (or is still being) paid -> plan pro.
+ * - canceled, incomplete_expired: terminal, no payment -> free+canceled.
+ * - incomplete: first payment not (yet) completed, Pro was never granted -> free+canceled.
+ * - unpaid: dunning exhausted, Stripe stopped collecting -> free+canceled.
+ * - paused: trial ended without a payment method, no invoice is paid -> free+canceled.
+ * Only status strings Stripe introduces in the future hit the fail-closed default free+canceled.
+ * Same results as before SC1 for every status except past_due outside grace (see sc1 doc).
  */
 export const STRIPE_SUBSCRIPTION_STATUS_MAP: Readonly<
-  Record<string, { plan: UserPlan; status: UserStatus }>
+  Record<StripeSubscriptionStatus, { plan: UserPlan; status: UserStatus }>
 > = {
   active: { plan: "pro", status: "active" },
   trialing: { plan: "pro", status: "trialing" },
-  past_due: { plan: "pro", status: "past_due" }
+  past_due: { plan: "pro", status: "past_due" },
+  canceled: { plan: "free", status: "canceled" },
+  incomplete: { plan: "free", status: "canceled" },
+  incomplete_expired: { plan: "free", status: "canceled" },
+  unpaid: { plan: "free", status: "canceled" },
+  paused: { plan: "free", status: "canceled" }
 };
 
 export function mapStripeSubscriptionStatus(stripeStatus: string): {
@@ -72,7 +96,7 @@ export function mapStripeSubscriptionStatus(stripeStatus: string): {
   status: UserStatus;
 } {
   const mapped = Object.prototype.hasOwnProperty.call(STRIPE_SUBSCRIPTION_STATUS_MAP, stripeStatus)
-    ? STRIPE_SUBSCRIPTION_STATUS_MAP[stripeStatus]
+    ? STRIPE_SUBSCRIPTION_STATUS_MAP[stripeStatus as StripeSubscriptionStatus]
     : undefined;
   return mapped ? { ...mapped } : { plan: "free", status: "canceled" };
 }

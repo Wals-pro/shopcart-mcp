@@ -23,12 +23,12 @@ stateDiagram-v2
 
 | Von | Nach | Trigger/Guard | Nebenwirkung | Fundstelle |
 |---|---|---|---|---|
-| fehlt | `processing` | Zustellung mit gültiger Signatur | `leaseUntil = jetzt + 10 min`, `expiresAt = jetzt + 30 d` (in einer Firestore-Transaktion) | `src/store/firestore.ts:708`, `src/store/types.ts:342` |
+| fehlt | `processing` | Zustellung mit gültiger Signatur | `leaseUntil = jetzt + 10 min`, `expiresAt = jetzt + 30 d` (in einer Firestore-Transaktion) | `src/store/firestore.ts:708`, `src/store/types.ts:366` |
 | `processing` (Lease läuft) | unverändert | erneute Zustellung | HTTP 200 `{ duplicate: true }` | `src/billing/stripe.ts:181` |
-| `processing` (Lease abgelaufen) | `processing` (neuer Lease) | erneute Zustellung nach Absturz der Instanz | Event wird erneut verarbeitet (sicher, da SC1-Transitionen idempotent sind) | `src/store/types.ts:342` |
+| `processing` (Lease abgelaufen) | `processing` (neuer Lease) | erneute Zustellung nach Absturz der Instanz | Event wird erneut verarbeitet (sicher, da SC1-Transitionen idempotent sind) | `src/store/types.ts:366` |
 | `processing` | `done` | Verarbeitung ohne Fehler | `completedAt`; Fehler beim Markieren werden geschluckt (dann greift der Lease-Pfad) | `src/billing/stripe.ts:358`, `src/store/firestore.ts:730` |
 | `processing` | fehlt | Ausnahme in der Verarbeitung | Claim gelöscht, HTTP 500, Stripe wiederholt | `src/billing/stripe.ts:351`, `src/store/firestore.ts:744` |
-| `done` oder Altdokument ohne `state` | unverändert | erneute Zustellung | HTTP 200 `{ duplicate: true }` | `src/store/types.ts:342` |
+| `done` oder Altdokument ohne `state` | unverändert | erneute Zustellung | HTTP 200 `{ duplicate: true }` | `src/store/types.ts:366` |
 
 Das „409“ der Inventur ist das Firestore-`ALREADY_EXISTS` des früheren `create()`. Seit diesem PR entscheidet eine Transaktion (Lesen + Schreiben); bei gleichzeitigen Zustellungen wiederholt Firestore die verlierende Transaktion, die dann `duplicate` sieht. Ungültige Event-IDs (kein sicherer Dokumentname) werden abgelehnt (HTTP 500, kein Claim).
 

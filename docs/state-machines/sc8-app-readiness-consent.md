@@ -1,4 +1,4 @@
-# App-Readiness-Gate und Consent-Maschine (zero-pre-consent) — beantwortet, ob die App Anfragen annehmen kann, und ob Analytics laden darf
+# SC8 App-Readiness-Gate und Consent-Maschine (zero-pre-consent) — beantwortet, ob die App Anfragen annehmen kann, und ob Analytics laden darf
 Owner/Repo: shopcart-mcp · Persistenz: (a) keine; Readiness wird pro Aufruf aus dem Storage-Ping berechnet · (b) Browser-`localStorage` (`shopcart_consent_v1`), `sessionStorage` nur für Kauf-Deduplizierung · Prio: hoch (Betrieb und Datenschutz)
 
 Alle Fundstellen im Format `pfad:zeile`, Stand des PRs, der dieses Dokument eingeführt hat (Basis `bf433cd`). Wo der Code etwas nicht regelt, steht es ausdrücklich so da.
@@ -46,7 +46,7 @@ Was `ping()` prüft (je Backend):
 |---|---|---|
 | `memory` | gibt immer `true` zurück | `src/store/memory.ts:32-34` |
 | `firestore` | liest `_health/ping`, jede Exception wird gefangen und ergibt `false`; ein nicht vorhandenes Dokument zählt als Erfolg (`get()` wirft nicht) | `src/store/firestore.ts:85-92` |
-| Schnittstelle | `ping(): Promise<boolean>` | `src/store/types.ts:462` |
+| Schnittstelle | `ping(): Promise<boolean>` | `src/store/types.ts:486` |
 
 Backend-Wahl: `config.storageBackend` (`src/config.ts:22,117,154`); Instanziierung in `src/server.ts:7-17`.
 
