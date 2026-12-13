@@ -586,7 +586,8 @@ describe("Affiliate removal: hosted MCP over HTTP with legacy env, network locke
     expect(alias.isError).toBe(true);
     expect(alias.text).not.toMatch(/affiliate|awin/i);
 
-    expect(fetched.every((u) => new URL(u).hostname.endsWith("snocks.com"))).toBe(true);
+    expect(fetched.length).toBeGreaterThan(0);
+    expect(fetched.every((u) => ["snocks.com", "www.snocks.com"].includes(new URL(u).hostname))).toBe(true);
   });
 
   it("renders /privacy and /terms without affiliate or Amazon-Associate statements", async () => {
