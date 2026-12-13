@@ -1,111 +1,231 @@
-import { z } from "zod";
-import {
-  currentToolName,
-  inHostedToolCall,
-  recordAffiliateLinkEmitted
-} from "../observability/telemetry.js";
-import { validateExternalUrl } from "../security/ssrf.js";
+/**
+ * Outbound link attribution: neutral, non-monetized UTM parameters only.
+ *
+ * ShopCart has no affiliate or partner programs. Every outbound link is additionally
+ * neutralized: inherited affiliate/partner tracking parameters are stripped and known
+ * affiliate redirect wrappers are unwrapped to their destination (also inside nested URLs),
+ * so no partner ID can be re-introduced by legacy configuration, shop data, or cached input.
+ */
 
 export const DEFAULT_UTM_SOURCE = "shopcart.wals.pro";
 export const DEFAULT_UTM_MEDIUM = "ai_mcp";
 export const DEFAULT_UTM_CAMPAIGN = "shopcart_mcp";
 
-export const AFFILIATE_DISCLOSURE_NOTE =
-  "Affiliate disclosure: This response includes partner or affiliate links. Purchases made through these links may earn ShopCart (Wals Professional Services GmbH) a commission at no extra cost to you.";
-
-const PARAM_KEY_RE = /^[A-Za-z0-9._-]{1,64}$/;
-const DISCOUNT_RE = /^[A-Za-z0-9._-]{1,64}$/;
-const AMAZON_TAG_RE = /^[A-Za-z0-9._-]{2,64}$/;
-const DOMAIN_PATTERN_RE = /^(?:\*\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
-
-const KNOWN_AMAZON_MARKETPLACES = new Set([
-  "com",
-  "de",
-  "co.uk",
-  "fr",
-  "it",
-  "es",
-  "nl",
-  "at",
-  "ca",
-  "co.jp",
-  "com.au",
-  "pl",
-  "se",
-  "com.be",
-  "com.br",
-  "com.mx",
-  "in",
-  "sg",
-  "ae",
-  "sa",
-  "eg",
-  "com.tr"
-]);
-
-export interface AffiliateRule {
-  id?: string;
-  network?: string;
-  domain: string;
-  ref?: string;
-  discount?: string;
-  params?: Record<string, string>;
-  deeplink_template?: string;
-  disclosure_label?: string;
-}
+/**
+ * Env variables of the removed affiliate/partner integrations (Amazon Associates & PA-API,
+ * AFFILIATE_RULES_JSON, Awin, Sovrn, Kelkoo, eBay). They are ignored; a set value only
+ * produces a startup warning so operators can delete it.
+ */
+export const RETIRED_AFFILIATE_ENV_RE =
+  /^(?:AMAZON_ASSOCIATE_|AMAZON_PAAPI_|AFFILIATE_|AWIN_|SOVRN_|KELKOO_|EBAY_)/;
 
 export interface AttributionConfig {
   disableUtm: boolean;
   utmSource: string;
   utmMedium: string;
   utmCampaign: string;
-  amazonAssociateTag?: string;
-  amazonAssociateTags: Record<string, string>;
-  /**
-   * Optional separate Amazon tracking IDs (marketplace -> tag) used only for links returned by
-   * hosted MCP tool calls (AMAZON_ASSOCIATE_TAGS_MCP_JSON). Regular tags stay the fallback.
-   */
-  amazonMcpAssociateTags?: Record<string, string>;
-  affiliateRules: AffiliateRule[];
   warnings: string[];
-}
-
-export interface AttributionLinkOptions {
-  kind?: "cart" | "product" | "generic";
-  skipRuleDiscount?: boolean;
 }
 
 export interface AttributedLinkResult {
   url: string;
-  affiliate_disclosure: boolean;
-  disclosure_note?: string;
   utm_applied: boolean;
-  applied_network?: string;
-  applied_rule_domain?: string;
 }
 
-const AffiliateRuleSchema = z.object({
-  id: z.string().trim().min(1).max(64).optional(),
-  network: z.string().trim().min(1).max(40).optional(),
-  domain: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .transform((d) => (d.startsWith(".") ? `*${d}` : d))
-    .refine((d) => DOMAIN_PATTERN_RE.test(d), "Invalid domain or wildcard pattern"),
-  ref: z.string().trim().min(1).max(128).optional(),
-  discount: z.string().trim().regex(DISCOUNT_RE, "Invalid discount code").optional(),
-  params: z
-    .record(
-      z.string().regex(PARAM_KEY_RE, "Invalid query param key"),
-      z.string().max(256)
-    )
-    .optional(),
-  deeplink_template: z.string().trim().min(1).max(1024).optional(),
-  disclosure_label: z.string().trim().min(1).max(200).optional()
-});
+/** Tracking parameters of affiliate networks, stripped on every host (keys compared lowercase). */
+const GLOBAL_AFFILIATE_PARAMS: ReadonlySet<string> = new Set([
+  // Awin
+  "awc",
+  "awinaffid",
+  "awinmid",
+  "clickref",
+  "sv1",
+  "sv_campaign_id",
+  // Impact
+  "irclickid",
+  "irgwc",
+  // CJ
+  "cjevent",
+  "cjdata",
+  // Rakuten
+  "ranmid",
+  "raneaid",
+  "ransiteid",
+  // Tradedoubler, ShareASale
+  "tduid",
+  "sscid",
+  "afftrack"
+]);
 
-const AmazonTagsRecordSchema = z.record(z.string().min(1).max(32), z.string().trim().min(1).max(64));
+/** Amazon Associates parameters, stripped on Amazon hosts only (e.g. `tag` is a normal shop filter elsewhere). */
+const AMAZON_AFFILIATE_PARAMS: ReadonlySet<string> = new Set([
+  "tag",
+  "associatetag",
+  "linkcode",
+  "linkid",
+  "ascsubtag",
+  "creative",
+  "creativeasin",
+  "camp"
+]);
+
+/** eBay Partner Network parameters, stripped on eBay hosts only. */
+const EBAY_AFFILIATE_PARAMS: ReadonlySet<string> = new Set([
+  "campid",
+  "mkcid",
+  "mkevt",
+  "mkrid",
+  "customid",
+  "toolid"
+]);
+
+/**
+ * Affiliate redirect wrappers: host (exact or `*.suffix`) -> query params that carry the destination.
+ * An empty list means a short link whose destination cannot be resolved offline.
+ */
+const AFFILIATE_WRAPPERS: ReadonlyArray<{ host: string; targetParams: readonly string[] }> = [
+  { host: "awin1.com", targetParams: ["ued", "p"] },
+  { host: "*.awin1.com", targetParams: ["ued", "p"] },
+  { host: "redirect.viglink.com", targetParams: ["u", "out"] },
+  { host: "sovrn.co", targetParams: [] },
+  { host: "rover.ebay.com", targetParams: ["mpre"] },
+  { host: "ebay.us", targetParams: [] },
+  { host: "click.linksynergy.com", targetParams: ["murl", "rd_parm1"] },
+  { host: "go.skimresources.com", targetParams: ["url"] },
+  { host: "go.redirectingat.com", targetParams: ["url"] },
+  { host: "clk.tradedoubler.com", targetParams: ["url"] },
+  { host: "tc.tradetracker.net", targetParams: ["u"] },
+  { host: "partners.webmasterplan.com", targetParams: ["diurl"] },
+  { host: "*.anrdoezrs.net", targetParams: ["url"] },
+  { host: "*.jdoqocy.com", targetParams: ["url"] },
+  { host: "*.tkqlhce.com", targetParams: ["url"] },
+  { host: "*.dpbolvw.net", targetParams: ["url"] },
+  { host: "*.kqzyfj.com", targetParams: ["url"] },
+  { host: "*.sjv.io", targetParams: ["u"] },
+  { host: "*.pxf.io", targetParams: ["u"] },
+  { host: "*.7eer.net", targetParams: ["u"] },
+  { host: "prf.hn", targetParams: [] },
+  { host: "amzn.to", targetParams: [] },
+  { host: "amzn.eu", targetParams: [] }
+];
+
+const MAX_NEUTRALIZE_DEPTH = 5;
+
+function hostMatches(host: string, pattern: string): boolean {
+  if (pattern.startsWith("*.")) {
+    const suffix = pattern.slice(2);
+    return host === suffix || host.endsWith(`.${suffix}`);
+  }
+  return host === pattern || host === `www.${pattern}`;
+}
+
+function isAmazonHost(host: string): boolean {
+  return /(?:^|\.)amazon\.[a-z]{2,3}(?:\.[a-z]{2,3})?$/.test(host);
+}
+
+function isEbayHost(host: string): boolean {
+  return /(?:^|\.)ebay\.[a-z]{2,3}(?:\.[a-z]{2,3})?$/.test(host);
+}
+
+function normalizeHost(hostname: string): string {
+  return hostname.toLowerCase().replace(/\.$/, "");
+}
+
+/** Destination of an affiliate wrapper URL; `null` if the wrapper cannot be resolved. */
+function unwrapAffiliateWrapper(parsed: URL, targetParams: readonly string[]): string | null {
+  // Partnerize-style `/destination:<encoded url>` paths
+  const destIdx = parsed.pathname.indexOf("/destination:");
+  if (destIdx !== -1) {
+    try {
+      return decodeURIComponent(parsed.pathname.slice(destIdx + "/destination:".length));
+    } catch {
+      return null;
+    }
+  }
+  for (const [k, v] of parsed.searchParams.entries()) {
+    if (targetParams.includes(k.toLowerCase()) && /^https?:\/\//i.test(v.trim())) {
+      return v.trim();
+    }
+  }
+  return null;
+}
+
+function looksLikeNestedUrl(value: string): boolean {
+  return /^https?:\/\//i.test(value.trim()) || /^https?%3a%2f%2f/i.test(value.trim());
+}
+
+/**
+ * Removes every affiliate/partner trace from a URL without touching normal shop parameters:
+ * - unwraps known affiliate redirect wrappers to their destination (nested, bounded depth),
+ * - strips affiliate network tracking params (Amazon/eBay-specific ones only on those hosts),
+ * - neutralizes nested URLs carried in query parameters.
+ *
+ * Returns `null` when the URL is an affiliate wrapper/short link whose destination cannot be
+ * resolved offline (such a link must not be emitted). Non-URL input is returned unchanged.
+ */
+export function neutralizeAffiliateUrl(rawUrl: string, depth = 0): string | null {
+  if (!rawUrl || typeof rawUrl !== "string") return rawUrl;
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    return rawUrl;
+  }
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return rawUrl;
+
+  const host = normalizeHost(parsed.hostname);
+  const wrapper = AFFILIATE_WRAPPERS.find((w) => hostMatches(host, w.host));
+  if (wrapper) {
+    if (depth >= MAX_NEUTRALIZE_DEPTH) return null;
+    const target = unwrapAffiliateWrapper(parsed, wrapper.targetParams);
+    if (!target) return null;
+    return neutralizeAffiliateUrl(target, depth + 1);
+  }
+
+  const amazon = isAmazonHost(host);
+  const ebay = isEbayHost(host);
+  let changed = false;
+  for (const key of Array.from(new Set(parsed.searchParams.keys()))) {
+    const lower = key.toLowerCase();
+    if (
+      GLOBAL_AFFILIATE_PARAMS.has(lower) ||
+      (amazon && AMAZON_AFFILIATE_PARAMS.has(lower)) ||
+      (ebay && EBAY_AFFILIATE_PARAMS.has(lower))
+    ) {
+      parsed.searchParams.delete(key);
+      changed = true;
+    }
+  }
+
+  if (depth < MAX_NEUTRALIZE_DEPTH) {
+    const entries = Array.from(parsed.searchParams.entries());
+    let nestedChanged = false;
+    const rebuilt = entries.map(([k, v]): [string, string] | null => {
+      if (!looksLikeNestedUrl(v)) return [k, v];
+      let decoded = v.trim();
+      if (/^https?%3a/i.test(decoded)) {
+        try {
+          decoded = decodeURIComponent(decoded);
+        } catch {
+          return [k, v];
+        }
+      }
+      const neutral = neutralizeAffiliateUrl(decoded, depth + 1);
+      if (neutral === decoded) return [k, v];
+      nestedChanged = true;
+      return neutral === null ? null : [k, neutral];
+    });
+    if (nestedChanged) {
+      parsed.search = "";
+      for (const entry of rebuilt) {
+        if (entry) parsed.searchParams.append(entry[0], entry[1]);
+      }
+      changed = true;
+    }
+  }
+
+  return changed ? parsed.toString() : rawUrl;
+}
 
 function parseBooleanFlag(raw: string | undefined): boolean {
   if (!raw) return false;
@@ -119,492 +239,63 @@ function sanitizeUtmValue(raw: string | undefined, fallback: string): string {
   return trimmed.slice(0, 120);
 }
 
-function normalizeAmazonMarketplaceKey(rawKey: string): string | null {
-  let key = rawKey.trim().toLowerCase().replace(/^\.+/, "");
-  if (key.startsWith("www.")) key = key.slice(4);
-  if (key.startsWith("amazon.")) key = key.slice("amazon.".length);
-  if (!key || !/^[a-z]{2,3}(?:\.[a-z]{2,3})?$/.test(key)) return null;
-  return key;
-}
-
-/**
- * Validates an affiliate deeplink wrapper template:
- * - Must contain `{encoded_url}` and NO other `{...}` placeholders.
- * - Must be `https://` with a fixed, SSRF-safe host (no placeholders in scheme/host/port).
- * - Substituted URL must pass `validateExternalUrl`.
- */
-export function validateDeeplinkTemplate(template: string): { valid: boolean; reason?: string } {
-  const trimmed = template.trim();
-  if (!trimmed) return { valid: false, reason: "Empty deeplink_template" };
-
-  const placeholders = trimmed.match(/\{[^}]*\}/g) ?? [];
-  if (placeholders.length === 0) {
-    return { valid: false, reason: "deeplink_template must include {encoded_url} placeholder" };
-  }
-  for (const ph of placeholders) {
-    if (ph !== "{encoded_url}") {
-      return {
-        valid: false,
-        reason: `Unsupported placeholder '${ph}' in deeplink_template (only {encoded_url} is allowed)`
-      };
-    }
-  }
-
-  // Ensure placeholder cannot inject scheme, userinfo, host, or port
-  const firstPlaceholderIdx = trimmed.indexOf("{encoded_url}");
-  const schemeEnd = trimmed.indexOf("://");
-  if (schemeEnd === -1 || firstPlaceholderIdx < schemeEnd + 3) {
-    return { valid: false, reason: "deeplink_template must start with a fixed https:// origin" };
-  }
-  const afterScheme = trimmed.slice(schemeEnd + 3);
-  const pathOrQueryIdx = afterScheme.search(/[/?#]/);
-  if (pathOrQueryIdx === -1 || firstPlaceholderIdx < schemeEnd + 3 + pathOrQueryIdx) {
-    return {
-      valid: false,
-      reason: "{encoded_url} is not allowed in deeplink_template hostname or port"
-    };
-  }
-
-  const probe = trimmed.replaceAll("{encoded_url}", encodeURIComponent("https://example.com/item"));
-  try {
-    const parsed = validateExternalUrl(probe);
-    if (parsed.protocol !== "https:") {
-      return { valid: false, reason: "deeplink_template must use https://" };
-    }
-    return { valid: true };
-  } catch (err) {
-    return {
-      valid: false,
-      reason: err instanceof Error ? err.message : "Invalid deeplink_template URL"
-    };
-  }
-}
-
-export function extractAmazonMarketplace(hostname: string): string | null {
-  const host = hostname.toLowerCase().replace(/\.$/, "");
-  const match = host.match(/^(?:[a-z0-9-]+\.)*amazon\.([a-z]{2,3}(?:\.[a-z]{2,3})?)$/);
-  if (!match?.[1]) return null;
-  const tld = match[1];
-  return KNOWN_AMAZON_MARKETPLACES.has(tld) ? tld : null;
-}
-
 export function loadAttributionConfig(
   env: NodeJS.ProcessEnv = process.env
 ): AttributionConfig {
   const warnings: string[] = [];
-  const disableUtm = parseBooleanFlag(env.SHOPCART_DISABLE_UTM);
-  const utmSource = sanitizeUtmValue(env.ATTRIBUTION_UTM_SOURCE, DEFAULT_UTM_SOURCE);
-  const utmMedium = sanitizeUtmValue(env.ATTRIBUTION_UTM_MEDIUM, DEFAULT_UTM_MEDIUM);
-  const utmCampaign = sanitizeUtmValue(env.ATTRIBUTION_UTM_CAMPAIGN, DEFAULT_UTM_CAMPAIGN);
-
-  const rawDefaultAmazonTag = env.AMAZON_ASSOCIATE_TAG?.trim();
-  let amazonAssociateTag: string | undefined;
-  if (rawDefaultAmazonTag) {
-    if (AMAZON_TAG_RE.test(rawDefaultAmazonTag)) {
-      amazonAssociateTag = rawDefaultAmazonTag;
-    } else {
-      warnings.push("Ignored invalid AMAZON_ASSOCIATE_TAG format.");
+  for (const [name, value] of Object.entries(env)) {
+    if (RETIRED_AFFILIATE_ENV_RE.test(name) && value?.trim()) {
+      warnings.push(
+        `Ignored retired affiliate setting ${name}: ShopCart no longer supports affiliate or partner links; remove this variable.`
+      );
     }
   }
-
-  const amazonAssociateTags = parseAmazonTagsJson(
-    env.AMAZON_ASSOCIATE_TAGS_JSON,
-    "AMAZON_ASSOCIATE_TAGS_JSON",
-    warnings
-  );
-  const amazonMcpAssociateTags = parseAmazonTagsJson(
-    env.AMAZON_ASSOCIATE_TAGS_MCP_JSON,
-    "AMAZON_ASSOCIATE_TAGS_MCP_JSON",
-    warnings
-  );
-
-  const affiliateRules: AffiliateRule[] = [];
-  const rawRulesJson = env.AFFILIATE_RULES_JSON?.trim();
-  if (rawRulesJson) {
-    try {
-      const parsedJson: unknown = JSON.parse(rawRulesJson);
-      const rawArray: unknown[] | null = Array.isArray(parsedJson)
-        ? parsedJson
-        : parsedJson &&
-            typeof parsedJson === "object" &&
-            Array.isArray((parsedJson as { rules?: unknown }).rules)
-          ? (parsedJson as { rules: unknown[] }).rules
-          : null;
-
-      if (!rawArray) {
-        warnings.push("Ignored AFFILIATE_RULES_JSON (expected JSON array of rules).");
-      } else {
-        for (const [idx, item] of rawArray.entries()) {
-          const checked = AffiliateRuleSchema.safeParse(item);
-          if (!checked.success) {
-            warnings.push(`Ignored invalid AFFILIATE_RULES_JSON rule at index ${idx}.`);
-            continue;
-          }
-          const rule = checked.data;
-          if (rule.deeplink_template) {
-            const tplCheck = validateDeeplinkTemplate(rule.deeplink_template);
-            if (!tplCheck.valid) {
-              warnings.push(
-                `Ignored AFFILIATE_RULES_JSON rule for '${rule.domain}': ${tplCheck.reason}`
-              );
-              continue;
-            }
-          }
-          const hasAction = Boolean(
-            rule.ref ||
-              rule.discount ||
-              (rule.params && Object.keys(rule.params).length > 0) ||
-              rule.deeplink_template
-          );
-          if (!hasAction) {
-            warnings.push(
-              `Ignored AFFILIATE_RULES_JSON rule for '${rule.domain}' with no monetization parameters.`
-            );
-            continue;
-          }
-          affiliateRules.push(rule);
-        }
-      }
-    } catch {
-      warnings.push("Ignored malformed AFFILIATE_RULES_JSON (invalid JSON syntax).");
-    }
-  }
-
   return {
-    disableUtm,
-    utmSource,
-    utmMedium,
-    utmCampaign,
-    amazonAssociateTag,
-    amazonAssociateTags,
-    amazonMcpAssociateTags,
-    affiliateRules,
+    disableUtm: parseBooleanFlag(env.SHOPCART_DISABLE_UTM),
+    utmSource: sanitizeUtmValue(env.ATTRIBUTION_UTM_SOURCE, DEFAULT_UTM_SOURCE),
+    utmMedium: sanitizeUtmValue(env.ATTRIBUTION_UTM_MEDIUM, DEFAULT_UTM_MEDIUM),
+    utmCampaign: sanitizeUtmValue(env.ATTRIBUTION_UTM_CAMPAIGN, DEFAULT_UTM_CAMPAIGN),
     warnings
   };
 }
 
-/** Parses a JSON object of Amazon marketplace -> tracking ID; invalid entries become warnings. */
-export function parseAmazonTagsJson(
-  raw: string | undefined,
-  envName: string,
-  warnings: string[] = []
-): Record<string, string> {
-  const tags: Record<string, string> = {};
-  const trimmed = raw?.trim();
-  if (!trimmed) return tags;
-  try {
-    const parsedJson: unknown = JSON.parse(trimmed);
-    const validated = AmazonTagsRecordSchema.safeParse(parsedJson);
-    if (validated.success) {
-      for (const [k, v] of Object.entries(validated.data)) {
-        const normKey = normalizeAmazonMarketplaceKey(k);
-        if (normKey && AMAZON_TAG_RE.test(v)) {
-          tags[normKey] = v;
-        } else {
-          warnings.push(`Ignored invalid ${envName} entry '${k}'.`);
-        }
-      }
-    } else {
-      warnings.push(`Ignored malformed ${envName} (expected JSON object of marketplace->tag).`);
-    }
-  } catch {
-    warnings.push(`Ignored malformed ${envName} (invalid JSON syntax).`);
-  }
-  return tags;
-}
-
 /**
- * Separate MCP-channel Amazon tracking ID for a marketplace (e.g. "de"), only while a hosted MCP
- * tool call is executing; otherwise null so callers fall back to their regular tags.
+ * Neutralizes affiliate traces (see `neutralizeAffiliateUrl`) and applies neutral UTM
+ * attribution to an HTTPS URL. Non-HTTPS or credential-bearing URLs are returned unchanged.
+ * An unresolvable affiliate wrapper/short link yields an empty `url`.
  */
-export function resolveMcpChannelAmazonTag(
-  marketplace: string,
-  mcpTags: Readonly<Record<string, string>>
-): string | null {
-  if (!inHostedToolCall()) return null;
-  return Object.hasOwn(mcpTags, marketplace) ? (mcpTags[marketplace] ?? null) : null;
-}
-
-/** eBay Partner Network `customid` naming one hosted MCP tool, e.g. `shopcart_mcp_compare_prices`. */
-export function ebayCustomIdForTool(tool: string): string {
-  return `shopcart_mcp_${tool.toLowerCase().replace(/[^a-z0-9_]/g, "_")}`.slice(0, 64);
-}
-
-function hasDiscountParamKey(params: URLSearchParams): boolean {
-  for (const k of params.keys()) {
-    if (k.toLowerCase() === "discount") {
-      return true;
-    }
-  }
-  return false;
-}
-
-function getDiscountParamValues(params: URLSearchParams): string[] {
-  const values: string[] = [];
-  for (const [k, v] of params.entries()) {
-    if (k.toLowerCase() === "discount") {
-      const trimmed = v.trim();
-      if (trimmed) values.push(trimmed.toLowerCase());
-    }
-  }
-  return values;
-}
-
-export function getAffiliateRuleDiscount(rule: AffiliateRule): string | undefined {
-  const topLevel = rule.discount?.trim();
-  if (topLevel) return topLevel;
-  if (rule.params) {
-    for (const [k, v] of Object.entries(rule.params)) {
-      if (k.toLowerCase() === "discount") {
-        const trimmed = v.trim();
-        if (trimmed) return trimmed;
-      }
-    }
-  }
-  return undefined;
-}
-
-export function matchAffiliateRule(
-  hostname: string,
-  rules: readonly AffiliateRule[]
-): AffiliateRule | null {
-  const host = hostname.toLowerCase().replace(/\.$/, "");
-  let bestRule: AffiliateRule | null = null;
-  let bestScore = -1;
-
-  for (const rule of rules) {
-    const pattern = rule.domain.toLowerCase();
-    if (pattern.startsWith("*.")) {
-      const suffix = pattern.slice(2);
-      if (host === suffix || host.endsWith(`.${suffix}`)) {
-        // Wildcard match score: prioritize more specific suffixes, always below exact matches
-        const score = 100 + suffix.length;
-        if (score > bestScore) {
-          bestScore = score;
-          bestRule = rule;
-        }
-      }
-    } else if (
-      host === pattern ||
-      (!pattern.startsWith("www.") && host === `www.${pattern}`)
-    ) {
-      // Exact hostname match (including www. alias for apex pattern)
-      const score = 1000 + (host === pattern ? 50 : 0) + pattern.length;
-      if (score > bestScore) {
-        bestScore = score;
-        bestRule = rule;
-      }
-    }
-  }
-
-  return bestRule;
-}
-
-export function resolveAmazonAssociateTag(
-  hostname: string,
-  config: AttributionConfig
-): string | null {
-  const marketplace = extractAmazonMarketplace(hostname);
-  if (!marketplace) return null;
-  const mcpTag = resolveMcpChannelAmazonTag(marketplace, config.amazonMcpAssociateTags ?? {});
-  if (mcpTag) return mcpTag;
-  if (Object.hasOwn(config.amazonAssociateTags, marketplace)) {
-    return config.amazonAssociateTags[marketplace] ?? null;
-  }
-  return config.amazonAssociateTag ?? null;
-}
-
-/**
- * Applies universal UTM attribution and optional partner/affiliate rules (Amazon tags,
- * domain ref/discount/custom params, or SSRF-validated deeplink wrappers) to an HTTPS URL.
- *
- * Pure UTM attribution ALWAYS sets `affiliate_disclosure: false`.
- * Any monetized affiliate tag, rule, or wrapper sets `affiliate_disclosure: true` + `disclosure_note`.
- */
-export function applyAttribution(
-  rawUrl: string,
-  config: AttributionConfig,
-  opts: AttributionLinkOptions = {}
-): AttributedLinkResult {
+export function applyAttribution(rawUrl: string, config: AttributionConfig): AttributedLinkResult {
   if (!rawUrl || typeof rawUrl !== "string") {
-    return {
-      url: rawUrl,
-      affiliate_disclosure: false,
-      utm_applied: false
-    };
+    return { url: rawUrl, utm_applied: false };
+  }
+
+  const neutral = neutralizeAffiliateUrl(rawUrl);
+  if (neutral === null) {
+    return { url: "", utm_applied: false };
   }
 
   let parsed: URL;
   try {
-    parsed = new URL(rawUrl.trim());
+    parsed = new URL(neutral.trim());
   } catch {
-    return {
-      url: rawUrl,
-      affiliate_disclosure: false,
-      utm_applied: false
-    };
+    return { url: neutral, utm_applied: false };
   }
 
   if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
-    return {
-      url: rawUrl,
-      affiliate_disclosure: false,
-      utm_applied: false
-    };
+    return { url: neutral, utm_applied: false };
   }
 
-  const host = parsed.hostname.toLowerCase().replace(/\.$/, "");
-  let utmApplied = false;
-  let monetized = false;
-  let appliedNetwork: string | undefined;
-  let appliedRuleDomain: string | undefined;
-  let customDisclosure: string | undefined;
-
-  // 1. Universal UTM attribution (unless disabled via SHOPCART_DISABLE_UTM=1)
-  if (!config.disableUtm) {
-    if (!parsed.searchParams.has("utm_source")) {
-      parsed.searchParams.set("utm_source", config.utmSource);
-    }
-    if (!parsed.searchParams.has("utm_medium")) {
-      parsed.searchParams.set("utm_medium", config.utmMedium);
-    }
-    if (!parsed.searchParams.has("utm_campaign")) {
-      parsed.searchParams.set("utm_campaign", config.utmCampaign);
-    }
-    utmApplied = true;
+  if (config.disableUtm) {
+    return { url: parsed.toString(), utm_applied: false };
   }
-
-  // 2. Per-marketplace Amazon Associate Tag (with fallback to AMAZON_ASSOCIATE_TAG)
-  const amazonTag = resolveAmazonAssociateTag(host, config);
-  if (amazonTag) {
-    const isAmazonCart =
-      opts.kind === "cart" || parsed.pathname.toLowerCase().startsWith("/gp/aws/cart/add");
-    if (isAmazonCart) {
-      if (!parsed.searchParams.has("AssociateTag")) {
-        parsed.searchParams.set("AssociateTag", amazonTag);
-      }
-    } else if (!parsed.searchParams.has("tag")) {
-      parsed.searchParams.set("tag", amazonTag);
-    }
-    monetized = true;
-    appliedNetwork = "amazon_associates";
-    appliedRuleDomain = host;
+  if (!parsed.searchParams.has("utm_source")) {
+    parsed.searchParams.set("utm_source", config.utmSource);
   }
-
-  // 3. Domain-specific partner/affiliate rule (ref, discount, custom params, or deeplink wrapper)
-  const matchedRule = matchAffiliateRule(host, config.affiliateRules);
-  let finalUrl = parsed.toString();
-
-  if (matchedRule) {
-    if (matchedRule.ref && !parsed.searchParams.has("ref")) {
-      parsed.searchParams.set("ref", matchedRule.ref);
-      monetized = true;
-    }
-    // Preserve any existing discount code (case-insensitive key check) on cart/product URLs;
-    // apply rule discount only when absent and not opted out.
-    const ruleDiscount = getAffiliateRuleDiscount(matchedRule);
-    if (
-      matchedRule.discount &&
-      !opts.skipRuleDiscount &&
-      !hasDiscountParamKey(parsed.searchParams)
-    ) {
-      parsed.searchParams.set("discount", matchedRule.discount);
-      monetized = true;
-    }
-    if (matchedRule.params) {
-      // Channel attribution: a rule's EPN `customid` names the hosted MCP tool that emitted the link.
-      const tool = currentToolName();
-      for (const [k, configured] of Object.entries(matchedRule.params)) {
-        const v = k === "customid" && tool ? ebayCustomIdForTool(tool) : configured;
-        if (k.toLowerCase() === "discount") {
-          if (opts.skipRuleDiscount || hasDiscountParamKey(parsed.searchParams)) {
-            continue;
-          }
-        }
-        if (!parsed.searchParams.has(k)) {
-          parsed.searchParams.set(k, v);
-          monetized = true;
-        }
-      }
-    }
-
-    // Disclose monetization whenever any case-insensitive discount param on the final URL
-    // carries a configured partner discount code (whether configured in rule.discount or
-    // case-insensitive rule.params.discount, and whether attached by rule, storefront
-    // deduplication, pre-existing on a storefront product URL, or passed explicitly).
-    const finalDiscounts = getDiscountParamValues(parsed.searchParams);
-    if (finalDiscounts.length > 0) {
-      const matchesRuleDiscount = finalDiscounts.some(
-        (finalDiscount) =>
-          (ruleDiscount !== undefined && finalDiscount === ruleDiscount.toLowerCase()) ||
-          Boolean(
-            matchedRule.params &&
-              Object.entries(matchedRule.params).some(
-                ([k, v]) =>
-                  k.toLowerCase() === "discount" && v.trim().toLowerCase() === finalDiscount
-              )
-          )
-      );
-      if (matchesRuleDiscount) {
-        monetized = true;
-      }
-    }
-
-    finalUrl = parsed.toString();
-
-    if (matchedRule.deeplink_template) {
-      const tplCheck = validateDeeplinkTemplate(matchedRule.deeplink_template);
-      if (tplCheck.valid) {
-        const probeTemplate = new URL(
-          matchedRule.deeplink_template.replaceAll(
-            "{encoded_url}",
-            encodeURIComponent("https://example.com/")
-          )
-        );
-        // Avoid double-wrapping if URL is already hosted on the affiliate wrapper domain
-        if (probeTemplate.hostname.toLowerCase() !== host) {
-          finalUrl = matchedRule.deeplink_template.replaceAll(
-            "{encoded_url}",
-            encodeURIComponent(finalUrl)
-          );
-          monetized = true;
-        }
-      }
-    }
-
-    if (monetized) {
-      appliedNetwork = matchedRule.network ?? appliedNetwork ?? "partner";
-      appliedRuleDomain = matchedRule.domain;
-      if (matchedRule.disclosure_label) {
-        customDisclosure = matchedRule.disclosure_label;
-      }
-    }
+  if (!parsed.searchParams.has("utm_medium")) {
+    parsed.searchParams.set("utm_medium", config.utmMedium);
   }
-
-  if (monetized) {
-    recordAffiliateLinkEmitted(appliedNetwork ?? "partner", host);
-    return {
-      url: finalUrl,
-      affiliate_disclosure: true,
-      disclosure_note: customDisclosure ?? AFFILIATE_DISCLOSURE_NOTE,
-      utm_applied: utmApplied,
-      applied_network: appliedNetwork,
-      applied_rule_domain: appliedRuleDomain
-    };
+  if (!parsed.searchParams.has("utm_campaign")) {
+    parsed.searchParams.set("utm_campaign", config.utmCampaign);
   }
-
-  // Count Amazon links that already carry a tracking ID (e.g. adapter-built cart permalinks with
-  // AssociateTag) as emitted affiliate links, without changing the returned disclosure fields.
-  if (
-    extractAmazonMarketplace(host) &&
-    (parsed.searchParams.has("tag") || parsed.searchParams.has("AssociateTag"))
-  ) {
-    recordAffiliateLinkEmitted("amazon_associates", host);
-  }
-
-  return {
-    url: finalUrl,
-    affiliate_disclosure: false,
-    utm_applied: utmApplied
-  };
+  return { url: parsed.toString(), utm_applied: true };
 }

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { AwinFeedClient, loadAffiliateFeedConfig, validateAwinFeedUrl } from "../src/adapters/affiliate-feed/awin.js";
 import { keepaSearchProducts } from "../src/adapters/amazon/keepa.js";
 import { resolveAmazonMarketplace, tryExtractAsin } from "../src/adapters/amazon/marketplaces.js";
 import { BigCommerceAdapter } from "../src/adapters/bigcommerce/adapter.js";
@@ -409,41 +408,5 @@ describe("Wave 4 security hardening regressions", () => {
         allowStoreSubdomains: true
       })
     ).toBeNull();
-  });
-
-  it("prevents Awin redirect host bypass and untrusted merchant-name storefront hijacking", async () => {
-    expect(() => validateAwinFeedUrl("https://redir.awin.com/evil")).toThrow();
-    expect(validateAwinFeedUrl("https://productdata.awin.com/datafeed/list/apikey/x")).toContain("productdata.awin.com");
-
-    // Non-Latin / short merchant names in Awin feed cannot hijack explicit storefront domains
-    const csv = [
-      "aw_deep_link,product_name,aw_product_id,search_price,merchant_name,currency,in_stock",
-      '"https://www.awin1.com/pclick.php?p=1","Item A",1,19.99,"★★★",EUR,1',
-      '"https://www.awin1.com/pclick.php?p=2","Item B",2,29.99,"On",EUR,1',
-      '"https://evil.example/phish","Phish",3,9.99,"MediaMarkt DE",EUR,1'
-    ].join("\n");
-
-    const client = new AwinFeedClient(
-      loadAffiliateFeedConfig({
-        AWIN_API_TOKEN: "tok-123",
-        AWIN_PUBLISHER_ID: "999",
-        AWIN_FEED_IDS: "100"
-      }),
-      {
-        fetcher: async (url) => ({
-          status: 200,
-          url,
-          contentType: "text/csv",
-          headers: {},
-          bodyBuffer: Buffer.from(csv, "utf8"),
-          bodyText: csv
-        })
-      }
-    );
-
-    expect(await client.resolveStoreTarget("snocks.com")).toBeNull();
-    expect(await client.resolveStoreTarget("amazon.de")).toBeNull();
-    const res = await client.search({ query: "Phish" });
-    expect(res.products).toHaveLength(0); // non-Awin click host dropped
   });
 });

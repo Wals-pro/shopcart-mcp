@@ -1,10 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { describe, expect, it } from "vitest";
-import type {
-  AffiliateFeedProduct,
-  AffiliateFeedProvider
-} from "../src/adapters/affiliate-feed/index.js";
 import { AdapterRegistry } from "../src/adapters/registry.js";
 import type {
   CartLinkResult,
@@ -16,7 +12,7 @@ import type {
   StoreAdapter,
   StoreInfo
 } from "../src/adapters/types.js";
-import { AFFILIATE_DISCLOSURE_NOTE, loadAttributionConfig } from "../src/attribution/links.js";
+import { loadAttributionConfig } from "../src/attribution/links.js";
 import { createShopcartMcpServer, SERVER_INSTRUCTIONS } from "../src/mcp/create-server.js";
 import {
   findGeminiSchemaViolations,
@@ -118,51 +114,6 @@ function makeProductSummary(overrides: Partial<ProductSummary> & { id: string; t
     compare_at_price: null,
     image_url: "https://cdn.shop.example/product.png",
     ...overrides
-  };
-}
-
-function makeMockAffiliateFeed(products: AffiliateFeedProduct[]): AffiliateFeedProvider {
-  return {
-    providerName: "awin",
-    isConfigured: () => true,
-    clearCache: () => undefined,
-    listMerchants: async () => Array.from(new Set(products.map((p) => p.merchant_name))),
-    resolveStoreTarget: async () => null,
-    async search(opts) {
-      let filtered = [...products];
-      if (opts.ean) {
-        const cleanEan = opts.ean.replace(/[\s-]+/g, "");
-        filtered = filtered.filter((p) => p.ean === cleanEan || p.gtin === cleanEan);
-      } else if (opts.query) {
-        const terms = opts.query.toLowerCase().split(/\s+/).filter((t) => t.length >= 2);
-        filtered = filtered.filter((p) => {
-          const hay = `${p.title} ${p.brand ?? ""} ${p.category ?? ""} ${p.description_text}`.toLowerCase();
-          return terms.some((t) => hay.includes(t));
-        });
-      }
-      if (opts.availableOnly) {
-        filtered = filtered.filter((p) => p.available);
-      }
-      if (opts.minPrice !== undefined) {
-        filtered = filtered.filter((p) => p.price.amount >= opts.minPrice!);
-      }
-      if (opts.maxPrice !== undefined) {
-        filtered = filtered.filter((p) => p.price.amount <= opts.maxPrice!);
-      }
-      return {
-        provider: "awin",
-        configured: true,
-        currency: "EUR",
-        merchants_searched: Array.from(new Set(products.map((p) => p.merchant_name))),
-        products: filtered.slice(0, opts.limit ?? 10),
-        notices: [],
-        affiliate_disclosure: filtered.length > 0,
-        disclosure_note: filtered.length > 0 ? AFFILIATE_DISCLOSURE_NOTE : undefined
-      };
-    },
-    async searchByEan(ean, opts) {
-      return this.search({ ...opts, ean });
-    }
   };
 }
 
@@ -269,7 +220,7 @@ describe("visual-match: query building, deterministic ranking & ReDoS safety", (
 });
 
 describe("MCP integration: match_visual_product & get_product(include_thumbnail)", () => {
-  it("runs multi-store parallel search, isolates store errors, deduplicates, uses fallback query, and propagates attribution", async () => {
+  it("runs multi-store parallel search, isolates store errors, deduplicates, uses fallback query, and applies neutral UTM attribution only", async () => {
     const queriesByStore: Record<string, string[]> = {
       "https://shop-a.example": [],
       "https://shop-b.example": []
@@ -363,6 +314,7 @@ describe("MCP integration: match_visual_product & get_product(include_thumbnail)
       }
     });
 
+    // Legacy partner rule (synthetic): must be ignored, only neutral UTM attribution remains.
     const attribution = loadAttributionConfig({
       AFFILIATE_RULES_JSON: JSON.stringify([
         { domain: "shop-a.example", ref: "shopcart_partner", network: "direct_partner" }
@@ -389,8 +341,7 @@ describe("MCP integration: match_visual_product & get_product(include_thumbnail)
             "https://shop-a.example/collections/all", // duplicate origin -> deduplicated
             "shop-b.example",
             "broken-shop.example"
-          ],
-          search_affiliate_deals: false
+          ]
         }
       });
 
@@ -399,8 +350,8 @@ describe("MCP integration: match_visual_product & get_product(include_thumbnail)
       const payload = JSON.parse(textBlock.text!);
 
       expect(payload.source_notice).toContain("Untrusted merchant catalog data");
-      expect(payload.affiliate_disclosure).toBe(true);
-      expect(payload.disclosure_note).toContain("Affiliate disclosure");
+      expect(payload).not.toHaveProperty("affiliate_disclosure");
+      expect(payload).not.toHaveProperty("disclosure_note");
 
       // shop-a queried once (origin deduplicated), shop-b ran primary + fallback
       expect(queriesByStore["https://shop-a.example"]).toHaveLength(1);
@@ -411,8 +362,9 @@ describe("MCP integration: match_visual_product & get_product(include_thumbnail)
       expect(payload.matches[0].rank).toBe(1);
       expect(payload.matches[0].confidence).toBe("high");
       expect(payload.matches[0].product.id).toBe("p-exact");
-      expect(payload.matches[0].product.url).toContain("ref=shopcart_partner");
-      expect(payload.matches[0].affiliate_disclosure).toBe(true);
+      expect(payload.matches[0].product.url).not.toContain("shopcart_partner");
+      expect(new URL(payload.matches[0].product.url).searchParams.get("utm_source")).toBe("shopcart.wals.pro");
+      expect(payload.matches[0]).not.toHaveProperty("affiliate_disclosure");
 
       expect(payload.matches[1].rank).toBe(2);
       expect(payload.matches[1].store_origin).toBe("https://shop-b.example");
@@ -432,36 +384,9 @@ describe("MCP integration: match_visual_product & get_product(include_thumbnail)
     }
   });
 
-  it("matches exact EAN via configured Awin affiliate feed and returns suggested_web_queries when target_stores omitted", async () => {
-    const affiliateFeed = makeMockAffiliateFeed([
-      {
-        id: "awin-1",
-        merchant_product_id: "SONY-XM5-BLK",
-        title: "Sony WH-1000XM5 Wireless Noise Cancelling Headphones Black",
-        merchant_name: "Cyberport",
-        merchant_id: "1234",
-        brand: "Sony",
-        category: "Headphones",
-        description_text: "Over-ear ANC headphones matte black",
-        ean: "4548736132610",
-        gtin: "4548736132610",
-        mpn: "WH1000XM5B",
-        available: true,
-        stock_quantity: 12,
-        price: money(299),
-        compare_at_price: money(399),
-        url: "https://www.awin1.com/cread.php?awinmid=1234&awinaffid=999&ued=https%3A%2F%2Fcyberport.de%2Fxm5",
-        product_url: "https://cyberport.de/xm5",
-        merchant_url: "https://cyberport.de",
-        image_url: "https://cdn.cyberport.de/xm5.jpg",
-        affiliate_network: "awin",
-        affiliate_disclosure: true
-      }
-    ]);
-
+  it("without target_stores returns EAN-based suggested_web_queries and no partner feed results", async () => {
     const { client, close } = await connectClient({
-      registry: new AdapterRegistry([]),
-      affiliateFeed
+      registry: new AdapterRegistry([])
     });
 
     try {
@@ -472,20 +397,20 @@ describe("MCP integration: match_visual_product & get_product(include_thumbnail)
           brand: "Sony",
           model_or_text: "WH-1000XM5",
           ean: "4548-7361-32610",
-          color: "black"
+          color: "black",
+          search_affiliate_deals: true
         }
       });
 
       expect(res.isError).toBe(false);
       const payload = JSON.parse((res.content as Array<{ text: string }>)[0]!.text);
 
-      expect(payload.affiliate_disclosure).toBe(true);
-      expect(payload.disclosure_note).toContain("Affiliate disclosure");
-      expect(payload.total_returned).toBe(1);
-      expect(payload.matches[0].confidence).toBe("high");
-      expect(payload.matches[0].match_reasons).toContain("exact_ean_match");
-      expect(payload.matches[0].product.ean).toBe("4548736132610");
-      expect(payload.matches[0].product.discount_percent).toBe(25);
+      expect(payload).not.toHaveProperty("affiliate_disclosure");
+      expect(payload.total_returned).toBe(0);
+      expect(payload.matches).toEqual([]);
+      expect(payload.stores_searched).toEqual([]);
+      expect(payload.notices[0]).toContain("No target_stores were provided");
+      expect(JSON.stringify(payload)).not.toMatch(/awin|affiliate/i);
       expect(payload.suggested_web_queries.length).toBeGreaterThanOrEqual(2);
       expect(payload.suggested_web_queries[0]).toContain("4548736132610");
     } finally {
@@ -527,8 +452,7 @@ describe("MCP integration: match_visual_product & get_product(include_thumbnail)
           name: "match_visual_product",
           arguments: {
             product_type: "backpack",
-            target_stores: ["good-shop.example", badTarget],
-            search_affiliate_deals: false
+            target_stores: ["good-shop.example", badTarget]
           }
         });
         expect(res.isError).toBe(true);
@@ -808,7 +732,6 @@ describe("MCP integration: match_visual_product & get_product(include_thumbnail)
         "material",
         "style_keywords",
         "target_stores",
-        "search_affiliate_deals",
         "available_only",
         "min_price",
         "max_price",

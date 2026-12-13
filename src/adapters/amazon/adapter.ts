@@ -11,27 +11,24 @@ import type {
   StoreAdapter,
   StoreInfo
 } from "../types.js";
-import { keepaGetProduct, keepaSearchProducts } from "./keepa.js";
+import { keepaGetProduct, keepaSearchProducts, type AmazonFetcher } from "./keepa.js";
 import {
   extractAsin,
   resolveAmazonMarketplace,
-  resolveAssociateTag,
   tryExtractAsin,
   type AmazonMarketplace
 } from "./marketplaces.js";
-import { paApiGetItem, paApiSearchItems, type AmazonFetcher, type PaApiCredentials } from "./paapi.js";
 
-export type AmazonSearchProvider = "paapi" | "keepa" | "none";
+export type AmazonSearchProvider = "keepa" | "none";
 
 export interface AmazonAdapterOptions {
   env?: NodeJS.ProcessEnv;
   fetcher?: AmazonFetcher;
-  now?: () => Date;
 }
 
 export function buildAmazonSearchGuidance(origin: string): string {
   return (
-    `Amazon live search requires PA-API or Keepa credentials (not configured on this server). ` +
+    `Amazon live search requires Keepa credentials (not configured on this server). ` +
     `Use your built-in web search to find the matching Amazon product URLs or 10-character ASINs on ${origin}, ` +
     `then pass those ASINs directly into create_cart_link(store_url='${origin}', items=[{variant_id: '<ASIN>', quantity: 1}]) ` +
     `to generate a real multi-item Amazon Add-to-Cart link!`
@@ -42,27 +39,14 @@ export class AmazonAdapter implements StoreAdapter {
   readonly platform = "amazon";
   private readonly envOverride?: NodeJS.ProcessEnv;
   private readonly fetcher?: AmazonFetcher;
-  private readonly nowFn?: () => Date;
 
   constructor(options: AmazonAdapterOptions = {}) {
     this.envOverride = options.env;
     this.fetcher = options.fetcher;
-    this.nowFn = options.now;
   }
 
   private getEnv(): NodeJS.ProcessEnv {
     return this.envOverride ?? process.env;
-  }
-
-  private resolvePaApiCredentials(marketplace: AmazonMarketplace): PaApiCredentials | null {
-    const env = this.getEnv();
-    const accessKey = env.AMAZON_PAAPI_ACCESS_KEY?.trim();
-    const secretKey = env.AMAZON_PAAPI_SECRET_KEY?.trim();
-    const partnerTag = resolveAssociateTag(marketplace, env);
-    if (!accessKey || !secretKey || !partnerTag) {
-      return null;
-    }
-    return { accessKey, secretKey, partnerTag };
   }
 
   private resolveKeepaApiKey(marketplace: AmazonMarketplace): string | null {
@@ -72,7 +56,6 @@ export class AmazonAdapter implements StoreAdapter {
   }
 
   private getActiveSearchProvider(marketplace: AmazonMarketplace): AmazonSearchProvider {
-    if (this.resolvePaApiCredentials(marketplace)) return "paapi";
     if (this.resolveKeepaApiKey(marketplace)) return "keepa";
     return "none";
   }
@@ -93,7 +76,6 @@ export class AmazonAdapter implements StoreAdapter {
 
     const searchProvider = this.getActiveSearchProvider(marketplace);
     const liveSearch = searchProvider !== "none";
-    const associateTag = resolveAssociateTag(marketplace, this.getEnv());
 
     return {
       platform: "amazon",
@@ -110,8 +92,7 @@ export class AmazonAdapter implements StoreAdapter {
         storefrontMcpTools: [],
         liveSearch,
         searchProvider,
-        asinCartPermalink: true,
-        affiliateTagConfigured: Boolean(associateTag)
+        asinCartPermalink: true
       }
     };
   }
@@ -138,7 +119,7 @@ export class AmazonAdapter implements StoreAdapter {
 
     if (!query) {
       const guidance =
-        `Provide a non-empty 'query' parameter to search ${marketplace.origin} via ${provider === "paapi" ? "Amazon PA-API 5.0" : "Keepa"}, ` +
+        `Provide a non-empty 'query' parameter to search ${marketplace.origin} via Keepa, ` +
         `or pass known 10-character ASINs directly into create_cart_link.`;
       return {
         store_origin: marketplace.origin,
@@ -152,18 +133,7 @@ export class AmazonAdapter implements StoreAdapter {
     let items: ProductSummary[] = [];
     const notices: string[] = [];
 
-    if (provider === "paapi") {
-      const credentials = this.resolvePaApiCredentials(marketplace)!;
-      items = await paApiSearchItems({
-        marketplace,
-        query,
-        limit,
-        credentials,
-        fetcher: this.fetcher,
-        concurrencyKey: opts.concurrencyKey,
-        now: this.nowFn?.()
-      });
-    } else if (provider === "keepa") {
+    if (provider === "keepa") {
       const apiKey = this.resolveKeepaApiKey(marketplace)!;
       items = await keepaSearchProducts({
         marketplace,
@@ -207,24 +177,7 @@ export class AmazonAdapter implements StoreAdapter {
     const asin = extractAsin(handleOrUrl);
     const provider = this.getActiveSearchProvider(marketplace);
 
-    if (provider === "paapi") {
-      const credentials = this.resolvePaApiCredentials(marketplace)!;
-      const detail = await paApiGetItem({
-        marketplace,
-        asin,
-        credentials,
-        fetcher: this.fetcher,
-        concurrencyKey: opts.concurrencyKey,
-        now: this.nowFn?.()
-      });
-      if (detail) {
-        return {
-          store_origin: marketplace.origin,
-          currency: detail.variants[0]?.price.currency ?? marketplace.currency,
-          product: detail
-        };
-      }
-    } else if (provider === "keepa") {
+    if (provider === "keepa") {
       const apiKey = this.resolveKeepaApiKey(marketplace)!;
       const detail = await keepaGetProduct({
         marketplace,
@@ -251,7 +204,7 @@ export class AmazonAdapter implements StoreAdapter {
       product_type: null,
       description_text:
         `Canonical Amazon product reference for ASIN ${asin} on ${marketplace.origin}. ` +
-        `Live price and availability require PA-API or Keepa credentials. ` +
+        `Live price and availability require Keepa credentials. ` +
         `Pass variant_id '${asin}' into create_cart_link(store_url='${marketplace.origin}', items=[{variant_id: '${asin}', quantity: 1}]) to generate an official Amazon Add-to-Cart confirmation link.`,
       available: true,
       url: `${marketplace.origin}/dp/${asin}`,
@@ -314,7 +267,7 @@ export class AmazonAdapter implements StoreAdapter {
       );
     }
 
-    // Optional live verification when PA-API or Keepa is configured and verifyHandles is provided
+    // Optional live verification when Keepa is configured and verifyHandles is provided
     const verifiedMap = new Map<string, ProductDetail>();
     const provider = this.getActiveSearchProvider(marketplace);
     if (provider !== "none" && opts.verifyHandles && opts.verifyHandles.length > 0) {
@@ -349,11 +302,6 @@ export class AmazonAdapter implements StoreAdapter {
       params.set(`Quantity.${slot}`, String(item.quantity));
     });
 
-    const associateTag = resolveAssociateTag(marketplace, this.getEnv());
-    if (associateTag) {
-      params.set("AssociateTag", associateTag);
-    }
-
     const cartUrl = `${marketplace.origin}/gp/aws/cart/add.html?${params.toString()}`;
 
     const resultItems: CartLinkItemResult[] = normalizedItems.map((item) => {
@@ -383,7 +331,6 @@ export class AmazonAdapter implements StoreAdapter {
       cart_url: cartUrl,
       mode: "cart",
       items: resultItems,
-      ...(associateTag ? { affiliate_disclosure: true } : {}),
       warnings,
       next_step:
         "Present this link to the user. Opening it loads Amazon's official 'Add to Cart?' confirmation page where the user can add all items to their Amazon shopping cart with one click (no purchase is completed automatically)."

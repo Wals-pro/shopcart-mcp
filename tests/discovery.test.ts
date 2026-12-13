@@ -84,7 +84,7 @@ describe("Agent discovery (GEO/AEO): llms.txt, llms-full.txt, robots.txt, sitema
     for (const platform of ["Shopify", "WooCommerce", "BigCommerce", "Amazon", "Shopware 6", "Magento 2", "JSON-LD"]) {
       expect(res.text).toContain(platform);
     }
-    for (const tool of ["list_collections", "get_store_policies", "search_affiliate_deals"]) {
+    for (const tool of ["list_collections", "get_store_policies"]) {
       expect(res.text).toContain(tool);
     }
     expect(res.text).not.toMatch(/all 4 tools|four tools|4 Read-Only Tools/i);

@@ -1,10 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type {
-  AffiliateFeedProvider,
-  AwinPromotionsProvider
-} from "../../src/adapters/affiliate-feed/index.js";
 import { AdapterRegistry } from "../../src/adapters/registry.js";
 import type {
   CartLinkItemInput,
@@ -27,7 +23,6 @@ import type {
 } from "../../src/adapters/types.js";
 import { DISCOUNT_DISCLAIMER, SOURCE_NOTICE_DISCOUNTS } from "../../src/adapters/shopify/discounts.js";
 import { loadAttributionConfig } from "../../src/attribution/links.js";
-import { loadComparisonConfig } from "../../src/comparison/deep-links.js";
 import { createShopcartMcpServer } from "../../src/mcp/create-server.js";
 import type { AnthropicToolDefinition } from "./types.js";
 import { StoreTrustChecker } from "../../src/trust/check-store-trust.js";
@@ -849,47 +844,6 @@ export class FixtureShopifyAdapter implements StoreAdapter {
   }
 }
 
-function createUnconfiguredAffiliateFeed(): AffiliateFeedProvider {
-  const emptyResult = {
-    provider: "awin" as const,
-    configured: false,
-    currency: "EUR",
-    affiliate_disclosure: false,
-    merchants_searched: [] as string[],
-    products: [],
-    notices: ["Live partner product feeds are not configured on this instance."]
-  };
-  return {
-    providerName: "awin",
-    isConfigured: () => false,
-    clearCache: () => undefined,
-    listMerchants: async () => [],
-    resolveStoreTarget: async () => null,
-    search: async () => emptyResult,
-    searchByEan: async () => emptyResult
-  };
-}
-
-function createUnconfiguredAwinPromotions(): AwinPromotionsProvider {
-  return {
-    providerName: "awin_promotions",
-    isConfigured: () => false,
-    clearCache: () => undefined,
-    search: async (opts) => ({
-      provider: "awin_promotions",
-      configured: false,
-      region: opts.region,
-      awin_region_code: opts.region === "UK" ? "GB" : opts.region,
-      live_vouchers: [],
-      live_deals: [],
-      notices: [
-        "Awin Publisher Promotions API is not configured on this instance; returning deterministic 1-click Tier-B regional deal community links."
-      ],
-      affiliate_disclosure: false
-    })
-  };
-}
-
 export interface McpTestSession {
   server: McpServer;
   client: Client;
@@ -919,9 +873,6 @@ export async function createMcpTestSession(): Promise<McpTestSession> {
     enableVisualMatch: true,
     registry,
     attribution: loadAttributionConfig({}),
-    comparison: loadComparisonConfig({}),
-    affiliateFeed: createUnconfiguredAffiliateFeed(),
-    awinPromotions: createUnconfiguredAwinPromotions(),
     storeTrust: new StoreTrustChecker({ fetcher: createTrustFixtureFetcher() }),
     thumbnailFetcher: async (url) => ({
       status: 404,

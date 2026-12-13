@@ -440,7 +440,7 @@ const CORE_GUIDES: readonly GuideDefinition[] = [
       {
         question: "Funktioniert ein ChatGPT-Warenkorb auch bei Amazon?",
         answer:
-          "Amazon blockiert automatisierte Drittanbieter-Checkout-Bots und offenes Katalog-Scraping. Mit ShopCart MCP kannst du jedoch offizielle Amazon-Multi-Artikel-Links (/gp/aws/cart/add.html) für 10 Marktplätze erzeugen — die Artikel nennst du per Link oder ASIN, eine Live-Suche bei Amazon gibt es nur im Self-Hosting mit eigenem Keepa- oder PA-API-Schlüssel. Volle Live-Suche bieten öffentliche Shops auf Shopify, WooCommerce, BigCommerce, Shopware 6 und Magento 2."
+          "Amazon blockiert automatisierte Drittanbieter-Checkout-Bots und offenes Katalog-Scraping. Mit ShopCart MCP kannst du jedoch offizielle Amazon-Multi-Artikel-Links (/gp/aws/cart/add.html) für 10 Marktplätze erzeugen — die Artikel nennst du per Link oder ASIN, eine Live-Suche bei Amazon gibt es nur im Self-Hosting mit eigenem Keepa-Schlüssel. Volle Live-Suche bieten öffentliche Shops auf Shopify, WooCommerce, BigCommerce, Shopware 6 und Magento 2."
       },
       {
         question: "Kann ChatGPT mit ShopCart MCP selbstständig bestellen oder bezahlen?",

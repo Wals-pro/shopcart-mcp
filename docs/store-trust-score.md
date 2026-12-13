@@ -18,7 +18,6 @@ Jedes Ergebnis enthält `score_explanation` und `score_explanation_de` mit feste
 |---|---:|---|
 | Eintrag auf einer Warnliste (erste Liste / jede weitere) | 55 / +20 | Watchlist Internet (Fake-Shops), Verbraucherzentrale, CERT Polska Warning List |
 | Nur Zahlungsarten ohne Käuferschutz (Vorkasse, Sofortüberweisung, Krypto, Gutschein) | 25 | Watchlist Internet, BSI „Online-Shopping“, Polizei-Beratung „E-Commerce“, Europol „E-commerce tips“, ICPEN econsumer |
-| Preis mehr als 50 % unter dem Median von mindestens 3 anderen Angeboten | 20 | Polizei-Beratung, Europol, EVZ |
 | TLS-Zertifikatsfehler | 20 | BSI, APWG |
 | Domain jünger als 90 Tage / jünger als 1 Jahr | 20 / 8 | BSI, Watchlist Internet, APWG |
 | Kein (oder toter) Impressum-Link, deutschsprachiger bzw. DACH-Shop / sonst | 15 / 6 | Verbraucherzentrale, EVZ, EU-CPC-Netzwerk |

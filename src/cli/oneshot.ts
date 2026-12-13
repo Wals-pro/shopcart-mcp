@@ -1,7 +1,6 @@
 import { AdapterRegistry } from "../adapters/registry.js";
 import type { PolicyTopic, ProductSortBy } from "../adapters/types.js";
 import {
-  AFFILIATE_DISCLOSURE_NOTE,
   applyAttribution,
   loadAttributionConfig,
   type AttributionConfig
@@ -756,7 +755,7 @@ async function executeParsedCommand(
     }
     if (store.platform === "amazon" && !store.capabilities.liveSearch) {
       notices.push(
-        `Amazon multi-item cart permalinks are ready on ${store.origin}. Live catalog search requires PA-API or Keepa credentials; pass ASINs directly to 'cart'.`
+        `Amazon multi-item cart permalinks are ready on ${store.origin}. Live catalog search requires Keepa credentials; pass ASINs directly to 'cart'.`
       );
     }
     return { store, notices };
@@ -806,19 +805,10 @@ async function executeParsedCommand(
       maxPrice: cmd.maxPrice
     });
 
-    let anyAffiliate = false;
-    let disclosureNote: string | undefined;
-    const decoratedProducts = result.products.map((product) => {
-      const decorated = applyAttribution(product.url, attribution, { kind: "product" });
-      if (decorated.affiliate_disclosure) {
-        anyAffiliate = true;
-        disclosureNote = disclosureNote ?? decorated.disclosure_note;
-      }
-      return {
-        ...product,
-        url: decorated.url
-      };
-    });
+    const decoratedProducts = result.products.map((product) => ({
+      ...product,
+      url: applyAttribution(product.url, attribution).url
+    }));
 
     return {
       store_origin: result.store_origin,
@@ -826,10 +816,6 @@ async function executeParsedCommand(
       source_notice: SOURCE_NOTICE_CATALOG,
       ...(result.collection ? { collection: result.collection } : {}),
       ...(result.sort_by ? { sort_by: result.sort_by } : {}),
-      affiliate_disclosure: anyAffiliate,
-      ...(anyAffiliate
-        ? { disclosure_note: disclosureNote ?? AFFILIATE_DISCLOSURE_NOTE }
-        : {}),
       total_returned: decoratedProducts.length,
       products: decoratedProducts,
       ...(result.agent_guidance ? { agent_guidance: result.agent_guidance } : {}),
@@ -842,15 +828,11 @@ async function executeParsedCommand(
     const origin = normalizeStoreOrigin(cmd.store);
     const adapter = await registry.resolveAdapter(origin);
     const result = await adapter.getProduct(origin, cmd.handleOrUrl);
-    const decorated = applyAttribution(result.product.url, attribution, { kind: "product" });
+    const decorated = applyAttribution(result.product.url, attribution);
     return {
       store_origin: result.store_origin,
       currency: result.currency,
       source_notice: SOURCE_NOTICE_PRODUCT,
-      affiliate_disclosure: decorated.affiliate_disclosure,
-      ...(decorated.affiliate_disclosure
-        ? { disclosure_note: decorated.disclosure_note ?? AFFILIATE_DISCLOSURE_NOTE }
-        : {}),
       product: {
         ...result.product,
         url: decorated.url
@@ -921,31 +903,18 @@ async function executeParsedCommand(
     }
   }
 
-  const decorated = applyAttribution(rawCartUrl, attribution, { kind: "cart" });
-  let anyAffiliate = Boolean(result.affiliate_disclosure || decorated.affiliate_disclosure);
-  let disclosureNote = decorated.disclosure_note;
-  const decoratedAdditionalLinks = result.additional_cart_links?.map((link) => {
-    const decLink = applyAttribution(link.cart_url, attribution, { kind: "cart" });
-    if (decLink.affiliate_disclosure) {
-      anyAffiliate = true;
-      disclosureNote = disclosureNote ?? decLink.disclosure_note;
-    }
-    return {
-      ...link,
-      cart_url: decLink.url
-    };
-  });
+  const decorated = applyAttribution(rawCartUrl, attribution);
+  const decoratedAdditionalLinks = result.additional_cart_links?.map((link) => ({
+    ...link,
+    cart_url: applyAttribution(link.cart_url, attribution).url
+  }));
 
   return {
     ...result,
     cart_url: decorated.url,
     ...(cmd.note ? { note: cmd.note } : {}),
     warnings,
-    ...(decoratedAdditionalLinks ? { additional_cart_links: decoratedAdditionalLinks } : {}),
-    affiliate_disclosure: anyAffiliate,
-    ...(anyAffiliate
-      ? { disclosure_note: disclosureNote ?? AFFILIATE_DISCLOSURE_NOTE }
-      : {})
+    ...(decoratedAdditionalLinks ? { additional_cart_links: decoratedAdditionalLinks } : {})
   };
 }
 

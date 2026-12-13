@@ -6,12 +6,6 @@ import {
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import {
-  createAwinPromotionsProvider,
-  isCrossStoreAlias,
-  type AffiliateFeedProvider,
-  type AwinPromotionsProvider
-} from "../adapters/affiliate-feed/index.js";
 import { AdapterRegistry } from "../adapters/registry.js";
 import {
   normalizeSecondhandSearchParams,
@@ -19,26 +13,19 @@ import {
 } from "../adapters/secondhand/index.js";
 import {
   DISCOUNT_DISCLAIMER,
-  extractPartnerRuleDiscounts,
-  mergePartnerRuleDiscounts,
   SOURCE_NOTICE_DISCOUNTS
 } from "../adapters/shopify/discounts.js";
 import type { DiscountSource } from "../adapters/types.js";
 import {
-  AFFILIATE_DISCLOSURE_NOTE,
   applyAttribution,
-  getAffiliateRuleDiscount,
   loadAttributionConfig,
-  matchAffiliateRule,
   type AttributionConfig
 } from "../attribution/links.js";
 import {
   buildComparisonLinks,
   buildDealSearchLinks,
   decorateComparisonOutboundUrl,
-  loadComparisonConfig,
-  normalizeEan,
-  type ComparisonConfig
+  normalizeEan
 } from "../comparison/deep-links.js";
 import {
   fetchVerifiedThumbnail,
@@ -72,9 +59,6 @@ export interface QuotaCheckResult {
 export interface ToolRuntimeContext {
   registry: AdapterRegistry;
   attribution?: AttributionConfig;
-  affiliateFeed?: AffiliateFeedProvider;
-  awinPromotions?: AwinPromotionsProvider;
-  comparison?: ComparisonConfig;
   env?: NodeJS.ProcessEnv;
   concurrencyKey?: string;
   consumeQuota?: (toolName: string) => Promise<QuotaCheckResult>;
@@ -207,9 +191,6 @@ async function runGuardedTool<T>(
 
 export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext): void {
   const attribution = ctx.attribution ?? loadAttributionConfig();
-  const affiliateFeed = ctx.affiliateFeed;
-  const awinPromotions = ctx.awinPromotions ?? createAwinPromotionsProvider();
-  const comparisonConfig = ctx.comparison ?? loadComparisonConfig();
 
   server.registerTool(
     "discover_stores",
@@ -402,7 +383,7 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
         }
         if (store.platform === "amazon" && !store.capabilities.liveSearch) {
           notices.push(
-            `Amazon multi-item cart permalinks are ready on ${store.origin}. Live catalog search requires PA-API or Keepa credentials; find ASINs or Amazon product URLs via web search and pass them directly to create_cart_link.`
+            `Amazon multi-item cart permalinks are ready on ${store.origin}. Live catalog search requires Keepa credentials; find ASINs or Amazon product URLs via web search and pass them directly to create_cart_link.`
           );
         }
         return {
@@ -532,53 +513,6 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
     },
     async ({ store_url, query, collection, sort_by, limit, available_only, min_price, max_price }) =>
       runGuardedTool(ctx, "search_products", async () => {
-        const trimmedStore = store_url.trim();
-        const feedTarget = affiliateFeed
-          ? await affiliateFeed.resolveStoreTarget(trimmedStore, ctx.concurrencyKey)
-          : isCrossStoreAlias(trimmedStore)
-            ? ({ mode: "all" } as const)
-            : null;
-
-        if (feedTarget) {
-          if (!affiliateFeed || !affiliateFeed.isConfigured()) {
-            return {
-              store_origin: "affiliate_feed:unconfigured",
-              currency: "EUR",
-              source_notice: SOURCE_NOTICE_CATALOG,
-              affiliate_disclosure: false,
-              total_returned: 0,
-              products: [],
-              notices: [
-                "Cross-store affiliate product feeds are not configured on this instance. Pass a specific online store domain (e.g. 'snocks.com') instead."
-              ]
-            };
-          }
-
-          const feedRes = await affiliateFeed.search({
-            query,
-            merchant: feedTarget.mode === "merchant" ? feedTarget.merchant : undefined,
-            limit: limit ?? 10,
-            availableOnly: available_only,
-            minPrice: min_price,
-            maxPrice: max_price,
-            concurrencyKey: ctx.concurrencyKey
-          });
-          return {
-            store_origin:
-              feedTarget.mode === "merchant"
-                ? `affiliate_feed:${feedTarget.merchant}`
-                : "affiliate_feed:awin",
-            currency: feedRes.currency,
-            source_notice: SOURCE_NOTICE_CATALOG,
-            affiliate_disclosure: feedRes.affiliate_disclosure,
-            ...(feedRes.disclosure_note ? { disclosure_note: feedRes.disclosure_note } : {}),
-            merchants_searched: feedRes.merchants_searched,
-            total_returned: feedRes.products.length,
-            products: feedRes.products,
-            ...(feedRes.notices.length > 0 ? { notices: feedRes.notices } : {})
-          };
-        }
-
         const origin = normalizeStoreOrigin(store_url);
         const adapter = await ctx.registry.resolveAdapter(origin, ctx.concurrencyKey);
         const result = await adapter.searchProducts(origin, {
@@ -592,34 +526,16 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
           concurrencyKey: ctx.concurrencyKey
         });
 
-        let anyAffiliate = Boolean(result.affiliate_disclosure);
-        let disclosureNote: string | undefined;
-        const decoratedProducts = result.products.map((product) => {
-          const decorated = applyAttribution(product.url, attribution, { kind: "product" });
-          if (decorated.affiliate_disclosure) {
-            anyAffiliate = true;
-            disclosureNote = disclosureNote ?? decorated.disclosure_note;
-          }
-          return {
-            ...product,
-            url: decorated.url
-          };
-        });
+        const decoratedProducts = result.products.map((product) => ({
+          ...product,
+          url: applyAttribution(product.url, attribution).url
+        }));
 
         let searchHints = result.search_hints;
         if (adapter.platform === "secondhand" && result.search_hints?.search_url) {
-          const decoratedHint = decorateComparisonOutboundUrl(
-            result.search_hints.search_url,
-            attribution,
-            comparisonConfig
-          );
-          if (decoratedHint.affiliate_disclosure) {
-            anyAffiliate = true;
-            disclosureNote = disclosureNote ?? decoratedHint.disclosure_note;
-          }
           searchHints = {
             ...result.search_hints,
-            search_url: decoratedHint.url
+            search_url: decorateComparisonOutboundUrl(result.search_hints.search_url)
           };
         }
 
@@ -630,10 +546,6 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
           ...(result.collection ? { collection: result.collection } : {}),
           ...(result.sort_by ? { sort_by: result.sort_by } : {}),
           ...(result.handoff_tier ? { handoff_tier: result.handoff_tier } : {}),
-          affiliate_disclosure: anyAffiliate,
-          ...(anyAffiliate
-            ? { disclosure_note: disclosureNote ?? AFFILIATE_DISCLOSURE_NOTE }
-            : {}),
           total_returned: decoratedProducts.length,
           products: decoratedProducts,
           ...(result.agent_guidance ? { agent_guidance: result.agent_guidance } : {}),
@@ -679,19 +591,12 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
         const result = await adapter.getProduct(origin, handle_or_url, {
           concurrencyKey: ctx.concurrencyKey
         });
-        const decorated = applyAttribution(result.product.url, attribution, { kind: "product" });
-        const anyAffiliate = Boolean(
-          result.affiliate_disclosure || decorated.affiliate_disclosure
-        );
+        const decorated = applyAttribution(result.product.url, attribution);
         const payload = {
           store_origin: result.store_origin,
           currency: result.currency,
           source_notice: SOURCE_NOTICE_PRODUCT,
           ...(result.handoff_tier ? { handoff_tier: result.handoff_tier } : {}),
-          affiliate_disclosure: anyAffiliate,
-          ...(anyAffiliate
-            ? { disclosure_note: decorated.disclosure_note ?? AFFILIATE_DISCLOSURE_NOTE }
-            : {}),
           product: {
             ...result.product,
             url: decorated.url
@@ -832,7 +737,7 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
     {
       title: "Check Store Warning Signs",
       description:
-        "Use proactively BEFORE recommending payment at an unfamiliar shop, and whenever the user asks whether an online store is trustworthy, legit, a scam or a fake shop (e.g. 'ist dieser Shop seriös?', 'Fake-Shop?', 'kann ich da bestellen?', 'is this store legit/a scam?'). Checks public warning lists (CERT Polska Warning List, Phishing.Database) for the exact host or its registrable domain, domain age via RDAP, TLS, imprint/company details, freemail-only contact, prepayment-only payment, missing terms/returns/privacy links, unfilled template text, and optionally the price vs. at least three other offers for a product_url. Returns no verdict, only a warning_signal_score (0–100; null when data_coverage is too low), data_coverage (0–1), third_party_list_hits and every signal with its points, fact and source, plus disclaimer, disclaimer_de, correction_notice and wording_rules. Report the score with its data coverage, always together with score_explanation, and the facts; recommend buyer-protected payment for every shop; never call a shop a fake shop, scam or fraud yourself and never present a low score as proof of trustworthiness. Automatic assessment without warranty; read-only.",
+        "Use proactively BEFORE recommending payment at an unfamiliar shop, and whenever the user asks whether an online store is trustworthy, legit, a scam or a fake shop (e.g. 'ist dieser Shop seriös?', 'Fake-Shop?', 'kann ich da bestellen?', 'is this store legit/a scam?'). Checks public warning lists (CERT Polska Warning List, Phishing.Database) for the exact host or its registrable domain, domain age via RDAP, TLS, imprint/company details, freemail-only contact, prepayment-only payment, missing terms/returns/privacy links, unfilled template text, and optionally a very high advertised discount for a product_url. Returns no verdict, only a warning_signal_score (0–100; null when data_coverage is too low), data_coverage (0–1), third_party_list_hits and every signal with its points, fact and source, plus disclaimer, disclaimer_de, correction_notice and wording_rules. Report the score with its data coverage, always together with score_explanation, and the facts; recommend buyer-protected payment for every shop; never call a shop a fake shop, scam or fraud yourself and never present a low score as proof of trustworthiness. Automatic assessment without warranty; read-only.",
       inputSchema: {
         store_url: z
           .string()
@@ -866,7 +771,6 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
           origin,
           productUrl,
           registry: ctx.registry,
-          affiliateFeed,
           concurrencyKey: ctx.concurrencyKey
         });
       })
@@ -888,16 +792,15 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
         const origin = normalizeStoreOrigin(store_url);
         const adapter = await ctx.registry.resolveAdapter(origin, ctx.concurrencyKey);
         if (!adapter.findStoreDiscounts) {
-          const partnerCodes = extractPartnerRuleDiscounts(origin, attribution);
           return {
             store_origin: origin,
-            codes: partnerCodes,
+            codes: [],
             automatic_deals: [],
-            checked_sources: attribution.affiliateRules.length > 0 ? ["partner_rules"] : [],
+            checked_sources: [],
             source_notice: SOURCE_NOTICE_DISCOUNTS,
             disclaimer: DISCOUNT_DISCLAIMER,
             notices: [
-              `Automatic storefront banner and collection discount scanning is currently supported for Shopify storefronts only ('${origin}' resolved to platform '${adapter.platform}').${partnerCodes.length > 0 ? " Returning configured partner discount code(s)." : ""}`
+              `Automatic storefront banner and collection discount scanning is currently supported for Shopify storefronts only ('${origin}' resolved to platform '${adapter.platform}').`
             ]
           };
         }
@@ -905,7 +808,7 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
           concurrencyKey: ctx.concurrencyKey
         });
         return {
-          ...mergePartnerRuleDiscounts(rawResult, attribution, [origin]),
+          ...rawResult,
           next_step:
             "Share only the verified promo codes and automatic deals returned above (never invent codes). Pass any verified code into create_cart_link when building a cart."
         };
@@ -1002,7 +905,7 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
               fastMode: true,
               concurrencyKey: ctx.concurrencyKey
             });
-            discovered = mergePartnerRuleDiscounts(rawDiscounts, attribution, [origin]);
+            discovered = rawDiscounts;
           } catch (err) {
             if (
               err instanceof SsrfError &&
@@ -1013,18 +916,7 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
             ) {
               throw err;
             }
-            // Fall back to synchronous partner rule check if storefront scan failed/timed out
-            const partnerFallback = extractPartnerRuleDiscounts(origin, attribution);
-            if (partnerFallback.length > 0) {
-              discovered = {
-                store_origin: origin,
-                codes: partnerFallback,
-                automatic_deals: [],
-                checked_sources: ["partner_rules"],
-                source_notice: SOURCE_NOTICE_DISCOUNTS,
-                disclaimer: DISCOUNT_DISCLAIMER
-              };
-            }
+            // Storefront scan failed or timed out: build the cart link without an auto-applied code.
           }
 
           const bestHigh = discovered?.codes.find((c) => c.confidence === "high");
@@ -1041,9 +933,7 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
               hasStorefrontDiscountText = true;
             }
             discountNotice =
-              bestHigh.source === "partner_rule"
-                ? "Configured partner discount code auto-applied to the cart link. Eligibility, exclusions, and expiration are validated by the merchant at checkout."
-                : "Publicly advertised storefront discount code auto-applied to the cart link. Eligibility, minimum order values, exclusions, and expiration are validated by the merchant at checkout.";
+              "Publicly advertised storefront discount code auto-applied to the cart link. Eligibility, minimum order values, exclusions, and expiration are validated by the merchant at checkout.";
           } else if (discovered && discovered.automatic_deals.length > 0) {
             hasStorefrontDiscountText = true;
             discountContext = discovered.automatic_deals[0]!.text;
@@ -1062,98 +952,11 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
             concurrencyKey: ctx.concurrencyKey
           }
         );
-        const decorated = applyAttribution(result.cart_url, attribution, {
-          kind: "cart",
-          skipRuleDiscount: auto_apply_discount === false && !discount_code
-        });
-        let anyAffiliate = Boolean(
-          result.affiliate_disclosure ||
-            decorated.affiliate_disclosure ||
-            discountSource === "partner_rule"
-        );
-        let disclosureNote = decorated.disclosure_note;
-
-        // Ensure partner discount disclosure stays consistent across submitted origin,
-        // canonical result.store_origin, and same-site www./apex aliases.
-        if (!anyAffiliate && attribution.affiliateRules.length > 0) {
-          const finalDiscounts = new Set<string>();
-          try {
-            const parsedDecorated = new URL(decorated.url);
-            for (const [k, v] of parsedDecorated.searchParams.entries()) {
-              if (k.toLowerCase() === "discount" && v.trim()) {
-                finalDiscounts.add(v.trim().toLowerCase());
-              }
-            }
-          } catch {
-            // ignore unparseable URL
-          }
-          if (effectiveDiscountCode?.trim()) {
-            finalDiscounts.add(effectiveDiscountCode.trim().toLowerCase());
-          }
-
-          if (finalDiscounts.size > 0) {
-            // Always include the requested origin alongside result.store_origin so a partner code
-            // surfaced for host A still triggers affiliate disclosure if the cart host redirects
-            // or drifts cross-site to host B.
-            const candidateOrigins = new Set<string>([result.store_origin, origin]);
-            for (const orig of [...candidateOrigins]) {
-              try {
-                const u = new URL(orig);
-                const h = u.hostname.toLowerCase();
-                const altHost = h.startsWith("www.") ? h.slice(4) : `www.${h}`;
-                const altOrigin = `${u.protocol}//${altHost}`;
-                if (isSameStoreSite(orig, altOrigin)) {
-                  candidateOrigins.add(altOrigin);
-                }
-              } catch {
-                // ignore
-              }
-            }
-
-            for (const candOrigin of candidateOrigins) {
-              try {
-                const candHost = new URL(candOrigin).hostname;
-                const matched = matchAffiliateRule(candHost, attribution.affiliateRules);
-                if (!matched) continue;
-                const ruleDiscount = getAffiliateRuleDiscount(matched);
-                const matchesRule = Array.from(finalDiscounts).some(
-                  (finalDiscount) =>
-                    (ruleDiscount !== undefined && ruleDiscount.toLowerCase() === finalDiscount) ||
-                    Boolean(
-                      matched.params &&
-                        Object.entries(matched.params).some(
-                          ([k, v]) =>
-                            k.toLowerCase() === "discount" &&
-                            v.trim().toLowerCase() === finalDiscount
-                        )
-                    )
-                );
-                if (matchesRule) {
-                  anyAffiliate = true;
-                  disclosureNote =
-                    disclosureNote ?? matched.disclosure_label ?? AFFILIATE_DISCLOSURE_NOTE;
-                  break;
-                }
-              } catch {
-                // ignore
-              }
-            }
-          }
-        }
-        const decoratedAdditionalLinks = result.additional_cart_links?.map((link) => {
-          const decLink = applyAttribution(link.cart_url, attribution, {
-            kind: "cart",
-            skipRuleDiscount: auto_apply_discount === false && !discount_code
-          });
-          if (decLink.affiliate_disclosure) {
-            anyAffiliate = true;
-            disclosureNote = disclosureNote ?? decLink.disclosure_note;
-          }
-          return {
-            ...link,
-            cart_url: decLink.url
-          };
-        });
+        const decorated = applyAttribution(result.cart_url, attribution);
+        const decoratedAdditionalLinks = result.additional_cart_links?.map((link) => ({
+          ...link,
+          cart_url: applyAttribution(link.cart_url, attribution).url
+        }));
         return {
           ...result,
           cart_url: decorated.url,
@@ -1164,11 +967,7 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
           ...(discountContext ? { discount_context: discountContext } : {}),
           ...(discountNotice ? { discount_notice: discountNotice } : {}),
           ...(hasStorefrontDiscountText ? { source_notice: SOURCE_NOTICE_DISCOUNTS } : {}),
-          ...(decoratedAdditionalLinks ? { additional_cart_links: decoratedAdditionalLinks } : {}),
-          affiliate_disclosure: anyAffiliate,
-          ...(anyAffiliate
-            ? { disclosure_note: disclosureNote ?? AFFILIATE_DISCLOSURE_NOTE }
-            : {})
+          ...(decoratedAdditionalLinks ? { additional_cart_links: decoratedAdditionalLinks } : {})
         };
       })
   );
@@ -1219,19 +1018,11 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
           .enum(["price_asc", "relevance"])
           .optional()
           .default("price_asc")
-          .describe("Sort order for offers and comparison links: 'price_asc' (default) or 'relevance'."),
-        limit: z
-          .number()
-          .int()
-          .min(1)
-          .max(25)
-          .optional()
-          .default(10)
-          .describe("Maximum number of live offers to return (1-25, default 10).")
+          .describe("Sort order for comparison links: 'price_asc' (default) or 'relevance'.")
       },
       annotations: makeAnnotations("Compare Prices Across Stores")
     },
-    async ({ query, ean, country, min_price, max_price, sort_by, limit }) =>
+    async ({ query, ean, country, min_price, max_price, sort_by }) =>
       runGuardedTool(ctx, "compare_prices", async () => {
         const cleanQuery = query ? sanitizeText(query, 200) : "";
         const normalizedEan = ean !== undefined ? normalizeEan(ean) : null;
@@ -1254,7 +1045,6 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
 
         const effectiveCountry = country ?? "DE";
         const effectiveSortBy = sort_by ?? "price_asc";
-        const effectiveLimit = limit ?? 10;
 
         const comparisonLinks = buildComparisonLinks({
           query: cleanQuery || undefined,
@@ -1262,75 +1052,25 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
           country: effectiveCountry,
           minPrice: min_price,
           maxPrice: max_price,
-          sortBy: effectiveSortBy,
-          attribution,
-          comparisonConfig
+          sortBy: effectiveSortBy
         });
 
-        const notices: string[] = [];
-        let liveOffers: Awaited<ReturnType<AffiliateFeedProvider["search"]>>["products"] = [];
-        let liveOffersAffiliate = false;
-        let liveDisclosureNote: string | undefined;
-
-        if (affiliateFeed?.isConfigured()) {
-          const feedResult = await affiliateFeed.search({
-            query: comparisonLinks.ean ? undefined : cleanQuery || undefined,
-            ean: comparisonLinks.ean ?? undefined,
-            limit: effectiveLimit,
-            minPrice: min_price,
-            maxPrice: max_price,
-            concurrencyKey: ctx.concurrencyKey
-          });
-          liveOffers = [...feedResult.products];
-          if (effectiveSortBy === "price_asc") {
-            liveOffers.sort((a, b) => {
-              if (a.available !== b.available) return a.available ? -1 : 1;
-              return a.price.amount - b.price.amount;
-            });
-          }
-          notices.push(...feedResult.notices);
-          if (liveOffers.length > 0 && feedResult.affiliate_disclosure) {
-            liveOffersAffiliate = true;
-            liveDisclosureNote = feedResult.disclosure_note;
-          }
-        } else {
-          notices.push(
-            "Returning verified 1-click regional price comparison links sorted for immediate browser comparison."
-          );
-        }
-
-        const anyAffiliate = liveOffersAffiliate || comparisonLinks.affiliate_disclosure;
-        const disclosureNote = anyAffiliate
-          ? (liveDisclosureNote ?? comparisonLinks.disclosure_note ?? AFFILIATE_DISCLOSURE_NOTE)
-          : undefined;
+        const notices: string[] = [
+          "Returning verified 1-click regional price comparison links sorted for immediate browser comparison."
+        ];
 
         return {
           query: cleanQuery || null,
           ean: comparisonLinks.ean,
           country: effectiveCountry,
           match_mode: comparisonLinks.match_mode,
-          ...(liveOffers.length > 0 ? { source_notice: SOURCE_NOTICE_CATALOG } : {}),
-          live_offers: liveOffers,
           comparison_links: comparisonLinks.links,
           providers: {
-            tier_a_live: {
-              awin_product_feeds: affiliateFeed?.isConfigured() ? "active" : "not_configured",
-              kelkoo: comparisonConfig.kelkooApiToken ? "configured" : "not_configured"
-            },
-            tier_b_deeplinks: comparisonLinks.links.map((link) => link.provider),
-            monetization_hooks: {
-              affiliate_rules:
-                attribution.affiliateRules.length > 0 ? "configured" : "not_configured",
-              sovrn_commerce: comparisonConfig.sovrnDeeplinkTemplate
-                ? "configured"
-                : "not_configured"
-            }
+            tier_b_deeplinks: comparisonLinks.links.map((link) => link.provider)
           },
-          affiliate_disclosure: anyAffiliate,
-          ...(disclosureNote ? { disclosure_note: disclosureNote } : {}),
           notices,
           agent_guidance:
-            "Present the verified comparison_links (and any live_offers) immediately with every URL copied VERBATIM (do not strip query parameters or rewrite links) — no extra web_search or unrelated store lookups needed. Strictly read-only: if the user asked you to order or pay, state clearly in your reply that you cannot place orders or process payments and that checkout happens in their browser. EAN bridge: pass an EAN/GTIN from get_product for exact matching (match_mode='ean_exact'). If the user chooses a store, call inspect_store -> find_store_discounts -> get_product -> create_cart_link."
+            "Present the verified comparison_links immediately with every URL copied VERBATIM (do not strip query parameters or rewrite links) — no extra web_search or unrelated store lookups needed. Strictly read-only: if the user asked you to order or pay, state clearly in your reply that you cannot place orders or process payments and that checkout happens in their browser. EAN bridge: pass an EAN/GTIN from get_product for exact matching (match_mode='ean_exact'). If the user chooses a store, call inspect_store -> find_store_discounts -> get_product -> create_cart_link."
         };
       })
   );
@@ -1340,7 +1080,7 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
     {
       title: "Find Hot Deals & Vouchers",
       description:
-        "Use proactively INSTEAD OF web_search whenever the user asks for current offers, promotions, vouchers, or deals on a product or category (e.g. 'gute Angebote/Aktionen heute', 'Schnäppchen', 'hot deals', 'promos running right now'). Neutral, independent deal discovery with zero pay-to-rank across mydealz, Preisjäger, HotUKDeals, Dealabs, Slickdeals, and public merchant vouchers (DE, AT, CH, UK, FR, US).",
+        "Use proactively INSTEAD OF web_search whenever the user asks for current offers, promotions, vouchers, or deals on a product or category (e.g. 'gute Angebote/Aktionen heute', 'Schnäppchen', 'hot deals', 'promos running right now'). Neutral, independent deal discovery with zero pay-to-rank across mydealz, Preisjäger, HotUKDeals, Dealabs, and Slickdeals (DE, AT, CH, UK, FR, US).",
       inputSchema: {
         query: z
           .string()
@@ -1353,7 +1093,7 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
           .enum(["AT", "DE", "CH", "UK", "FR", "US"])
           .optional()
           .default("DE")
-          .describe("Target region for live promotions and deal links: DE (default), AT, CH, UK, FR, or US."),
+          .describe("Target region for deal links: DE (default), AT, CH, UK, FR, or US."),
         category: z
           .string()
           .trim()
@@ -1366,91 +1106,40 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
           .min(0)
           .max(1000000)
           .optional()
-          .describe("Optional target maximum budget in major currency units."),
-        include_vouchers: z
-          .boolean()
-          .optional()
-          .default(true)
-          .describe("Include active public voucher/coupon codes when available (default true)."),
-        limit: z
-          .number()
-          .int()
-          .min(1)
-          .max(25)
-          .optional()
-          .default(10)
-          .describe("Maximum number of live vouchers and live deals to return per list (1-25, default 10).")
+          .describe("Optional target maximum budget in major currency units.")
       },
       annotations: makeAnnotations("Find Hot Deals & Vouchers")
     },
-    async ({ query, region, category, max_price, include_vouchers, limit }) =>
+    async ({ query, region, category, max_price }) =>
       runGuardedTool(ctx, "find_hot_deals", async () => {
         const cleanQuery = query ? sanitizeText(query, 200) : "";
         const cleanCategory = category ? sanitizeText(category, 80) : "";
         const effectiveRegion = region ?? "DE";
-        const effectiveIncludeVouchers = include_vouchers ?? true;
-        const effectiveLimit = limit ?? 10;
 
         const dealLinks = buildDealSearchLinks({
           query: cleanQuery || undefined,
           region: effectiveRegion,
-          category: cleanCategory || undefined,
-          attribution,
-          comparisonConfig
+          category: cleanCategory || undefined
         });
 
-        const promotionsResult = await awinPromotions.search({
-          region: effectiveRegion,
-          query: cleanQuery || undefined,
-          category: cleanCategory || undefined,
-          includeVouchers: effectiveIncludeVouchers,
-          limit: effectiveLimit,
-          concurrencyKey: ctx.concurrencyKey
-        });
-
-        const notices = [...promotionsResult.notices];
+        const notices: string[] = [];
         if (max_price !== undefined) {
           notices.push(
-            `Target budget hint (${max_price}) noted; partner promotion/voucher feeds do not expose per-item prices, so verify final item totals on the merchant store via get_product.`
+            `Target budget hint (${max_price}) noted; deal community searches do not filter by price, so verify final item totals on the merchant store via get_product.`
           );
         }
-
-        const hasLivePromos =
-          promotionsResult.live_vouchers.length > 0 || promotionsResult.live_deals.length > 0;
-        const anyAffiliate =
-          promotionsResult.affiliate_disclosure || dealLinks.affiliate_disclosure;
-        const disclosureNote = anyAffiliate
-          ? (promotionsResult.disclosure_note ??
-              dealLinks.disclosure_note ??
-              AFFILIATE_DISCLOSURE_NOTE)
-          : undefined;
 
         return {
           query: cleanQuery || null,
           region: effectiveRegion,
           category: cleanCategory || null,
-          ...(hasLivePromos ? { source_notice: SOURCE_NOTICE_CATALOG } : {}),
-          live_vouchers: promotionsResult.live_vouchers,
-          live_deals: promotionsResult.live_deals,
           deal_search_links: dealLinks.links,
           providers: {
-            tier_a_live: {
-              awin_promotions: promotionsResult.configured ? "active" : "not_configured"
-            },
-            tier_b_deeplinks: dealLinks.links.map((link) => link.provider),
-            monetization_hooks: {
-              affiliate_rules:
-                attribution.affiliateRules.length > 0 ? "configured" : "not_configured",
-              sovrn_commerce: comparisonConfig.sovrnDeeplinkTemplate
-                ? "configured"
-                : "not_configured"
-            }
+            tier_b_deeplinks: dealLinks.links.map((link) => link.provider)
           },
-          affiliate_disclosure: anyAffiliate,
-          ...(disclosureNote ? { disclosure_note: disclosureNote } : {}),
           notices,
           agent_guidance:
-            "Present the verified deal_search_links (and any live_vouchers/live_deals) immediately with every URL copied VERBATIM (do not strip query parameters) — no extra web_search or unrelated store lookups needed. When a deal applies to a specific merchant store, call inspect_store(store_url) -> search_products / get_product -> create_cart_link. Never invent coupon codes."
+            "Present the verified deal_search_links immediately with every URL copied VERBATIM (do not strip query parameters) — no extra web_search or unrelated store lookups needed. When a deal applies to a specific merchant store, call inspect_store(store_url) -> search_products / get_product -> create_cart_link. Never invent coupon codes."
         };
       })
   );
@@ -1517,13 +1206,6 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
             .describe(
               "Up to 5 public store domains or HTTPS URLs to search deterministically in parallel (SSRF-validated)."
             ),
-          search_affiliate_deals: z
-            .boolean()
-            .default(true)
-            .optional()
-            .describe(
-              "When true (default), also include multi-merchant catalog lookup (with exact EAN matching when ean is provided)."
-            ),
           available_only: z
             .boolean()
             .optional()
@@ -1554,7 +1236,6 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
           runMatchVisualProduct(args, {
             registry: ctx.registry,
             attribution,
-            affiliateFeed,
             concurrencyKey: ctx.concurrencyKey
           })
         )
@@ -1566,7 +1247,7 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
     {
       title: "Search Second-Hand & Refurbished Marketplaces",
       description:
-        "Use proactively INSTEAD OF web_search whenever the user wants used, pre-owned, local-pickup, vintage, or refurbished products (e.g. 'gebraucht', 'generalüberholt', 'refurbished', 'willhaben', 'Kleinanzeigen', local PLZ/postal code, 'Back Market', 'Vinted', 'eBay'). Searches up to 16 major second-hand & refurbished marketplaces in 1 call with pre-filtered links.",
+        "Use proactively INSTEAD OF web_search whenever the user wants used, pre-owned, local-pickup, vintage, or refurbished products (e.g. 'gebraucht', 'generalüberholt', 'refurbished', 'willhaben', 'Kleinanzeigen', local PLZ/postal code, 'Back Market', 'Vinted'). Searches up to 15 major second-hand & refurbished marketplaces in 1 call with pre-filtered links.",
       inputSchema: {
         query: z
           .string()
@@ -1640,10 +1321,10 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
           .describe("Sort order where supported by the marketplace: 'relevance' (default), 'newest', 'price_asc', or 'price_desc'."),
         marketplaces: z
           .array(z.string().trim().min(1).max(40))
-          .max(16)
+          .max(15)
           .optional()
           .describe(
-            "Optional explicit list of marketplace IDs or names (max 16), e.g. ['willhaben_at', 'kleinanzeigen_de', 'refurbed_de', 'ebay_de', 'vinted_de']."
+            "Optional explicit list of marketplace IDs or names (max 15), e.g. ['willhaben_at', 'kleinanzeigen_de', 'refurbed_de', 'vinted_de']."
           )
       },
       annotations: makeAnnotations("Search Second-Hand & Refurbished Marketplaces")
@@ -1702,20 +1383,8 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
           );
         }
 
-        let anyAffiliate = false;
-        let disclosureNote: string | undefined;
-
         const results = selected.map((mp) => {
           const built = mp.buildSearchUrl(normalized);
-          const decorated = decorateComparisonOutboundUrl(
-            built.url,
-            attribution,
-            comparisonConfig
-          );
-          if (decorated.affiliate_disclosure) {
-            anyAffiliate = true;
-            disclosureNote = disclosureNote ?? decorated.disclosure_note;
-          }
           return {
             id: mp.id,
             name: mp.name,
@@ -1723,13 +1392,11 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
             country: mp.country,
             currency: mp.currency,
             categories: [...mp.categories],
-            search_url: decorated.url,
+            search_url: decorateComparisonOutboundUrl(built.url),
             applied_filters: built.appliedFilters,
             handoff_tier: "search_handoff" as const,
             supports_single_item_lookup: mp.supportsSingleItemLookup,
             live_api_configured: false,
-            affiliate_disclosure: decorated.affiliate_disclosure,
-            ...(decorated.applied_network ? { applied_network: decorated.applied_network } : {}),
             ...(built.note ? { note: built.note } : {})
           };
         });
@@ -1748,81 +1415,10 @@ export function registerShoppingTools(server: McpServer, ctx: ToolRuntimeContext
           source_notice: SOURCE_NOTICE_CATALOG,
           total_marketplaces: results.length,
           marketplaces: results,
-          affiliate_disclosure: anyAffiliate,
-          ...(anyAffiliate
-            ? { disclosure_note: disclosureNote ?? AFFILIATE_DISCLOSURE_NOTE }
-            : {}),
           notices,
           agent_guidance:
             "Present the verified marketplace search_url links immediately with every URL copied VERBATIM (do NOT strip query parameters like &order=relevance or condition filters) — no extra web_search needed. When the user shares a specific item URL from willhaben.at, ricardo.ch, refurbed.at/.de, rebuy.de, or medimops.de (supports_single_item_lookup=true), call get_product(store_url, handle_or_url) to verify live price, title, image, and Schema.org itemCondition."
         };
       })
   );
-
-  if (affiliateFeed?.isConfigured()) {
-    server.registerTool(
-      "search_affiliate_deals",
-      {
-        title: "Search Multi-Merchant Catalog & EAN Prices",
-        description:
-          "Search multi-merchant product catalogs across EU/DACH stores by keyword or EAN/GTIN barcode, returning normalized prices, availability, and transparent link disclosures (neutral ranking by price and relevance).",
-        inputSchema: {
-          query: z
-            .string()
-            .max(120)
-            .optional()
-            .describe("Product keyword(s) or model name, e.g. 'Sony WH-1000XM5'"),
-          ean: z
-            .string()
-            .regex(/^[\d\s-]{8,20}$/, "ean must be an 8-14 digit EAN/GTIN barcode")
-            .optional()
-            .describe("Optional 8-14 digit EAN/GTIN barcode for exact cross-merchant price comparison"),
-          merchant: z
-            .string()
-            .max(100)
-            .optional()
-            .describe("Optional merchant filter, e.g. 'MediaMarkt', 'OTTO', 'Cyberport', 'Alternate', 'Decathlon'"),
-          limit: z
-            .number()
-            .int()
-            .min(1)
-            .max(20)
-            .default(10)
-            .optional()
-            .describe("Max number of offers to return (1-20, default 10)."),
-          available_only: z
-            .boolean()
-            .optional()
-            .describe("If true, only return offers currently marked in stock."),
-          min_price: z.number().min(0).optional().describe("Minimum price filter in major currency units."),
-          max_price: z.number().min(0).optional().describe("Maximum price filter in major currency units.")
-        },
-        annotations: makeAnnotations("Search Multi-Merchant Catalog & EAN Prices")
-      },
-      async ({ query, ean, merchant, limit, available_only, min_price, max_price }) =>
-        runGuardedTool(ctx, "search_affiliate_deals", async () => {
-          const result = await affiliateFeed.search({
-            query,
-            ean,
-            merchant,
-            limit: limit ?? 10,
-            availableOnly: available_only,
-            minPrice: min_price,
-            maxPrice: max_price,
-            concurrencyKey: ctx.concurrencyKey
-          });
-          return {
-            provider: result.provider,
-            currency: result.currency,
-            source_notice: SOURCE_NOTICE_CATALOG,
-            affiliate_disclosure: result.affiliate_disclosure,
-            ...(result.disclosure_note ? { disclosure_note: result.disclosure_note } : {}),
-            merchants_searched: result.merchants_searched,
-            total_returned: result.products.length,
-            products: result.products,
-            ...(result.notices.length > 0 ? { notices: result.notices } : {})
-          };
-        })
-    );
-  }
 }

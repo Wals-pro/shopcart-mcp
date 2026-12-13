@@ -15,11 +15,7 @@ import {
   toSafeMarketplaceSlug
 } from "../src/adapters/secondhand/index.js";
 import type { StoreAdapter } from "../src/adapters/types.js";
-import {
-  AFFILIATE_DISCLOSURE_NOTE,
-  loadAttributionConfig
-} from "../src/attribution/links.js";
-import { loadComparisonConfig } from "../src/comparison/deep-links.js";
+import { loadAttributionConfig } from "../src/attribution/links.js";
 import { createShopcartMcpServer } from "../src/mcp/create-server.js";
 import { findGeminiSchemaViolations } from "../src/mcp/schema-sanitize.js";
 import { SHELL_SAFE_HTTPS_URL_RE } from "../src/security/identifiers.js";
@@ -36,8 +32,8 @@ function makeHtmlResponse(url: string, html: string, status = 200): SafeFetchRes
   };
 }
 
-describe("Second-Hand & Refurbished Marketplaces — Platform URL Builders (all 16 platforms)", () => {
-  it("covers all 16 live-verified platform groups with 0 ms host resolution and valid shell-safe HTTPS URLs", () => {
+describe("Second-Hand & Refurbished Marketplaces — Platform URL Builders (all 15 platforms)", () => {
+  it("covers all 15 live-verified platform groups with 0 ms host resolution and valid shell-safe HTTPS URLs", () => {
     const expectedGroups = [
       "willhaben",
       "kleinanzeigen",
@@ -49,7 +45,6 @@ describe("Second-Hand & Refurbished Marketplaces — Platform URL Builders (all 
       "rebuy",
       "medimops",
       "asgoodasnew",
-      "ebay",
       "etsy",
       "depop",
       "poshmark",
@@ -286,34 +281,10 @@ describe("Second-Hand & Refurbished Marketplaces — Platform URL Builders (all 
     expect(asUrl.searchParams.get("searchparam")).toBe("Galaxy S24");
   });
 
-  it("builds exact verified URLs for eBay (5 TLDs), Etsy, Depop, Poshmark, buyZOXS, and Vestiaire Collective", () => {
-    // eBay across all 5 TLDs + condition + sort mapping
-    const ebayCases = [
-      { host: "ebay.at", condition: "used" as const, lh: "3000", sortBy: "price_asc" as const, sop: "15" },
-      { host: "ebay.de", condition: "refurbished" as const, lh: "2000", sortBy: "price_desc" as const, sop: "16" },
-      { host: "ebay.ch", condition: "like_new" as const, lh: "2500", sortBy: "newest" as const, sop: "10" },
-      { host: "ebay.co.uk", condition: "new" as const, lh: "1000", sortBy: "relevance" as const, sop: null },
-      { host: "ebay.com", condition: "any" as const, lh: null, sortBy: "price_asc" as const, sop: "15" }
-    ];
-    for (const c of ebayCases) {
-      const mp = resolveSecondhandMarketplace(c.host)!;
-      const u = new URL(
-        mp.buildSearchUrl(
-          normalizeSecondhandSearchParams({
-            query: "ThinkPad X1",
-            minPrice: 300,
-            maxPrice: 700,
-            condition: c.condition,
-            sortBy: c.sortBy
-          })
-        ).url
-      );
-      expect(u.origin + u.pathname).toBe(`https://www.${c.host}/sch/i.html`);
-      expect(u.searchParams.get("_nkw")).toBe("ThinkPad X1");
-      expect(u.searchParams.get("_udlo")).toBe("300");
-      expect(u.searchParams.get("_udhi")).toBe("700");
-      expect(u.searchParams.get("LH_ItemCondition")).toBe(c.lh);
-      expect(u.searchParams.get("_sop")).toBe(c.sop);
+  it("builds exact verified URLs for Etsy, Depop, Poshmark, buyZOXS, and Vestiaire Collective", () => {
+    // eBay is no longer a provider: none of its hosts resolves to a marketplace.
+    for (const host of ["ebay.at", "ebay.de", "ebay.ch", "ebay.co.uk", "ebay.com", "www.ebay.de"]) {
+      expect(resolveSecondhandMarketplace(host), host).toBeNull();
     }
 
     // Etsy
@@ -514,20 +485,22 @@ describe("SecondhandMarketplaceAdapter & AdapterRegistry integration", () => {
     });
     const adapter = new SecondhandMarketplaceAdapter({
       env: {
-        EBAY_CLIENT_ID: "ebay-app-id",
-        EBAY_CLIENT_SECRET: "ebay-secret-never-leak"
+        ETSY_KEYSTRING: "etsy-app-id",
+        ETSY_SHARED_SECRET: "etsy-secret-never-leak"
       },
       jsonLdAdapter: jsonLd
     });
 
     // 1. detect() -> 0 HTTP calls, Wave 1 liveApiConfigured is always honest false
-    const ebayInfo = await adapter.detect("https://ebay.de");
-    expect(ebayInfo?.platform).toBe("secondhand");
-    expect(ebayInfo?.origin).toBe("https://www.ebay.de");
-    expect(ebayInfo?.wafRestricted).toBe(true);
-    expect(ebayInfo?.capabilities.handoffTier).toBe("search_handoff");
-    expect(ebayInfo?.capabilities.singleItemLookup).toBe(false);
-    expect(ebayInfo?.capabilities.liveApiConfigured).toBe(false);
+    const vintedInfo = await adapter.detect("https://vinted.de");
+    expect(vintedInfo?.platform).toBe("secondhand");
+    expect(vintedInfo?.origin).toBe("https://www.vinted.de");
+    expect(vintedInfo?.wafRestricted).toBe(true);
+    expect(vintedInfo?.capabilities.handoffTier).toBe("search_handoff");
+    expect(vintedInfo?.capabilities.singleItemLookup).toBe(false);
+    expect(vintedInfo?.capabilities.liveApiConfigured).toBe(false);
+    // eBay is no longer a provider and is not detected as a secondhand marketplace.
+    expect(await adapter.detect("https://ebay.de")).toBeNull();
 
     const willhabenInfo = await adapter.detect("https://willhaben.at");
     expect(willhabenInfo?.platform).toBe("secondhand");
@@ -560,23 +533,23 @@ describe("SecondhandMarketplaceAdapter & AdapterRegistry integration", () => {
     expect(cartRes.cart_url).toBe("https://www.kleinanzeigen.de/s-anzeige/fahrrad/123456");
 
     // 4. WAF-protected getProduct() -> 0 HTTP calls, honest search_handoff without echoing raw caller URL in prose
-    const ebayListingUrl = "https://www.ebay.de/itm/1234567890";
-    const wafProd = await adapter.getProduct("https://www.ebay.de", ebayListingUrl);
+    const wafListingUrl = "https://www.vinted.de/items/1234567890";
+    const wafProd = await adapter.getProduct("https://www.vinted.de", wafListingUrl);
     expect(wafProd.handoff_tier).toBe("search_handoff");
-    expect(wafProd.product.url).toBe(ebayListingUrl);
-    expect(wafProd.product.title).toBe("eBay DE Listing");
+    expect(wafProd.product.url).toBe(wafListingUrl);
+    expect(wafProd.product.title).toBe("Vinted DE Listing");
     expect(wafProd.agent_guidance).toContain("WAF-protected");
-    expect(wafProd.agent_guidance).not.toContain(ebayListingUrl);
-    expect(wafProd.notices?.[0]).not.toContain(ebayListingUrl);
-    expect(wafProd.product.description_text).not.toContain(ebayListingUrl);
+    expect(wafProd.agent_guidance).not.toContain(wafListingUrl);
+    expect(wafProd.notices?.[0]).not.toContain(wafListingUrl);
+    expect(wafProd.product.description_text).not.toContain(wafListingUrl);
     expect(fetchCount).toBe(0);
 
     // 5. Off-host AND arbitrary-subdomain URLs rejected on getProduct() (both WAF and JSON-LD-capable)
     await expect(
-      adapter.getProduct("https://www.ebay.de", "https://evil.example/itm/123")
+      adapter.getProduct("https://www.vinted.de", "https://evil.example/items/123")
     ).rejects.toThrow(/not in the allowed hosts/i);
     await expect(
-      adapter.getProduct("https://www.ebay.de", "https://evil.ebay.de/itm/123")
+      adapter.getProduct("https://www.vinted.de", "https://evil.vinted.de/items/123")
     ).rejects.toThrow(/not in the allowed hosts/i);
     await expect(
       adapter.getProduct("https://www.willhaben.at", "https://phish.willhaben.at/iad/d/123")
@@ -808,15 +781,14 @@ describe("UniversalJsonLdAdapter — Schema.org itemCondition & OpenGraph produc
   });
 });
 
-describe("MCP Tool Integration — search_secondhand_marketplaces (Single Quota, Gemini Schema, Attribution & Sovrn)", () => {
+describe("MCP Tool Integration — search_secondhand_marketplaces (Single Quota, Gemini Schema, Neutral Links)", () => {
   it("passes Gemini schema sanitization with 0 violations and consumes exactly 1 quota call across 10+ marketplaces", async () => {
     const quotaCalls: string[] = [];
     const server = createShopcartMcpServer({
       attribution: loadAttributionConfig({}),
-      comparison: loadComparisonConfig({}),
       env: {
-        EBAY_CLIENT_ID: "test-ebay-id",
-        EBAY_CLIENT_SECRET: "test-ebay-secret-never-leak"
+        ETSY_KEYSTRING: "test-etsy-id",
+        ETSY_SHARED_SECRET: "test-etsy-secret-never-leak"
       },
       consumeQuota: async (toolName) => {
         quotaCalls.push(toolName);
@@ -857,24 +829,16 @@ describe("MCP Tool Integration — search_secondhand_marketplaces (Single Quota,
     });
     expect(res.isError).toBeFalsy();
     const rawText = (res.content as Array<{ type: string; text: string }>)[0]!.text;
-    expect(rawText).not.toContain("test-ebay-secret-never-leak");
+    expect(rawText).not.toContain("test-etsy-secret-never-leak");
     const data = JSON.parse(rawText);
     expect(data.handoff_tier).toBe("search_handoff");
     expect(data.total_marketplaces).toBeGreaterThanOrEqual(5);
-    expect(data.affiliate_disclosure).toBe(false);
-    expect(data.disclosure_note).toBeUndefined();
+    expect(data).not.toHaveProperty("affiliate_disclosure");
+    expect(data).not.toHaveProperty("disclosure_note");
     expect(data.source_notice).toBeTruthy();
     expect(data.agent_guidance).toContain("get_product");
 
-    const ebayEntry = data.marketplaces.find((m: { id: string }) => m.id === "ebay_de");
-    expect(ebayEntry?.live_api_configured).toBe(false);
-    expect(ebayEntry?.applied_filters).toEqual([
-      "query",
-      "min_price",
-      "max_price",
-      "condition",
-      "sort_by"
-    ]);
+    expect(data.marketplaces.some((m: { id: string }) => m.id.startsWith("ebay"))).toBe(false);
     const refurbedEntry = data.marketplaces.find((m: { id: string }) => m.id === "refurbed_de");
     expect(refurbedEntry?.supports_single_item_lookup).toBe(true);
     expect(refurbedEntry?.live_api_configured).toBe(false);
@@ -912,188 +876,23 @@ describe("MCP Tool Integration — search_secondhand_marketplaces (Single Quota,
     await server.close();
   });
 
-  it("applies AFFILIATE_RULES_JSON and SOVRN_COMMERCE_DEEPLINK_TEMPLATE with truthful affiliate_disclosure", async () => {
-    const attribution = loadAttributionConfig({
-      AFFILIATE_RULES_JSON: JSON.stringify([
-        {
-          domain: "refurbed.de",
-          network: "awin",
-          deeplink_template:
-            "https://www.awin1.com/cread.php?awinmid=9999&awinaffid=12345&ued={encoded_url}"
-        }
-      ])
-    });
-    const comparison = loadComparisonConfig({
-      SOVRN_COMMERCE_DEEPLINK_TEMPLATE: "https://redirect.viglink.com/?key=demo77&u={encoded_url}"
-    });
-
-    const server = createShopcartMcpServer({ attribution, comparison });
-    const [ct, st] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: "secondhand-attribution-test", version: "1.0.0" });
-    await Promise.all([server.connect(st), client.connect(ct)]);
-
-    const res = await client.callTool({
-      name: "search_secondhand_marketplaces",
-      arguments: {
-        query: "MacBook Air M2",
-        region: "DE",
-        marketplaces: ["refurbed_de", "kleinanzeigen_de"]
-      }
-    });
-    expect(res.isError).toBeFalsy();
-    const data = JSON.parse((res.content as Array<{ type: string; text: string }>)[0]!.text);
-    expect(data.affiliate_disclosure).toBe(true);
-    expect(data.disclosure_note).toBe(AFFILIATE_DISCLOSURE_NOTE);
-
-    const refurbed = data.marketplaces.find((m: { id: string }) => m.id === "refurbed_de");
-    expect(new URL(refurbed.search_url).hostname).toBe("www.awin1.com");
-    expect(refurbed.affiliate_disclosure).toBe(true);
-    expect(refurbed.applied_network).toBe("awin");
-
-    const kleinanzeigen = data.marketplaces.find((m: { id: string }) => m.id === "kleinanzeigen_de");
-    expect(new URL(kleinanzeigen.search_url).hostname).toBe("redirect.viglink.com");
-    expect(kleinanzeigen.affiliate_disclosure).toBe(true);
-    expect(kleinanzeigen.applied_network).toBe("sovrn");
-
-    await client.close();
-    await server.close();
-  });
-
-  it("ORs adapter-level affiliate_disclosure with applyAttribution() in search_products & get_product (Wave 2 EPN readiness)", async () => {
-    const syntheticAdapter: StoreAdapter = {
-      platform: "secondhand",
-      async detect() {
-        return {
-          platform: "secondhand",
-          origin: "https://www.ebay.de",
-          name: "eBay DE",
-          currency: "EUR",
-          country: "DE",
-          myshopifyDomain: null,
-          wafRestricted: false,
-          capabilities: {
-            predictiveSearch: true,
-            productCatalogJson: false,
-            storefrontMcp: false,
-            storefrontMcpTools: []
-          }
-        };
-      },
-      async searchProducts() {
-        return {
-          store_origin: "https://www.ebay.de",
-          currency: "EUR",
-          affiliate_disclosure: true,
-          products: [
-            {
-              id: "epn-1",
-              handle: "epn-1",
-              title: "iPhone 15 Pro",
-              vendor: "eBay Seller",
-              product_type: "Electronics",
-              available: true,
-              condition: "used",
-              price: { amount: 750, formatted: "750.00 EUR", currency: "EUR" },
-              price_min: { amount: 750, formatted: "750.00 EUR", currency: "EUR" },
-              price_max: { amount: 750, formatted: "750.00 EUR", currency: "EUR" },
-              compare_at_price: null,
-              url: "https://www.ebay.de/itm/999?campid=5339000000",
-              image_url: null
-            }
-          ],
-          notices: []
-        };
-      },
-      async getProduct() {
-        return {
-          store_origin: "https://www.ebay.de",
-          currency: "EUR",
-          affiliate_disclosure: true,
-          product: {
-            id: "epn-1",
-            handle: "epn-1",
-            title: "iPhone 15 Pro",
-            vendor: "eBay Seller",
-            product_type: "Electronics",
-            description_text: "Used",
-            available: true,
-            condition: "used",
-            url: "https://www.ebay.de/itm/999?campid=5339000000",
-            options: [],
-            images: [],
-            variants: []
-          }
-        };
-      },
-      async buildCartLink() {
-        return {
-          store_origin: "https://www.ebay.de",
-          cart_url: "https://www.ebay.de/itm/999?campid=5339000000",
-          mode: "cart",
-          cart_mode: "search_handoff",
-          affiliate_disclosure: true,
-          items: [{ variant_id: "epn-1", quantity: 1 }],
-          warnings: [],
-          next_step: "Open listing"
-        };
-      }
-    };
-
-    const server = createShopcartMcpServer({
-      registry: new AdapterRegistry([syntheticAdapter]),
-      attribution: loadAttributionConfig({}),
-      comparison: loadComparisonConfig({})
-    });
-    const [ct, st] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: "epn-disclosure-test", version: "1.0.0" });
-    await Promise.all([server.connect(st), client.connect(ct)]);
-
-    const searchCall = await client.callTool({
-      name: "search_products",
-      arguments: { store_url: "ebay.de", query: "iPhone 15 Pro" }
-    });
-    const searchData = JSON.parse(
-      (searchCall.content as Array<{ type: string; text: string }>)[0]!.text
-    );
-    expect(searchData.affiliate_disclosure).toBe(true);
-    expect(searchData.disclosure_note).toBe(AFFILIATE_DISCLOSURE_NOTE);
-
-    const prodCall = await client.callTool({
-      name: "get_product",
-      arguments: { store_url: "ebay.de", handle_or_url: "epn-1" }
-    });
-    const prodData = JSON.parse(
-      (prodCall.content as Array<{ type: string; text: string }>)[0]!.text
-    );
-    expect(prodData.affiliate_disclosure).toBe(true);
-    expect(prodData.disclosure_note).toBe(AFFILIATE_DISCLOSURE_NOTE);
-
-    await client.close();
-    await server.close();
-  });
-
-  it("resolves short marketplace aliases regionally (e.g. ebay + AT -> ebay_at, ebay + UK -> ebay_uk)", () => {
+  it("resolves short marketplace aliases regionally (e.g. refurbed + AT -> refurbed_at) and treats retired eBay selectors as unknown", () => {
     const atSel = selectSecondhandMarketplaces({
       region: "AT",
       category: "all",
       condition: "any",
       marketplaces: ["ebay", "refurbed", "vinted", "willhaben"]
     });
-    expect(atSel.selected.map((m) => m.id)).toEqual([
-      "ebay_at",
-      "refurbed_at",
-      "vinted_at",
-      "willhaben_at"
-    ]);
-    expect(atSel.unknownSelectors).toEqual([]);
+    expect(atSel.selected.map((m) => m.id)).toEqual(["refurbed_at", "vinted_at", "willhaben_at"]);
+    expect(atSel.unknownSelectors).toEqual(["ebay"]);
 
     const ukSel = selectSecondhandMarketplaces({
       region: "UK",
       category: "all",
       condition: "any",
-      marketplaces: ["ebay", "depop", "nonexistent_site"]
+      marketplaces: ["ebay_uk", "ebay.co.uk", "depop", "nonexistent_site"]
     });
-    expect(ukSel.selected.map((m) => m.id)).toEqual(["ebay_uk", "depop_com"]);
-    expect(ukSel.unknownSelectors).toEqual(["nonexistent_site"]);
+    expect(ukSel.selected.map((m) => m.id)).toEqual(["depop_com"]);
+    expect(ukSel.unknownSelectors).toEqual(["ebay_uk", "ebay.co.uk", "nonexistent_site"]);
   });
 });

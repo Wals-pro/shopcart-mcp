@@ -1,5 +1,7 @@
 # Phase 0.2 — Forensic Code & MCP Protocol Diagnosis (Baseline `main` @ `218810e`)
 
+> Historischer Befund. Alle Affiliate-, Partner- und eBay-Funktionen (u. a. `search_affiliate_deals`, Awin, Sovrn, Kelkoo, Amazon-Partner-Tags) wurden inzwischen vollständig entfernt; die hier genannten Zeilen und Felder existieren nicht mehr.
+
 > **Live Feedback (Item #101):**
 > - **Anthropic Directory Status (Confirmed):** All 12 core ShopCart MCP tools are already **Approved & Published** and **Connected** in Claude.ai. Tool availability is NOT the issue.
 > - **User Symptom (Markus):** *„Shopcart kann mir Preisvergleich Links geben, was geil ist, aber macht das nur auf Zuruf.“*

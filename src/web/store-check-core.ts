@@ -1853,13 +1853,13 @@ export function startStoreCheck(opts: RunStoreCheckOptions): StartedStoreCheck {
     let discountProbe: DiscountProbeSummary | null = null;
 
     // Never invoke AmazonAdapter.getProduct from the anonymous self-check so paid operator
-    // PA-API / Keepa quotas cannot be consumed without authentication or user quotas.
+    // Keepa quotas cannot be consumed without authentication or user quotas.
     const skipAmazonProductLookup = Boolean(input.productUrl && store.platform === "amazon");
     if (skipAmazonProductLookup) {
       productError =
         input.lang === "de"
-          ? "Produkt-Detailabrufe für Amazon werden im öffentlichen Selbstcheck nicht über kostenpflichtige API-Kontingente (PA-API/Keepa) ausgeführt — Amazon-Marktplatz-Erkennung und offizielle Multi-Artikel-Warenkorb-Links per ASIN stehen wie beschrieben bereit."
-          : "Product detail lookups for Amazon are skipped in the public self-check so paid API quotas (PA-API/Keepa) are never consumed — Amazon marketplace detection and official multi-item cart links by ASIN work as described above.";
+          ? "Produkt-Detailabrufe für Amazon werden im öffentlichen Selbstcheck nicht über kostenpflichtige API-Kontingente (Keepa) ausgeführt — Amazon-Marktplatz-Erkennung und offizielle Multi-Artikel-Warenkorb-Links per ASIN stehen wie beschrieben bereit."
+          : "Product detail lookups for Amazon are skipped in the public self-check so paid API quotas (Keepa) are never consumed — Amazon marketplace detection and official multi-item cart links by ASIN work as described above.";
     }
 
     if (!controller.signal.aborted && remainingMs > 400) {

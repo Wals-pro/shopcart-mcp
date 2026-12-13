@@ -250,7 +250,7 @@ describe("SEO & GEO shopping guide pages (/guides, 11 DE/EN detail routes, sitem
     expect(amazonEn.text).toContain("/gp/aws/cart/add.html");
     expect(amazonEn.text).toContain("10");
     expect(amazonEn.text).toContain("Keepa");
-    expect(amazonEn.text).toContain("PA-API 5.0");
+    expect(amazonEn.text).not.toContain("PA-API");
     expect(amazonEn.text).toContain("WooCommerce");
     expect(amazonEn.text).toContain("Shopify");
 

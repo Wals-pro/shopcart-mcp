@@ -367,7 +367,7 @@ export function detectProductGaps(
     const sig = call.payloadSignals;
     if (!sig) continue;
 
-    if (call.toolName === "compare_prices" && sig.liveOffersCount === 0) {
+    if (call.toolName === "compare_prices" && (sig.liveOffersCount ?? 0) === 0) {
       pushGap({
         category: "live_price_data",
         severity: "high",
@@ -375,14 +375,14 @@ export function detectProductGaps(
         observedBehavior:
           "compare_prices returned 0 live_offers (only Tier-B comparison portal deep-links) — assistant cannot quote concrete live prices or cheapest merchant directly.",
         candidateFeature:
-          "Integrate live price-offer APIs (Kelkoo, Awin feeds, Geizhals/idealo partner feeds, or UCP merchant price feeds) to return structured live prices alongside deep-links."
+          "Integrate live price-offer APIs (e.g. UCP merchant price feeds) to return structured live prices alongside deep-links."
       });
     }
 
     if (
       call.toolName === "find_hot_deals" &&
-      sig.liveVouchersCount === 0 &&
-      sig.liveDealsCount === 0
+      (sig.liveVouchersCount ?? 0) === 0 &&
+      (sig.liveDealsCount ?? 0) === 0
     ) {
       pushGap({
         category: "live_price_data",
@@ -391,7 +391,7 @@ export function detectProductGaps(
         observedBehavior:
           "find_hot_deals returned 0 live_vouchers and 0 live_deals (only Tier-B community search links) — no concrete deal prices or voucher codes surfaced directly.",
         candidateFeature:
-          "Connect live deal/voucher feeds (Awin Publisher Promotions / curated deal feed) so find_hot_deals returns concrete active offers with expiry & savings."
+          "Connect a neutral, non-affiliate deal source so find_hot_deals returns concrete active offers with expiry & savings."
       });
     }
 
@@ -420,7 +420,7 @@ export function detectProductGaps(
         observedBehavior:
           "search_secondhand_marketplaces returned search_handoff links only (live_api_configured=false) with no live used/refurbished price ranges or listing counts.",
         candidateFeature:
-          "Add official eBay Browse API / Back Market / refurbed partner feeds to provide real secondhand price bands and warranty grades inline."
+          "Add neutral, non-affiliate marketplace data sources to provide real secondhand price bands and warranty grades inline."
       });
     }
 
@@ -454,7 +454,7 @@ export function detectProductGaps(
         affectedTools: [call.toolName],
         observedBehavior: `${call.toolName} encountered waf_restricted=true, limiting catalog browsing capabilities.`,
         candidateFeature:
-          "Add UCP/Storefront-MCP/affiliate-feed fallback routing for WAF-protected merchants."
+          "Add UCP/Storefront-MCP fallback routing for WAF-protected merchants."
       });
     }
 

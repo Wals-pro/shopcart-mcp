@@ -28,7 +28,7 @@ Please include as much of the following as possible so we can triage quickly:
 ### In Scope
 
 - ShopCart MCP server (local `stdio` CLI and hosted OAuth 2.1 Streamable HTTP server)
-- Storefront adapters (Shopify, WooCommerce, Amazon, BigCommerce, Shopware 6, Magento 2, Universal JSON-LD, and Awin feed integration)
+- Storefront adapters (Shopify, WooCommerce, Amazon, BigCommerce, Shopware 6, Magento 2, and Universal JSON-LD)
 - SSRF protections, URL validation, and prompt-injection / HTML sanitization
 - Hosted web portal, OAuth 2.1, passwordless email OTP / magic-link auth, and Stripe billing endpoints
 - `.mcpb` desktop extension build and packaging (`scripts/build-mcpb.mjs`)

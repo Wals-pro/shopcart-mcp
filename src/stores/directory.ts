@@ -23,8 +23,7 @@ import {
 const SOURCE_PRIORITY: Readonly<Record<StoreSource, number>> = {
   curated: 0,
   self_check: 1,
-  affiliate_feed: 2,
-  open_crawl: 3
+  open_crawl: 2
 };
 
 const DACH_COUNTRIES = new Set(["DE", "AT", "CH"]);

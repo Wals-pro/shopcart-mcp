@@ -325,7 +325,7 @@ export function getFaq(config: AppConfig, lang: Lang): FaqItem[] {
       },
       {
         q: "Kann ShopCart auch einen Amazon-Warenkorb füllen?",
-        a: `Ja. ShopCart erstellt den offiziellen Amazon-Warenkorb-Link für mehrere Artikel und Mengen, in 10 Marktplätzen (${AMAZON_MARKETPLACES}). Du öffnest den Link, Amazon zeigt dir seine eigene Bestätigungsseite mit aktuellen Preisen, und erst nach deinem Klick liegt alles im Warenkorb. Im gehosteten Dienst nennt deine KI die Artikel per ASIN oder Produktlink. Eine Live-Suche mit Preisen direkt im Chat gibt es bei Amazon nur im Self-Hosting mit eigenem Keepa- oder PA-API-Schlüssel.`
+        a: `Ja. ShopCart erstellt den offiziellen Amazon-Warenkorb-Link für mehrere Artikel und Mengen, in 10 Marktplätzen (${AMAZON_MARKETPLACES}). Du öffnest den Link, Amazon zeigt dir seine eigene Bestätigungsseite mit aktuellen Preisen, und erst nach deinem Klick liegt alles im Warenkorb. Im gehosteten Dienst nennt deine KI die Artikel per ASIN oder Produktlink. Eine Live-Suche mit Preisen direkt im Chat gibt es bei Amazon nur im Self-Hosting mit eigenem Keepa-Schlüssel.`
       },
       {
         q: "Kann meine KI vor dem Kauf Versand, Rückgabe und Rabatte prüfen?",
@@ -369,7 +369,7 @@ export function getFaq(config: AppConfig, lang: Lang): FaqItem[] {
     },
     {
       q: "Can ShopCart fill an Amazon cart too?",
-      a: `Yes. ShopCart creates the official Amazon cart link for several items and quantities, across 10 marketplaces (${AMAZON_MARKETPLACES}). You open the link, Amazon shows its own confirmation page with current prices, and nothing lands in your cart until you click. On the hosted service your AI names the items by ASIN or product link. Live Amazon search with prices inside the chat is only available when self-hosting with your own Keepa or PA-API key.`
+      a: `Yes. ShopCart creates the official Amazon cart link for several items and quantities, across 10 marketplaces (${AMAZON_MARKETPLACES}). You open the link, Amazon shows its own confirmation page with current prices, and nothing lands in your cart until you click. On the hosted service your AI names the items by ASIN or product link. Live Amazon search with prices inside the chat is only available when self-hosting with your own Keepa key.`
     },
     {
       q: "Can my AI check shipping, returns, and discounts before I buy?",

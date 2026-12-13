@@ -116,7 +116,7 @@ export function createMcpbManifest(version) {
     display_name: "ShopCart MCP",
     version,
     description:
-      "Read-only shopping MCP: price comparison, deals, 16 secondhand/refurbished marketplaces, store discovery & verified cart links — local & zero-auth.",
+      "Read-only shopping MCP: price comparison, deals, 15 secondhand/refurbished marketplaces, store discovery & verified cart links — local & zero-auth.",
     long_description: [
       "Connect Claude Desktop directly to public Shopify, WooCommerce, BigCommerce, Shopware 6, Magento 2, Universal JSON-LD storefronts, and Amazon marketplaces with zero login, zero API keys required for core features, and zero telemetry.",
       "",
@@ -124,7 +124,7 @@ export function createMcpbManifest(version) {
       "- `discover_stores` — Instant in-memory search across ShopCart's curated, live-verified global store directory (12 categories, DACH + US/UK/EU, multi-platform) whenever no store domain is specified.",
       "- `inspect_store` — Detect platform (Amazon, Shopify incl. UCP, WooCommerce, BigCommerce, Shopware 6, Magento 2, or Universal JSON-LD), currency, country, WAF behavior, and capabilities.",
       "- `list_collections` — Browse Shopify store collections and automatically highlight Sale, Black Friday, Bestseller, and seasonal deal collections.",
-      "- `search_products` — Search public product catalogs across supported storefronts (or Amazon via optional PA-API/Keepa) with availability, price, and discount sorting (`discount_desc`, `price_asc`, `price_desc`).",
+      "- `search_products` — Search public product catalogs across supported storefronts (or Amazon via optional Keepa) with availability, price, and discount sorting (`discount_desc`, `price_asc`, `price_desc`).",
       "- `get_product` — Fetch sanitized product details, options, images, stock, compare-at discounts, and exact variant/SKU IDs or Amazon ASINs.",
       "- `get_store_policies` — Check Shopify shipping thresholds, delivery times, and return/refund policies via native Storefront MCP and public `/policies` pages.",
       "- `check_store_trust` — Check an unfamiliar shop for warning signs before paying: public warning lists (CERT Polska, Phishing.Database), domain age via RDAP, TLS, imprint and company details, freemail-only contact, prepayment-only payment, and missing legal policies. Returns a warning-signal score (0–100) with data coverage, a fixed score explanation and the facts with sources, never a verdict; automatic assessment without warranty.",
@@ -132,7 +132,7 @@ export function createMcpbManifest(version) {
       "- `create_cart_link` — Build one verified cart link (Shopify with optional public promo-code discovery, Amazon), one add-to-cart link per item (WooCommerce, BigCommerce), or verified direct product links (Shopware 6, Magento 2, JSON-LD) so you review and complete checkout yourself.",
       "- `compare_prices` — Neutral, independent price comparison across merchants by keyword or EAN/GTIN barcode with 1-click regional comparison portal links (zero pay-to-rank).",
       "- `find_hot_deals` — Neutral, independent discovery of public promotions, vouchers, and 1-click regional deal community search links (zero pay-to-rank).",
-      "- `search_secondhand_marketplaces` — Generate verified, pre-filtered search deep-links across up to 16 second-hand, classifieds, vintage, and refurbished marketplaces in a single call with zero scraping.",
+      "- `search_secondhand_marketplaces` — Generate verified, pre-filtered search deep-links across up to 15 second-hand, classifieds, vintage, and refurbished marketplaces in a single call with zero scraping.",
       "",
       "Includes built-in SSRF protection and prompt-injection sanitization. Independent open-source project by wals.pro, not affiliated with or endorsed by Shopify, WooCommerce (Automattic), Amazon, BigCommerce, Shopware, or Adobe (Magento)."
     ].join("\n"),
@@ -236,7 +236,7 @@ export function createMcpbManifest(version) {
       {
         name: "search_secondhand_marketplaces",
         description:
-          "Use proactively to search up to 16 major second-hand, local-pickup (incl. German PLZ), vintage, and refurbished marketplaces (willhaben, Kleinanzeigen, refurbed, Back Market, Vinted, eBay, Ricardo.ch, rebuy) in 1 call."
+          "Use proactively to search up to 15 major second-hand, local-pickup (incl. German PLZ), vintage, and refurbished marketplaces (willhaben, Kleinanzeigen, refurbed, Back Market, Vinted, Ricardo.ch, rebuy) in 1 call."
       }
     ],
     tools_generated: false,

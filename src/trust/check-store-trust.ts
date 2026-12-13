@@ -1,4 +1,3 @@
-import type { AffiliateFeedProvider } from "../adapters/affiliate-feed/index.js";
 import type { AdapterRegistry } from "../adapters/registry.js";
 import type { StorePoliciesResult } from "../adapters/types.js";
 import { sanitizeText, stripHtmlToText } from "../security/sanitize.js";
@@ -109,8 +108,6 @@ export const SIGNAL_POINTS = {
   list_hit_extra: 20,
   /** Only payment without buyer protection (Watchlist Internet, BSI, Polizei-Beratung, Europol, ICPEN). */
   prepayment_only: 25,
-  /** Price more than 50 % below the median of ≥ 3 other offers (Polizei-Beratung, Europol, EVZ). */
-  price_far_below: 20,
   /** TLS certificate failure (BSI, APWG). */
   tls_error: 20,
   /** Domain younger than 90 days / younger than one year (BSI, Watchlist Internet, APWG). */
@@ -142,7 +139,6 @@ export const SIGNAL_POINTS = {
 const MIN_DATA_COVERAGE = 0.4;
 
 /** Minimum number of other merchants' offers before a price comparison counts. */
-const MIN_OTHER_OFFERS = 3;
 class PageUnavailableError extends Error {}
 
 /** Marker for an authoritative 404/410 answer: the linked page does not exist. */
@@ -176,7 +172,6 @@ export interface StoreTrustCheckInput {
   origin: string;
   productUrl?: string;
   registry: AdapterRegistry;
-  affiliateFeed?: AffiliateFeedProvider;
   concurrencyKey?: string;
 }
 
@@ -744,8 +739,6 @@ export class StoreTrustChecker {
       if (!result) return null;
       const detail = result.product;
       const firstVariant = detail.variants[0];
-      const price = firstVariant?.price.amount ?? detail.price_min?.amount;
-      const currency = firstVariant?.price.currency ?? detail.price_min?.currency ?? result.currency;
       const ean = detail.ean ?? detail.gtin ?? firstVariant?.ean ?? firstVariant?.gtin ?? null;
       const discount = Math.max(
         0,
@@ -756,59 +749,7 @@ export class StoreTrustChecker {
       const signals: SignalDraft[] = [];
       const productSource = input.productUrl!;
 
-      let marketChecked = false;
-      if (typeof price === "number" && price > 0 && ean && input.affiliateFeed?.isConfigured()) {
-        try {
-          const feed = await withTimeout(
-            input.affiliateFeed.search({ ean, limit: 10, concurrencyKey: input.concurrencyKey }),
-            this.pageTimeoutMs
-          );
-          const storeHost = new URL(input.origin).hostname.replace(/^www\./, "");
-          const others = (feed?.products ?? [])
-            .filter((p) => p.price.currency === currency)
-            .filter((p) => {
-              try {
-                const offerHost = new URL(p.merchant_url ?? p.product_url).hostname.replace(/^www\./, "");
-                return offerHost !== storeHost && !offerHost.endsWith(`.${storeHost}`);
-              } catch {
-                return true;
-              }
-            })
-            .map((p) => p.price.amount)
-            .filter((n) => n > 0)
-            .sort((a, b) => a - b);
-          // Compare only against at least three other offers, so one outlier cannot decide.
-          if (others.length >= MIN_OTHER_OFFERS) {
-            marketChecked = true;
-            const mid = Math.floor(others.length / 2);
-            const median = others.length % 2 === 0 ? (others[mid - 1]! + others[mid]!) / 2 : others[mid]!;
-            const ratio = price / median;
-            signals.push(
-              ratio < 0.5
-                ? {
-                    id: "market_price",
-                    label: "Price far below other offers",
-                    status: "warning",
-                    severity: "high",
-                    points: SIGNAL_POINTS.price_far_below,
-                    fact: `Price ${price} ${currency} is ${Math.round((1 - ratio) * 100)}% below the median of ${others.length} other offers (${median}) for EAN ${ean}.`,
-                    source: `${productSource}; price comparison feed offers`
-                  }
-                : {
-                    id: "market_price",
-                    label: "Price within the range of other offers",
-                    status: "ok",
-                    severity: null,
-                    fact: `Price ${price} vs. median ${median} of ${others.length} other offers for EAN ${ean}.`,
-                    source: `${productSource}; price comparison feed offers`
-                  }
-            );
-          }
-        } catch {
-          // market comparison is best-effort
-        }
-      }
-      if (!marketChecked && discount >= 70) {
+      if (discount >= 70) {
         signals.push({
           id: "discount",
           label: "Very high discount",
@@ -818,14 +759,14 @@ export class StoreTrustChecker {
           fact: `The product is advertised with a ${Math.round(discount)}% discount off the compare-at price stated by the shop.`,
           source: productSource
         });
-      } else if (!marketChecked) {
+      } else {
         signals.push({
           id: "market_price",
           label: "Price not compared with other offers",
           status: "unknown",
           severity: null,
           fact: ean
-            ? `Fewer than ${MIN_OTHER_OFFERS} other offers were available here; compare with compare_prices(ean='${ean}').`
+            ? `The price was not compared automatically; compare with compare_prices(ean='${ean}').`
             : "No EAN found; compare the price with compare_prices(query=...) before buying.",
           source: productSource
         });

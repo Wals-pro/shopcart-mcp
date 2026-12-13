@@ -427,7 +427,7 @@ export const ANSWER_PAGE_GUIDES: readonly GuideDefinition[] = [
       "Honest breakdown: Amazon restricts automated third-party checkout bots, how official Amazon multi-item cart permalinks work across 10 marketplaces, and where full live catalog search shines.",
     tldrLabel: "Direct Answer:",
     tldrText:
-      "Amazon restricts automated third-party checkout bots and blocks unauthenticated catalog scraping, so ChatGPT cannot auto-checkout on Amazon. However, ShopCart MCP supports official Amazon multi-item cart permalinks (/gp/aws/cart/add.html) across 10 marketplaces — paired with AI web search or optional Keepa/PA-API keys — alongside full live catalog, stock, and price search on public Shopify and WooCommerce stores.",
+      "Amazon restricts automated third-party checkout bots and blocks unauthenticated catalog scraping, so ChatGPT cannot auto-checkout on Amazon. However, ShopCart MCP supports official Amazon multi-item cart permalinks (/gp/aws/cart/add.html) across 10 marketplaces — paired with AI web search or optional Keepa keys — alongside full live catalog, stock, and price search on public Shopify and WooCommerce stores.",
     intro:
       "Search for \"ChatGPT Amazon shopping cart\" and you will see conflicting claims: some articles say it is completely impossible, while others promise fragile browser bots that quickly break or violate marketplace rules. Here is the honest technical reality in 2026 — and exactly what works reliably with ShopCart MCP.",
     takeawaysHeading: "Key Takeaways",
@@ -442,7 +442,7 @@ export const ANSWER_PAGE_GUIDES: readonly GuideDefinition[] = [
       },
       {
         lead: "Clear factual distinction: Amazon links vs. full live storefront search.",
-        text: "On Amazon, ASINs come from AI web search, pasted URLs, or optional Keepa/PA-API 5.0 keys. On public Shopify and WooCommerce stores, ShopCart MCP searches live catalogs, variants, stock, and prices with zero API keys."
+        text: "On Amazon, ASINs come from AI web search, pasted URLs, or optional Keepa keys. On public Shopify and WooCommerce stores, ShopCart MCP searches live catalogs, variants, stock, and prices with zero API keys."
       },
       {
         lead: "Strictly read-only on every platform.",
@@ -469,7 +469,7 @@ export const ANSWER_PAGE_GUIDES: readonly GuideDefinition[] = [
         heading: "How official Amazon multi-item cart permalinks work in ShopCart MCP",
         paragraphs: [
           "Amazon provides an official documented cart-add URL format — /gp/aws/cart/add.html — that accepts multiple ASINs and quantities (ASIN.1, Quantity.1, ASIN.2, Quantity.2, and so on). When you click the link, Amazon opens its own confirmation page in your browser so you decide whether to add the items to your cart.",
-          "ShopCart MCP supports this official permalink flow across 10 Amazon marketplaces: amazon.de, amazon.at (routed via amazon.de), amazon.com, amazon.co.uk, amazon.fr, amazon.it, amazon.es, amazon.nl, amazon.ca, and amazon.co.jp. You can supply ASINs via pasted Amazon product links or AI web search — or configure optional Keepa or Amazon PA-API 5.0 credentials when running locally or self-hosted for structured product and price lookups."
+          "ShopCart MCP supports this official permalink flow across 10 Amazon marketplaces: amazon.de, amazon.at (routed via amazon.de), amazon.com, amazon.co.uk, amazon.fr, amazon.it, amazon.es, amazon.nl, amazon.ca, and amazon.co.jp. You can supply ASINs via pasted Amazon product links or AI web search — or configure optional Keepa credentials when running locally or self-hosted for structured product and price lookups."
         ],
         takeaway:
           "Takeaway: ShopCart MCP turns validated ASINs and quantities into a single official Amazon confirmation link across 10 marketplaces — zero scraping, zero account login."
@@ -491,7 +491,7 @@ export const ANSWER_PAGE_GUIDES: readonly GuideDefinition[] = [
           rows: [
             [
               "Live unauthenticated catalog & stock search",
-              "Not exposed by Amazon; pair with AI web search or optional Keepa / PA-API 5.0",
+              "Not exposed by Amazon; pair with AI web search or optional Keepa",
               "Full live catalog, variant, stock & price search with zero API keys",
               "Fragile scraping; frequently blocked by anti-bot controls"
             ],
@@ -530,7 +530,7 @@ export const ANSWER_PAGE_GUIDES: readonly GuideDefinition[] = [
           },
           {
             lead: "Gather exact 10-character ASINs:",
-            text: "Share Amazon product URLs directly, let your AI find ASINs via web search, or attach optional Keepa / Amazon PA-API 5.0 keys for structured lookup."
+            text: "Share Amazon product URLs directly, let your AI find ASINs via web search, or attach optional Keepa keys for structured lookup."
           },
           {
             lead: "Generate the official multi-item permalink:",
@@ -555,7 +555,7 @@ export const ANSWER_PAGE_GUIDES: readonly GuideDefinition[] = [
       },
       {
         name: "Provide Amazon URLs/ASINs — or name a Shopify/WooCommerce store",
-        text: "For Amazon, share product links or let your AI search ASINs (or configure optional Keepa/PA-API 5.0 keys). For Shopify and WooCommerce stores, ask directly for products, sizes, and budgets."
+        text: "For Amazon, share product links or let your AI search ASINs (or configure optional Keepa keys). For Shopify and WooCommerce stores, ask directly for products, sizes, and budgets."
       },
       {
         name: "Open the official cart link in your browser",
@@ -567,7 +567,7 @@ export const ANSWER_PAGE_GUIDES: readonly GuideDefinition[] = [
     sources: AMAZON_SOURCES_EN,
     limitationsLabel: "Limitations & Trademark Notice:",
     limitationsText:
-      "Without optional Keepa or Amazon PA-API 5.0 credentials, ShopCart MCP does not scrape Amazon's live catalog or prices — always verify final prices and sellers on Amazon's confirmation page." + " " + getPlatformLimits("en"),
+      "Without optional Keepa credentials, ShopCart MCP does not scrape Amazon's live catalog or prices — always verify final prices and sellers on Amazon's confirmation page." + " " + getPlatformLimits("en"),
     faqHeading: "Frequently Asked Questions",
     faqs: [
       {
@@ -586,9 +586,9 @@ export const ANSWER_PAGE_GUIDES: readonly GuideDefinition[] = [
           "ShopCart MCP supports 10 Amazon marketplaces: amazon.de (Germany), amazon.at (Austria via amazon.de), amazon.com (US), amazon.co.uk (UK), amazon.fr (France), amazon.it (Italy), amazon.es (Spain), amazon.nl (Netherlands), amazon.ca (Canada), and amazon.co.jp (Japan)."
       },
       {
-        question: "Do I need Keepa or Amazon PA-API 5.0 keys to build an Amazon cart link?",
+        question: "Do I need Keepa keys to build an Amazon cart link?",
         answer:
-          "No. Building official multi-item Amazon cart permalinks works without any API keys once ASINs are provided from pasted URLs or AI web search. Optional Keepa or PA-API 5.0 keys add structured catalog and price lookup for self-hosted or local deployments."
+          "No. Building official multi-item Amazon cart permalinks works without any API keys once ASINs are provided from pasted URLs or AI web search. Optional Keepa keys add structured catalog and price lookup for self-hosted or local deployments."
       },
       {
         question: "How is shopping on public Shopify and WooCommerce stores different?",
@@ -628,7 +628,7 @@ export const ANSWER_PAGE_GUIDES: readonly GuideDefinition[] = [
       "Ehrlicher Überblick: Warum Amazon Checkout-Bots sperrt, wie offizielle Amazon-Multi-Artikel-Warenkorb-Links über 10 Marktplätze funktionieren und wo volle Live-Suche glänzt.",
     tldrLabel: "Kurzantwort:",
     tldrText:
-      "Amazon schränkt automatisierte Drittanbieter-Checkout-Bots ein und blockiert unauthentifiziertes Katalog-Scraping, sodass ChatGPT bei Amazon nicht selbst bestellen kann. Über ShopCart MCP funktionieren jedoch offizielle Amazon-Multi-Artikel-Warenkorb-Links (/gp/aws/cart/add.html) für 10 Marktplätze — kombiniert mit KI-Websuche oder optional Keepa/PA-API — neben voller Live-Katalog-, Bestands- und Preissuche in öffentlichen Shopify- und WooCommerce-Shops.",
+      "Amazon schränkt automatisierte Drittanbieter-Checkout-Bots ein und blockiert unauthentifiziertes Katalog-Scraping, sodass ChatGPT bei Amazon nicht selbst bestellen kann. Über ShopCart MCP funktionieren jedoch offizielle Amazon-Multi-Artikel-Warenkorb-Links (/gp/aws/cart/add.html) für 10 Marktplätze — kombiniert mit KI-Websuche oder optional Keepa — neben voller Live-Katalog-, Bestands- und Preissuche in öffentlichen Shopify- und WooCommerce-Shops.",
     intro:
       "Wer fragt, ob ChatGPT einen Amazon-Warenkorb erstellen kann, stößt online auf widersprüchliche Antworten: Von „geht gar nicht“ bis hin zu fragilen Browser-Bots ist alles dabei. Hier bekommst du die ehrliche technische Einordnung für 2026 — und siehst genau, was mit ShopCart MCP zuverlässig funktioniert und wo die Unterschiede zu Shopify und WooCommerce liegen.",
     takeawaysHeading: "Das Wichtigste in Kürze",
@@ -643,7 +643,7 @@ export const ANSWER_PAGE_GUIDES: readonly GuideDefinition[] = [
       },
       {
         lead: "Klare Trennung der Fähigkeiten je Plattform.",
-        text: "Bei Amazon kommen ASINs aus deiner URL, KI-Websuche oder optionalen Keepa-/PA-API-5.0-Schlüsseln. In öffentlichen Shopify- und WooCommerce-Shops durchsucht ShopCart MCP Kataloge, Varianten, Bestand und Preise komplett live ohne API-Key."
+        text: "Bei Amazon kommen ASINs aus deiner URL, KI-Websuche oder optionalen Keepa-Schlüsseln. In öffentlichen Shopify- und WooCommerce-Shops durchsucht ShopCart MCP Kataloge, Varianten, Bestand und Preise komplett live ohne API-Key."
       },
       {
         lead: "Überall strikt read-only.",
@@ -670,7 +670,7 @@ export const ANSWER_PAGE_GUIDES: readonly GuideDefinition[] = [
         heading: "So funktionieren offizielle Amazon-Multi-Artikel-Links mit ShopCart MCP",
         paragraphs: [
           "Amazon bietet einen offiziell dokumentierten Endpunkt (/gp/aws/cart/add.html), über den sich mehrere Artikel per ASIN und Menge (ASIN.1, Quantity.1, ASIN.2, Quantity.2 usw.) in einem einzigen Link übergeben lassen. Beim Klick öffnet Amazon direkt in deinem Browser eine offizielle Bestätigungsseite, auf der du die Artikel mit einem Klick in deinen Warenkorb übernimmst.",
-          "ShopCart MCP unterstützt diesen offiziellen Multi-Artikel-Warenkorb-Link über 10 Amazon-Marktplätze: amazon.de, amazon.at (über amazon.de), amazon.com, amazon.co.uk, amazon.fr, amazon.it, amazon.es, amazon.nl, amazon.ca und amazon.co.jp. Die ASINs kommen aus deinen geteilten Produkt-URLs, der KI-Websuche oder — bei lokalem/eigenem Betrieb — optional aus der Keepa-API bzw. Amazon PA-API 5.0."
+          "ShopCart MCP unterstützt diesen offiziellen Multi-Artikel-Warenkorb-Link über 10 Amazon-Marktplätze: amazon.de, amazon.at (über amazon.de), amazon.com, amazon.co.uk, amazon.fr, amazon.it, amazon.es, amazon.nl, amazon.ca und amazon.co.jp. Die ASINs kommen aus deinen geteilten Produkt-URLs, der KI-Websuche oder — bei lokalem/eigenem Betrieb — optional aus der Keepa-API."
         ],
         takeaway:
           "Fazit: Mit ShopCart MCP bündelst du mehrere Amazon-Artikel über 10 Marktplätze in einem offiziellen Bestätigungs-Link — ohne Scraping und ohne Konto-Login."
@@ -692,7 +692,7 @@ export const ANSWER_PAGE_GUIDES: readonly GuideDefinition[] = [
           rows: [
             [
               "Live-Katalog- & Bestandssuche ohne API-Key",
-              "Nicht offen von Amazon bereitgestellt; Kombination mit KI-Websuche oder optional Keepa / PA-API 5.0",
+              "Nicht offen von Amazon bereitgestellt; Kombination mit KI-Websuche oder optional Keepa",
               "Vollständige Live-Katalog-, Varianten-, Bestands- & Preissuche ohne API-Key",
               "Fehleranfälliges Scraping, oft blockiert"
             ],
@@ -731,7 +731,7 @@ export const ANSWER_PAGE_GUIDES: readonly GuideDefinition[] = [
           },
           {
             lead: "Exakte 10-stellige ASINs sammeln:",
-            text: "Füge Amazon-Produktlinks direkt in den Chat ein, nutze die KI-Websuche oder hinterlege im lokalen Betrieb optional Keepa- oder PA-API-5.0-Zugangsdaten."
+            text: "Füge Amazon-Produktlinks direkt in den Chat ein, nutze die KI-Websuche oder hinterlege im lokalen Betrieb optional Keepa-Zugangsdaten."
           },
           {
             lead: "Offiziellen Multi-Artikel-Link erzeugen:",
@@ -756,7 +756,7 @@ export const ANSWER_PAGE_GUIDES: readonly GuideDefinition[] = [
       },
       {
         name: "Amazon-Links/ASINs teilen oder Shopify-/WooCommerce-Shop nennen",
-        text: "Für Amazon teilst du Produkt-URLs oder nutzt KI-Websuche (optional Keepa/PA-API 5.0). Für Shopify- und WooCommerce-Shops fragst du direkt nach Produkten, Größen und Budget."
+        text: "Für Amazon teilst du Produkt-URLs oder nutzt KI-Websuche (optional Keepa). Für Shopify- und WooCommerce-Shops fragst du direkt nach Produkten, Größen und Budget."
       },
       {
         name: "Offiziellen Warenkorb-Link im Browser prüfen",
@@ -768,7 +768,7 @@ export const ANSWER_PAGE_GUIDES: readonly GuideDefinition[] = [
     sources: AMAZON_SOURCES_DE,
     limitationsLabel: "Grenzen & Markenhinweis:",
     limitationsText:
-      "Ohne optionale Keepa- oder Amazon-PA-API-5.0-Zugangsdaten liest ShopCart MCP keinen Amazon-Live-Katalog aus — prüfe Endpreis und Verkäufer immer auf der offiziellen Amazon-Bestätigungsseite." + " " + getPlatformLimits("de"),
+      "Ohne optionale Keepa-Zugangsdaten liest ShopCart MCP keinen Amazon-Live-Katalog aus — prüfe Endpreis und Verkäufer immer auf der offiziellen Amazon-Bestätigungsseite." + " " + getPlatformLimits("de"),
     faqHeading: "Häufige Fragen zu ChatGPT & Amazon-Warenkörben",
     faqs: [
       {
@@ -787,9 +787,9 @@ export const ANSWER_PAGE_GUIDES: readonly GuideDefinition[] = [
           "Unterstützt werden 10 Marktplätze: amazon.de (Deutschland), amazon.at (Österreich über amazon.de), amazon.com (USA), amazon.co.uk (UK), amazon.fr (Frankreich), amazon.it (Italien), amazon.es (Spanien), amazon.nl (Niederlande), amazon.ca (Kanada) und amazon.co.jp (Japan)."
       },
       {
-        question: "Brauche ich Keepa oder die Amazon PA-API 5.0 für den Warenkorb-Link?",
+        question: "Brauche ich Keepa für den Warenkorb-Link?",
         answer:
-          "Nein. Für das Bauen offizieller Multi-Artikel-Warenkorb-Links sind keine API-Schlüssel erforderlich, sobald ASINs aus Produkt-URLs oder der KI-Websuche vorliegen. Keepa oder PA-API 5.0 sind rein optionale Erweiterungen für strukturierte Abfragen."
+          "Nein. Für das Bauen offizieller Multi-Artikel-Warenkorb-Links sind keine API-Schlüssel erforderlich, sobald ASINs aus Produkt-URLs oder der KI-Websuche vorliegen. Keepa sind rein optionale Erweiterungen für strukturierte Abfragen."
       },
       {
         question: "Was ist bei öffentlichen Shopify- und WooCommerce-Shops anders?",
