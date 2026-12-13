@@ -515,7 +515,7 @@ describe("Affiliate removal: hosted MCP over HTTP with legacy env, network locke
       capabilities: {},
       clientInfo: { name: "neutral-test", version: "1.0.0" }
     });
-    expect(String(init.instructions)).toMatch(/no affiliate or partner links/i);
+    expect(String(init.instructions)).toMatch(/adds no affiliate or partner identifiers to links/i);
     expect(String(init.instructions)).not.toContain("affiliate_disclosure");
 
     const search = await call("search_products", { store_url: "snocks.com", query: "Socken" });
@@ -603,6 +603,9 @@ describe("Affiliate removal: hosted MCP over HTTP with legacy env, network locke
       expect(res.text, path).toContain("utm_source=shopcart.wals.pro");
       expect(res.text, path).not.toMatch(/Amazon-Partner|Amazon Associate|PartnerNet|Awin|Sovrn|affiliate_disclosure/);
       expect(res.text, path).toMatch(/Affiliate- oder Partnerkennungen|affiliate or partner identifiers/);
+      expect(res.text, path).toMatch(/fügt diesen Links keine Affiliate- oder Partnerkennungen hinzu|does not add affiliate or partner identifiers to these links/);
+      // Only verified product behaviour: no statements about programme membership, commissions or ranking.
+      expect(res.text, path).not.toMatch(/Partnerprogramm|partner program|Provision|commission|Preis und Relevanz|price and relevance/i);
       expect(res.text, path).toMatch(/Stand: 13\.12\.2026|Last updated: 2026-12-13/);
     }
   });

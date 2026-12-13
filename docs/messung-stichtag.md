@@ -19,7 +19,7 @@ Datenschutz: `user` und `client` sind PBKDF2-HMAC-SHA256-Pseudonyme (4096 Iterat
 
 ## Kanal-Attribution
 
-ShopCart nutzt keine Affiliate- oder Partnerprogramme; ausgehende Links tragen höchstens neutrale UTM-Parameter. Alte Affiliate-Variablen (`AMAZON_ASSOCIATE_*`, `AMAZON_PAAPI_*`, `AFFILIATE_*`, `AWIN_*`, `SOVRN_*`, `KELKOO_*`, `EBAY_*`) werden ignoriert und beim Start nur als `config_warnings` geloggt.
+ShopCart fügt ausgehenden Links keine Affiliate- oder Partnerkennungen hinzu, nur neutrale UTM-Parameter. Alte Affiliate-Variablen (`AMAZON_ASSOCIATE_*`, `AMAZON_PAAPI_*`, `AFFILIATE_*`, `AWIN_*`, `SOVRN_*`, `KELKOO_*`, `EBAY_*`) werden ignoriert und beim Start nur als `config_warnings` geloggt.
 
 Env-Variablen nur mit `gcloud run services update … --update-env-vars` setzen, nie mit `--set-env-vars`.
 
@@ -59,4 +59,3 @@ gcloud logging read "$BASE AND $SINCE AND jsonPayload.event=\"store_check_timeou
   --project $P --limit 1000 --format='csv[no-heading](timestamp,jsonPayload.domain,jsonPayload.elapsedMs)'
 ```
 
-Die Partnerprogramme (EPN-Berichte nach `customid`, Amazon-Berichte nach Tracking-ID) zählen Klicks und Umsätze. Die Log-Zähler oben zählen nur ausgegebene Links.
