@@ -580,9 +580,7 @@ export const SECONDHAND_MARKETPLACES: readonly SecondhandMarketplaceDef[] = [
     hosts: [
       "kleinanzeigen.de",
       "www.kleinanzeigen.de",
-      "m.kleinanzeigen.de",
-      "ebay-kleinanzeigen.de",
-      "www.ebay-kleinanzeigen.de"
+      "m.kleinanzeigen.de"
     ],
     country: "DE",
     currency: "EUR",

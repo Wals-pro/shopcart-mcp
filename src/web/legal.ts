@@ -58,7 +58,7 @@ export function renderPrivacyPage(config: AppConfig, lang: Lang): string {
   const body = de
     ? `
 <h1>Datenschutzerklärung — ShopCart MCP</h1>
-<p class="updated">Stand: 25.11.2026 · Gilt für den gehosteten Dienst (${escapeHtml(config.appOrigin)}) und die Open-Source-CLI (<code>shopcart-mcp</code>)</p>
+<p class="updated">Stand: 13.12.2026 · Gilt für den gehosteten Dienst (${escapeHtml(config.appOrigin)}) und die Open-Source-CLI (<code>shopcart-mcp</code>)</p>
 
 <h2>1. Verantwortlicher</h2>
 <p><strong>Wals Professional Services GmbH</strong>, Wien, Österreich (EU).<br>
@@ -93,8 +93,8 @@ Support &amp; Datenschutzanfragen: <a href="mailto:support@wals.pro">support@wal
 <h2>5. Nutzerkontrolle &amp; DSGVO-Rechte (Art. 15–21 DSGVO)</h2>
 <p>Du kannst jede KI-Client-Verbindung jederzeit über deinen Client oder <code>/oauth/revoke</code> widerrufen. Auskunft, Berichtigung, Datenexport oder vollständige Kontolöschung erhältst du jederzeit formlos per E-Mail an <a href="mailto:support@wals.pro">support@wals.pro</a>.</p>
 
-<h2>6. UTM-Attribution (keine Affiliate- oder Partner-Links)</h2>
-<p>Von ShopCart erzeugte Produkt- und Warenkorb-Links enthalten im gehosteten Modus standardmäßig nicht-personenbezogene UTM-Parameter (<code>utm_source=shopcart.wals.pro</code>, <code>utm_medium=ai_mcp</code>, <code>utm_campaign=shopcart_mcp</code>), damit Händler KI-vermittelte Besuche in ihren Shop-Analysen zuordnen können (in der lokalen OSS-CLI optional abschaltbar via <code>SHOPCART_DISABLE_UTM=1</code>). ShopCart nimmt an keinen Affiliate- oder Partnerprogrammen teil: Links enthalten keine Affiliate- oder Partnerkennungen, und Wals Professional Services GmbH erhält für Käufe über ShopCart-Links keine Provision.</p>
+<h2>6. UTM-Parameter in ausgehenden Links</h2>
+<p>Im gehosteten Modus ergänzt ShopCart erzeugte Produkt- und Warenkorb-Links standardmäßig um die nicht-personenbezogenen Parameter <code>utm_source=shopcart.wals.pro</code>, <code>utm_medium=ai_mcp</code> und <code>utm_campaign=shopcart_mcp</code>, damit Händler KI-vermittelte Besuche in ihren Shop-Analysen erkennen können (in der lokalen OSS-CLI abschaltbar mit <code>SHOPCART_DISABLE_UTM=1</code>). ShopCart fügt keine Affiliate- oder Partnerkennungen hinzu und entfernt bekannte Affiliate-Parameter aus übernommenen Links. Links, die sich nicht zuverlässig bereinigen lassen, etwa Kurzlinks, gibt ShopCart nicht aus.</p>
 
 <h2>7. Webanalyse mit Google Analytics 4 (nur nach Einwilligung)</h2>
 <p>Auf der Website von ShopCart MCP setzen wir <strong>Google Analytics 4</strong> ein, einen Webanalysedienst der <strong>Google Ireland Limited</strong> (Gordon House, Barrow Street, Dublin 4, Irland; Muttergesellschaft: Google LLC, USA, zertifiziert unter dem EU-US Data Privacy Framework). Die Nutzung erfolgt streng nach dem <strong>Zero-Pre-Consent-Prinzip</strong> und dem <strong>Google Consent Mode v2</strong>:</p>
@@ -109,7 +109,7 @@ Support &amp; Datenschutzanfragen: <a href="mailto:support@wals.pro">support@wal
 `
     : `
 <h1>Privacy Policy — ShopCart MCP</h1>
-<p class="updated">Last updated: 2026-11-25 · Applies to the hosted service (${escapeHtml(config.appOrigin)}) and the open-source CLI (<code>shopcart-mcp</code>)</p>
+<p class="updated">Last updated: 2026-12-13 · Applies to the hosted service (${escapeHtml(config.appOrigin)}) and the open-source CLI (<code>shopcart-mcp</code>)</p>
 
 <h2>1. Data Controller</h2>
 <p><strong>Wals Professional Services GmbH</strong>, Vienna, Austria (EU).<br>
@@ -144,8 +144,8 @@ Support &amp; privacy requests: <a href="mailto:support@wals.pro">support@wals.p
 <h2>5. User Controls &amp; GDPR Rights (Articles 15–21)</h2>
 <p>You can revoke any connected AI client at any time in your AI client settings or via <code>/oauth/revoke</code>. To request access, correction, export, or permanent deletion of your account and all associated data, email <a href="mailto:support@wals.pro">support@wals.pro</a>.</p>
 
-<h2>6. UTM Attribution (No Affiliate or Partner Links)</h2>
-<p>Product and cart links generated in hosted mode include non-personal UTM attribution parameters by default (<code>utm_source=shopcart.wals.pro</code>, <code>utm_medium=ai_mcp</code>, <code>utm_campaign=shopcart_mcp</code>) so merchants can recognize AI-assisted referrals in storefront analytics (optional opt-out in the local OSS CLI via <code>SHOPCART_DISABLE_UTM=1</code>). ShopCart does not participate in any affiliate or partner program: links carry no affiliate or partner identifiers, and Wals Professional Services GmbH earns no commission on purchases made through ShopCart links.</p>
+<h2>6. UTM Parameters in Outbound Links</h2>
+<p>In hosted mode, ShopCart adds the non-personal parameters <code>utm_source=shopcart.wals.pro</code>, <code>utm_medium=ai_mcp</code> and <code>utm_campaign=shopcart_mcp</code> to the product and cart links it generates, so merchants can recognize AI-assisted visits in their storefront analytics (can be turned off in the local OSS CLI with <code>SHOPCART_DISABLE_UTM=1</code>). ShopCart does not add affiliate or partner identifiers and removes known affiliate parameters from links it passes on. Links that cannot be cleaned reliably, such as short links, are not returned.</p>
 
 <h2>7. Web Analytics with Google Analytics 4 (Consent Only)</h2>
 <p>On the ShopCart MCP website, we use <strong>Google Analytics 4</strong>, a web analytics service provided by <strong>Google Ireland Limited</strong> (Gordon House, Barrow Street, Dublin 4, Ireland; parent company: Google LLC, USA, certified under the EU-US Data Privacy Framework). Analytics operates strictly under a <strong>zero-pre-consent</strong> standard and <strong>Google Consent Mode v2</strong>:</p>
@@ -167,7 +167,7 @@ export function renderTermsPage(config: AppConfig, lang: Lang): string {
   const body = de
     ? `
 <h1>Nutzungsbedingungen — ShopCart MCP</h1>
-<p class="updated">Stand: 25.11.2026 · Betreiber: Wals Professional Services GmbH (Wien, Österreich)</p>
+<p class="updated">Stand: 13.12.2026 · Betreiber: Wals Professional Services GmbH (Wien, Österreich)</p>
 
 <h2>1. Leistungsbeschreibung (Nur-Lesen)</h2>
 <p>ShopCart MCP (${escapeHtml(config.appOrigin)}) ist ein eigenständiger Katalog-Normalisierer, Varianten-Prüfer und Warenkorb-Link-Generator für öffentliche Online-Shops (Shopify, WooCommerce, BigCommerce, Shopware 6, Magento 2, Amazon-Warenkorb-Links sowie beliebige Shops mit Schema.org/JSON-LD-Produktdaten). Alle MCP-Tools arbeiten <strong>rein lesend</strong>: ShopCart MCP löst niemals Bestellungen aus, nimmt keine Zahlungen entgegen und greift auf keine Händler-Admin-Konten zu. Kaufverträge kommen ausschließlich direkt zwischen dir und dem jeweiligen Händler im Browser zustande.</p>
@@ -185,8 +185,8 @@ export function renderTermsPage(config: AppConfig, lang: Lang): string {
 <h2>4. Verfügbarkeit &amp; Haftung</h2>
 <p>Katalogdaten, Preise und Verfügbarkeiten stammen direkt von dritten Online-Shops und können sich jederzeit ändern. Wir übernehmen keine Gewähr für Preis- oder Bestandsangaben von Drittanbietern. Im Übrigen haftet die Wals Professional Services GmbH nach Maßgabe des österreichischen Rechts (Vorsatz und grobe Fahrlässigkeit unbeschränkt).</p>
 
-<h2>5. Keine Affiliate- oder Werbelinks</h2>
-<p>Ausgehende Produkt- und Warenkorb-Links enthalten höchstens reine UTM-Herkunftsparameter (<code>utm_source=shopcart.wals.pro</code>), aber keine Affiliate- oder Partnerkennungen. Wals Professional Services GmbH erhält für Käufe über diese Links keine Provision; das Ranking erfolgt neutral nach Preis und Relevanz.</p>
+<h2>5. Ausgehende Links</h2>
+<p>Ausgehende Produkt- und Warenkorb-Links enthalten im gehosteten Modus UTM-Herkunftsparameter (<code>utm_source=shopcart.wals.pro</code>), aber keine von ShopCart hinzugefügten Affiliate- oder Partnerkennungen. ShopCart nimmt derzeit an keinem Affiliate- oder Partnerprogramm teil, und Wals Professional Services GmbH erhält für Käufe über diese Links keine Provision. Die Reihenfolge der Ergebnisse richtet sich nach Preis und Relevanz.</p>
 
 <h2>6. Kontakt</h2>
 <p>Support: <a href="mailto:support@wals.pro">support@wals.pro</a> · <a href="/privacy">Datenschutzerklärung</a> · <a href="https://wals.pro/policies/legal-notice" target="_blank" rel="noopener">Impressum</a>.</p>
@@ -195,7 +195,7 @@ export function renderTermsPage(config: AppConfig, lang: Lang): string {
 `
     : `
 <h1>Terms of Service — ShopCart MCP</h1>
-<p class="updated">Last updated: 2026-11-25 · Operator: Wals Professional Services GmbH (Vienna, Austria)</p>
+<p class="updated">Last updated: 2026-12-13 · Operator: Wals Professional Services GmbH (Vienna, Austria)</p>
 
 <h2>1. Service Description (Strictly Read-Only)</h2>
 <p>ShopCart MCP (${escapeHtml(config.appOrigin)}) is an independent storefront catalog normalizer, variant availability checker, and deterministic cart link generator for public online stores (Shopify, WooCommerce, BigCommerce, Shopware 6, Magento 2, Amazon cart links, and any store with Schema.org/JSON-LD product data). All MCP tools are <strong>strictly read-only</strong>: ShopCart MCP never places orders, never processes checkout payments, and never accesses merchant admin accounts. Any purchase takes place solely between you and the respective merchant in your browser.</p>
@@ -213,8 +213,8 @@ export function renderTermsPage(config: AppConfig, lang: Lang): string {
 <h2>4. Third-Party Data &amp; Liability</h2>
 <p>Product titles, prices, discounts, and stock availability come live from third-party public storefronts and may change at any time. Always verify final prices and items on the merchant's cart page before purchasing. Liability is governed by Austrian law.</p>
 
-<h2>5. No Affiliate or Advertising Links</h2>
-<p>Outbound product and cart links carry at most non-monetized UTM attribution parameters (<code>utm_source=shopcart.wals.pro</code>) and no affiliate or partner identifiers. Wals Professional Services GmbH earns no commission on purchases made through these links; ranking is neutral by price and relevance.</p>
+<h2>5. Outbound Links</h2>
+<p>In hosted mode, outbound product and cart links carry UTM source parameters (<code>utm_source=shopcart.wals.pro</code>) but no affiliate or partner identifiers added by ShopCart. ShopCart currently takes part in no affiliate or partner program, and Wals Professional Services GmbH receives no commission on purchases made through these links. Results are ordered by price and relevance.</p>
 
 <h2>6. Contact</h2>
 <p>Support: <a href="mailto:support@wals.pro">support@wals.pro</a> · <a href="/en/privacy">Privacy Policy</a> · <a href="https://wals.pro/policies/legal-notice" target="_blank" rel="noopener">Legal Notice</a>.</p>

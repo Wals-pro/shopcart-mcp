@@ -329,7 +329,7 @@ describe("Neutral UTM attribution (src/attribution/links.ts)", () => {
 });
 
 describe("Affiliate removal: neutralization of inherited partner traces", () => {
-  it("strips Amazon Associates, eBay Partner Network and network click params, keeping normal shop params", () => {
+  it("strips Amazon Associates and network click params, drops eBay links, keeps normal shop params", () => {
     expect(
       neutralizeAffiliateUrl(
         "https://www.amazon.de/dp/B08N5WRWNW?tag=legacytag-21&linkCode=ll1&linkId=abc&ascsubtag=x&psc=1&ref_=nav"
@@ -344,7 +344,7 @@ describe("Affiliate removal: neutralization of inherited partner traces", () => 
       neutralizeAffiliateUrl(
         "https://www.ebay.de/itm/123?mkcid=1&mkrid=707-53477-19255-0&campid=5300000000&customid=x&toolid=10001&mkevt=1&hash=item1"
       )
-    ).toBe("https://www.ebay.de/itm/123?hash=item1");
+    ).toBeNull(); // eBay links are never emitted
     expect(
       neutralizeAffiliateUrl(
         "https://shop.example/p/1?awc=1_2_3&irclickid=a&cjevent=b&ranMID=1&tduid=c&sscid=d&clickref=e&color=red"
@@ -369,7 +369,7 @@ describe("Affiliate removal: neutralization of inherited partner traces", () => 
       neutralizeAffiliateUrl(
         `https://rover.ebay.com/rover/1/707-53477-19255-0/1?campid=1&mpre=${encodeURIComponent("https://www.ebay.de/itm/1?campid=5300000000&hash=a")}`
       )
-    ).toBe("https://www.ebay.de/itm/1?hash=a");
+    ).toBeNull(); // eBay redirect and eBay target are never emitted
     expect(
       neutralizeAffiliateUrl(
         `https://prf.hn/click/camref:1/destination:${encodeURIComponent("https://shop.example/p?awc=1&id=7")}`
@@ -602,7 +602,8 @@ describe("Affiliate removal: hosted MCP over HTTP with legacy env, network locke
       const res = await request(app).get(path).expect(200);
       expect(res.text, path).toContain("utm_source=shopcart.wals.pro");
       expect(res.text, path).not.toMatch(/Amazon-Partner|Amazon Associate|PartnerNet|Awin|Sovrn|affiliate_disclosure/);
-      expect(res.text, path).toMatch(/keine Provision|no commission/);
+      expect(res.text, path).toMatch(/Affiliate- oder Partnerkennungen|affiliate or partner identifiers/);
+      expect(res.text, path).toMatch(/Stand: 13\.12\.2026|Last updated: 2026-12-13/);
     }
   });
 });

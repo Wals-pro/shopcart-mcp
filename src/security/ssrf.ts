@@ -4,6 +4,7 @@ import { Resolver } from "node:dns/promises";
 import net from "node:net";
 import { Agent, fetch as undiciFetch, type Dispatcher, type RequestInit as UndiciRequestInit } from "undici";
 import { isValidLdhHostname } from "./identifiers.js";
+import { isExcludedHost } from "./excluded-hosts.js";
 
 export type SsrfErrorCode =
   | "INVALID_URL"
@@ -244,6 +245,12 @@ export function validateExternalUrl(rawUrl: string): URL {
   }
   if (!host.includes(".")) {
     throw new SsrfError("BLOCKED_HOST", `Single-label hostname not allowed: ${host}`);
+  }
+  if (isExcludedHost(host)) {
+    throw new SsrfError(
+      "BLOCKED_HOST",
+      `Unsupported host: ${host} (eBay, affiliate redirect and short-link hosts are never contacted)`
+    );
   }
   if (!isValidLdhHostname(host)) {
     throw new SsrfError("BLOCKED_HOST", `Invalid hostname characters: ${host}`);

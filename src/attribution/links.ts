@@ -7,6 +7,14 @@
  * so no partner ID can be re-introduced by legacy configuration, shop data, or cached input.
  */
 
+import {
+  findAffiliateRedirect,
+  isEbayHost,
+  isShortlinkHost,
+  normalizeHostname
+} from "../security/excluded-hosts.js";
+import { validateExternalUrl } from "../security/ssrf.js";
+
 export const DEFAULT_UTM_SOURCE = "shopcart.wals.pro";
 export const DEFAULT_UTM_MEDIUM = "ai_mcp";
 export const DEFAULT_UTM_CAMPAIGN = "shopcart_mcp";
@@ -69,66 +77,56 @@ const AMAZON_AFFILIATE_PARAMS: ReadonlySet<string> = new Set([
   "camp"
 ]);
 
-/** eBay Partner Network parameters, stripped on eBay hosts only. */
-const EBAY_AFFILIATE_PARAMS: ReadonlySet<string> = new Set([
-  "campid",
-  "mkcid",
-  "mkevt",
-  "mkrid",
-  "customid",
-  "toolid"
-]);
-
-/**
- * Affiliate redirect wrappers: host (exact or `*.suffix`) -> query params that carry the destination.
- * An empty list means a short link whose destination cannot be resolved offline.
- */
-const AFFILIATE_WRAPPERS: ReadonlyArray<{ host: string; targetParams: readonly string[] }> = [
-  { host: "awin1.com", targetParams: ["ued", "p"] },
-  { host: "*.awin1.com", targetParams: ["ued", "p"] },
-  { host: "redirect.viglink.com", targetParams: ["u", "out"] },
-  { host: "sovrn.co", targetParams: [] },
-  { host: "rover.ebay.com", targetParams: ["mpre"] },
-  { host: "ebay.us", targetParams: [] },
-  { host: "click.linksynergy.com", targetParams: ["murl", "rd_parm1"] },
-  { host: "go.skimresources.com", targetParams: ["url"] },
-  { host: "go.redirectingat.com", targetParams: ["url"] },
-  { host: "clk.tradedoubler.com", targetParams: ["url"] },
-  { host: "tc.tradetracker.net", targetParams: ["u"] },
-  { host: "partners.webmasterplan.com", targetParams: ["diurl"] },
-  { host: "*.anrdoezrs.net", targetParams: ["url"] },
-  { host: "*.jdoqocy.com", targetParams: ["url"] },
-  { host: "*.tkqlhce.com", targetParams: ["url"] },
-  { host: "*.dpbolvw.net", targetParams: ["url"] },
-  { host: "*.kqzyfj.com", targetParams: ["url"] },
-  { host: "*.sjv.io", targetParams: ["u"] },
-  { host: "*.pxf.io", targetParams: ["u"] },
-  { host: "*.7eer.net", targetParams: ["u"] },
-  { host: "prf.hn", targetParams: [] },
-  { host: "amzn.to", targetParams: [] },
-  { host: "amzn.eu", targetParams: [] }
-];
-
 const MAX_NEUTRALIZE_DEPTH = 5;
 
-function hostMatches(host: string, pattern: string): boolean {
-  if (pattern.startsWith("*.")) {
-    const suffix = pattern.slice(2);
-    return host === suffix || host.endsWith(`.${suffix}`);
-  }
-  return host === pattern || host === `www.${pattern}`;
-}
-
 function isAmazonHost(host: string): boolean {
-  return /(?:^|\.)amazon\.[a-z]{2,3}(?:\.[a-z]{2,3})?$/.test(host);
+  return (
+    /(?:^|\.)amazon\.[a-z]{2,3}(?:\.[a-z]{2,3})?$/.test(host) || host === "amzn.com" || host === "www.amzn.com"
+  );
 }
 
-function isEbayHost(host: string): boolean {
-  return /(?:^|\.)ebay\.[a-z]{2,3}(?:\.[a-z]{2,3})?$/.test(host);
+/** Safe, active outbound target: absolute `https://`, no credentials/ports/IP literals, not an excluded host. */
+export function isSafeHttpsTarget(rawUrl: string): boolean {
+  try {
+    const parsed = validateExternalUrl(rawUrl);
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
-function normalizeHost(hostname: string): string {
-  return hostname.toLowerCase().replace(/\.$/, "");
+/**
+ * An unwrapped hop is acceptable if it is a safe HTTPS target or another (never contacted)
+ * affiliate wrapper with a plain `https://` URL, which is then unwrapped and checked in turn.
+ */
+function isSafeUnwrappedHop(rawUrl: string): boolean {
+  if (isSafeHttpsTarget(rawUrl)) return true;
+  try {
+    const parsed = new URL(rawUrl);
+    return (
+      parsed.protocol === "https:" &&
+      !parsed.username &&
+      !parsed.password &&
+      (parsed.port === "" || parsed.port === "443") &&
+      Boolean(findAffiliateRedirect(parsed.hostname))
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Amazon Associates IDs can also sit in the path: `/exec/obidos/ASIN/<ASIN>/<tag>`,
+ * `/o/ASIN/<ASIN>/<tag>` or `/ref=as_li_...` segments. ASIN paths become `/dp/<ASIN>`;
+ * any other legacy `obidos` path is unclear and yields `null`.
+ */
+function neutralizeAmazonPath(pathname: string): string | null {
+  const asinPath = pathname.match(/^\/(?:exec\/obidos|o)\/(?:tg\/detail\/-\/|ASIN\/)([A-Z0-9]{10})(?:[/?#]|$)/i);
+  if (asinPath?.[1]) return `/dp/${asinPath[1].toUpperCase()}`;
+  if (/^\/(?:exec\/obidos|o)(?:\/|$)/i.test(pathname)) return null;
+  const segments = pathname.split("/");
+  const kept = segments.filter((seg) => !/^ref=as_/i.test(seg));
+  return kept.length === segments.length ? pathname : kept.join("/") || "/";
 }
 
 /** Destination of an affiliate wrapper URL; `null` if the wrapper cannot be resolved. */
@@ -143,7 +141,7 @@ function unwrapAffiliateWrapper(parsed: URL, targetParams: readonly string[]): s
     }
   }
   for (const [k, v] of parsed.searchParams.entries()) {
-    if (targetParams.includes(k.toLowerCase()) && /^https?:\/\//i.test(v.trim())) {
+    if (targetParams.includes(k.toLowerCase())) {
       return v.trim();
     }
   }
@@ -156,12 +154,14 @@ function looksLikeNestedUrl(value: string): boolean {
 
 /**
  * Removes every affiliate/partner trace from a URL without touching normal shop parameters:
- * - unwraps known affiliate redirect wrappers to their destination (nested, bounded depth),
- * - strips affiliate network tracking params (Amazon/eBay-specific ones only on those hosts),
- * - neutralizes nested URLs carried in query parameters.
+ * - eBay links (all country/short domains) and opaque short links (amzn.to, a.co, bit.ly, …) yield `null`,
+ * - known affiliate redirect wrappers are unwrapped offline (never contacted); each unwrapped
+ *   target must itself be a safe HTTPS URL, otherwise the result is `null` (bounded depth),
+ * - affiliate tracking params are stripped (Amazon/eBay-specific ones only on those hosts),
+ *   Amazon path IDs (`/exec/obidos/ASIN/<ASIN>/<tag>`, `/ref=as_…`) are removed,
+ * - nested URLs carried in query parameters are neutralized; unusable ones are dropped.
  *
- * Returns `null` when the URL is an affiliate wrapper/short link whose destination cannot be
- * resolved offline (such a link must not be emitted). Non-URL input is returned unchanged.
+ * Non-URL input is returned unchanged.
  */
 export function neutralizeAffiliateUrl(rawUrl: string, depth = 0): string | null {
   if (!rawUrl || typeof rawUrl !== "string") return rawUrl;
@@ -169,59 +169,67 @@ export function neutralizeAffiliateUrl(rawUrl: string, depth = 0): string | null
   try {
     parsed = new URL(rawUrl.trim());
   } catch {
-    return rawUrl;
+    return depth > 0 ? null : rawUrl;
   }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return rawUrl;
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return depth > 0 ? null : rawUrl;
 
-  const host = normalizeHost(parsed.hostname);
-  const wrapper = AFFILIATE_WRAPPERS.find((w) => hostMatches(host, w.host));
+  const host = normalizeHostname(parsed.hostname);
+  if (isEbayHost(host) || isShortlinkHost(host)) return null;
+  const wrapper = findAffiliateRedirect(host);
   if (wrapper) {
     if (depth >= MAX_NEUTRALIZE_DEPTH) return null;
     const target = unwrapAffiliateWrapper(parsed, wrapper.targetParams);
-    if (!target) return null;
+    // Every unwrapped hop must be a safe HTTPS URL before it is followed (offline) any further.
+    if (!target || !isSafeUnwrappedHop(target)) return null;
     return neutralizeAffiliateUrl(target, depth + 1);
   }
 
   const amazon = isAmazonHost(host);
-  const ebay = isEbayHost(host);
   let changed = false;
+  if (amazon) {
+    const path = neutralizeAmazonPath(parsed.pathname);
+    if (path === null) return null;
+    if (path !== parsed.pathname) {
+      parsed.pathname = path;
+      changed = true;
+    }
+  }
   for (const key of Array.from(new Set(parsed.searchParams.keys()))) {
     const lower = key.toLowerCase();
-    if (
-      GLOBAL_AFFILIATE_PARAMS.has(lower) ||
-      (amazon && AMAZON_AFFILIATE_PARAMS.has(lower)) ||
-      (ebay && EBAY_AFFILIATE_PARAMS.has(lower))
-    ) {
+    if (GLOBAL_AFFILIATE_PARAMS.has(lower) || (amazon && AMAZON_AFFILIATE_PARAMS.has(lower))) {
       parsed.searchParams.delete(key);
       changed = true;
     }
   }
 
-  if (depth < MAX_NEUTRALIZE_DEPTH) {
-    const entries = Array.from(parsed.searchParams.entries());
-    let nestedChanged = false;
-    const rebuilt = entries.map(([k, v]): [string, string] | null => {
-      if (!looksLikeNestedUrl(v)) return [k, v];
-      let decoded = v.trim();
-      if (/^https?%3a/i.test(decoded)) {
-        try {
-          decoded = decodeURIComponent(decoded);
-        } catch {
-          return [k, v];
-        }
-      }
-      const neutral = neutralizeAffiliateUrl(decoded, depth + 1);
-      if (neutral === decoded) return [k, v];
+  const entries = Array.from(parsed.searchParams.entries());
+  let nestedChanged = false;
+  const rebuilt = entries.map(([k, v]): [string, string] | null => {
+    if (!looksLikeNestedUrl(v)) return [k, v];
+    if (depth >= MAX_NEUTRALIZE_DEPTH) {
       nestedChanged = true;
-      return neutral === null ? null : [k, neutral];
-    });
-    if (nestedChanged) {
-      parsed.search = "";
-      for (const entry of rebuilt) {
-        if (entry) parsed.searchParams.append(entry[0], entry[1]);
-      }
-      changed = true;
+      return null;
     }
+    let decoded = v.trim();
+    if (/^https?%3a/i.test(decoded)) {
+      try {
+        decoded = decodeURIComponent(decoded);
+      } catch {
+        nestedChanged = true;
+        return null;
+      }
+    }
+    const neutral = neutralizeAffiliateUrl(decoded, depth + 1);
+    if (neutral === decoded) return [k, v];
+    nestedChanged = true;
+    return neutral === null ? null : [k, neutral];
+  });
+  if (nestedChanged) {
+    parsed.search = "";
+    for (const entry of rebuilt) {
+      if (entry) parsed.searchParams.append(entry[0], entry[1]);
+    }
+    changed = true;
   }
 
   return changed ? parsed.toString() : rawUrl;
@@ -261,29 +269,20 @@ export function loadAttributionConfig(
 
 /**
  * Neutralizes affiliate traces (see `neutralizeAffiliateUrl`) and applies neutral UTM
- * attribution to an HTTPS URL. Non-HTTPS or credential-bearing URLs are returned unchanged.
- * An unresolvable affiliate wrapper/short link yields an empty `url`.
+ * attribution. Only a safe HTTPS target (`isSafeHttpsTarget`) is ever emitted; anything else
+ * (eBay, short links, unresolvable wrappers, non-HTTPS, credentials, IP literals) yields an
+ * empty `url`.
  */
 export function applyAttribution(rawUrl: string, config: AttributionConfig): AttributedLinkResult {
   if (!rawUrl || typeof rawUrl !== "string") {
-    return { url: rawUrl, utm_applied: false };
-  }
-
-  const neutral = neutralizeAffiliateUrl(rawUrl);
-  if (neutral === null) {
     return { url: "", utm_applied: false };
   }
 
-  let parsed: URL;
-  try {
-    parsed = new URL(neutral.trim());
-  } catch {
-    return { url: neutral, utm_applied: false };
+  const neutral = neutralizeAffiliateUrl(rawUrl.trim());
+  if (neutral === null || !isSafeHttpsTarget(neutral)) {
+    return { url: "", utm_applied: false };
   }
-
-  if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
-    return { url: neutral, utm_applied: false };
-  }
+  const parsed = new URL(neutral);
 
   if (config.disableUtm) {
     return { url: parsed.toString(), utm_applied: false };
