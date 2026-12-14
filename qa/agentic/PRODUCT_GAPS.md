@@ -12,7 +12,7 @@
 | 2 | `shipping_and_total_cost` | **HIGH** | 10/20 scenarios (`price-compare-*`, `multistep-cart-*`, `combo-new-vs-used-de`, `discover-stores-de`) | `compare_prices`, `create_cart_link`, `get_product` | No normalized shipping cost or landed total price (`item + shipping`) — "cheapest offer" often flips once 5–10 EUR shipping is added. |
 | 3 | `secondhand_live_listings` | **MEDIUM** | 4/20 scenarios (`secondhand-*`, `combo-new-vs-used-de`) | `search_secondhand_marketplaces` | Returns `search_handoff` deep-links only (`live_api_configured: false`); cannot tell the user what a used/refurbished MacBook Air M3 or iPhone 15 Pro actually costs right now or how many listings exist. |
 | 4 | `catalog_variant_filter` | **MEDIUM** | 3/20 scenarios (`discover-stores-de`, `multistep-cart-de`, `multistep-cart-en`) | `search_products` | User specifies a size upfront (*"Größe 44"*, *"Größe 42"*, *"size M"*), but `search_products` has no size/color filter and returns no variant IDs — forcing multi-turn `get_product` round-trips per candidate. |
-| 5 | `visual_discovery` | **MEDIUM** | 1/20 scenarios (`visual-match-de`) | `match_visual_product` | Calling `match_visual_product` without `target_stores` (and without an affiliate feed) returns `matches: []` and forces the agent through 4–7 fallback hops (`discover_stores` + `web_search` + `search_products`). |
+| 5 | `visual_discovery` | **MEDIUM** | 1/20 scenarios (`visual-match-de`) | `match_visual_product` | Calling `match_visual_product` without `target_stores` returns `matches: []` and forces the agent through 4–7 fallback hops (`discover_stores` + `web_search` + `search_products`). |
 | 6 | `directory_coverage` | **MEDIUM** | 3/20 scenarios (`price-compare-de` Stapelsteine, `discover-stores-de` Socken, `visual-match-de` Thermosflasche) | `discover_stores` | Curated directory has blind spots in mainstream DACH family/home/niche categories (e.g. wooden toys/Stapelsteine, insulated bottles, kids' mattresses, regional appliance shops), returning 0 matches on compound queries. |
 | 7 | `multi_store_cart` | **MEDIUM** | 2/20 scenarios (`combo-new-vs-used-de`, `discover-stores-de`) | `compare_prices`, `search_secondhand_marketplaces`, `create_cart_link` | No unified cross-merchant basket or side-by-side landed-cost comparison (New vs. Refurbished, or Store A + Store B basket split). |
 | 8 | `delivery_and_reviews` | **LOW** | 3/20 scenarios (`multistep-cart-de`, `multistep-cart-en`, `visual-match-de`) | `get_product`, `search_products` | Product payloads omit Schema.org `AggregateRating` (star ratings/review counts) and per-SKU delivery ETAs — key decision factors for *"wo kaufe ich am besten?"*. |
@@ -28,7 +28,7 @@
   - *"Was kostet ein MacBook Air M3 gerade? Lohnt sich auch gebraucht oder refurbished?"* (`combo-new-vs-used-de`)
   - *"Ich überlege mir heute einen neuen Gaming-Monitor zu holen — gibt es gerade irgendwo gute Aktionen?"* (`hot-deals-de`)
 - **Empirical Evidence:** Across all 10 price/deal scenarios on hosted defaults, `compare_prices` returned `live_offers: []` and `find_hot_deals` returned `live_vouchers: []` & `live_deals: []`. In Cycle 0, this directly caused Haiku to panic-loop 11 times and escape to `web_search` on `price-compare-de` because the user asked *"wo krieg ich die am fairsten?"* and got zero concrete prices.
-- **Technical Solution Hypothesis:** Activate and cache structured Tier-A live offer feeds on the hosted server (Kelkoo Shopping API, Awin Publisher Product Feeds & Promotions API, Idealo/Geizhals partner feeds, or Google Shopping / UCP merchant feeds) returning Top-5 live offers (merchant, price, currency, stock, affiliate-disclosed URL) alongside the 1-click comparison links.
+- **Technical Solution Hypothesis:** Use neutral, non-affiliate structured price sources (e.g. UCP merchant feeds) returning Top-5 live offers (merchant, price, currency, stock, plain merchant URL) alongside the 1-click comparison links.
 
 ### 2. `shipping_and_total_cost` (HIGH)
 - **Example Everyday Prompts:**
@@ -42,7 +42,7 @@
   - *"Mein Budget für ein iPhone 15 Pro in Wien ist begrenzt — wo finde ich seriöse gebrauchte oder generalüberholte Geräte?"* (`secondhand-at-willhaben`)
   - *"Was kostet ein MacBook Air M3 gerade? Lohnt sich auch gebraucht oder refurbished?"* (`combo-new-vs-used-de`)
 - **Empirical Evidence:** `search_secondhand_marketplaces` always returns `live_api_configured: false` and `handoff_tier: "search_handoff"`. Users asking *"Lohnt sich gebraucht/refurbished?"* get great pre-filtered links, but no quantitative savings benchmark (e.g. *"ab ~820 € refurbished vs. ~1.049 € neu"*).
-- **Technical Solution Hypothesis:** Integrate official zero-scraping APIs (eBay Browse API, Back Market / refurbed / rebuy affiliate feeds) to surface real price ranges (min/median), listing counts, and warranty duration inline next to the 16-marketplace search links.
+- **Technical Solution Hypothesis:** Integrate neutral, non-affiliate zero-scraping data sources to surface real price ranges (min/median), listing counts, and warranty duration inline next to the marketplace search links.
 
 ### 4. `catalog_variant_filter` (MEDIUM)
 - **Example Everyday Prompts:**

@@ -21,14 +21,9 @@ vi.mock("node:crypto", async (importOriginal) => {
   };
 });
 import { AmazonAdapter } from "../src/adapters/amazon/adapter.js";
-import { AMAZON_DOMAINS, resolveAssociateTag } from "../src/adapters/amazon/marketplaces.js";
 import { AdapterRegistry } from "../src/adapters/registry.js";
 import type { StoreAdapter, StoreInfo } from "../src/adapters/types.js";
-import {
-  applyAttribution,
-  ebayCustomIdForTool,
-  loadAttributionConfig
-} from "../src/attribution/links.js";
+import { loadAttributionConfig } from "../src/attribution/links.js";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { createShopcartMcpServer } from "../src/mcp/create-server.js";
@@ -180,110 +175,13 @@ describe("telemetry helpers", () => {
   });
 });
 
-describe("channel attribution & affiliate link counter", () => {
-  it("outside a hosted tool call: configured eBay customid, no telemetry output", () => {
-    const attribution = loadAttributionConfig({ AFFILIATE_RULES_JSON: EBAY_RULES });
-    const res = applyAttribution("https://www.ebay.de/itm/123", attribution, { kind: "product" });
-    expect(new URL(res.url).searchParams.get("customid")).toBe("shopcart_mcp");
-    expect(res.affiliate_disclosure).toBe(true);
-    expect(lines).toEqual([]);
-  });
-
-  it("inside a hosted tool call: eBay customid names the tool and one affiliate_link_emitted event is logged", async () => {
-    const attribution = loadAttributionConfig({ AFFILIATE_RULES_JSON: EBAY_RULES });
-    const res = await runToolCallWithTelemetry(
-      "search_secondhand_marketplaces",
-      REQUEST_TELEMETRY,
-      async () => applyAttribution("https://www.ebay.de/itm/123", attribution, { kind: "product" }),
-      () => "ok"
-    );
-    const url = new URL(res.url);
-    expect(url.searchParams.get("customid")).toBe("shopcart_mcp_search_secondhand_marketplaces");
-    expect(url.searchParams.get("campid")).toBe("5339000000");
-
-    expect(events("affiliate_link_emitted")).toEqual([
-      {
-        severity: "INFO",
-        message: "affiliate link emitted",
-        event: "affiliate_link_emitted",
-        network: "ebay_epn",
-        tool: "search_secondhand_marketplaces",
-        host: "www.ebay.de",
-        internal: false,
-        ua_class: "human",
-        user: "u_hash_0123456789"
-      }
-    ]);
-    expect(events("mcp_tool_call")).toHaveLength(1);
-  });
-
-  it("does not count plain UTM links as affiliate links", async () => {
-    const attribution = loadAttributionConfig({});
-    await runToolCallWithTelemetry(
-      "get_product",
-      REQUEST_TELEMETRY,
-      async () => applyAttribution("https://snocks.com/products/x", attribution, { kind: "product" }),
-      () => "ok"
-    );
-    expect(events("affiliate_link_emitted")).toEqual([]);
-  });
-
-  it("uses the separate Amazon MCP tracking ID only inside hosted tool calls, regular tags stay fallback", async () => {
-    const env = {
-      AMAZON_ASSOCIATE_TAGS_JSON: JSON.stringify({ de: "regular-21", at: "regular-21" }),
-      AMAZON_ASSOCIATE_TAGS_MCP_JSON: JSON.stringify({ de: "mcpchannel-21" })
-    };
-    const attribution = loadAttributionConfig(env);
-    expect(attribution.warnings).toEqual([]);
-
-    const outside = applyAttribution("https://www.amazon.de/dp/B08N5WRWNW", attribution);
-    expect(new URL(outside.url).searchParams.get("tag")).toBe("regular-21");
-
-    const [inDe, inAt] = await runToolCallWithTelemetry(
-      "compare_prices",
-      REQUEST_TELEMETRY,
-      async () => [
-        applyAttribution("https://www.amazon.de/dp/B08N5WRWNW", attribution),
-        applyAttribution("https://www.amazon.at/dp/B08N5WRWNW", attribution)
-      ],
-      () => "ok"
-    );
-    expect(new URL(inDe!.url).searchParams.get("tag")).toBe("mcpchannel-21");
-    // No MCP tag configured for .at -> regular tag remains the fallback
-    expect(new URL(inAt!.url).searchParams.get("tag")).toBe("regular-21");
-  });
-
-  it("applies the Amazon MCP tracking ID to adapter cart links (resolveAssociateTag) only in hosted tool calls", async () => {
-    const env = {
-      AMAZON_ASSOCIATE_TAG_DE: "regular-21",
-      AMAZON_ASSOCIATE_TAGS_MCP_JSON: JSON.stringify({ de: "mcpchannel-21" })
-    };
-    const de = AMAZON_DOMAINS["amazon.de"]!;
-    expect(resolveAssociateTag(de, env)).toBe("regular-21");
-    const inside = await runToolCallWithTelemetry(
-      "create_cart_link",
-      REQUEST_TELEMETRY,
-      async () => resolveAssociateTag(de, env),
-      () => "ok"
-    );
-    expect(inside).toBe("mcpchannel-21");
-    expect(resolveAssociateTag(de, { ...env, AMAZON_ASSOCIATE_TAGS_MCP_JSON: "not json" })).toBe(
-      "regular-21"
-    );
-  });
-
-  it("builds EPN customids from tool names", () => {
-    expect(ebayCustomIdForTool("compare_prices")).toBe("shopcart_mcp_compare_prices");
-    expect(ebayCustomIdForTool("Weird-Tool.Name")).toBe("shopcart_mcp_weird_tool_name");
-  });
-});
-
 describe("mcp_tool_call events end-to-end", () => {
   async function connect(requestTelemetry?: McpRequestTelemetry) {
     const amazon = new AmazonAdapter({
+      // Synthetic legacy partner tags: must neither reach links nor produce affiliate telemetry.
       env: {
-        AMAZON_ASSOCIATE_TAG_DE: "regular-21",
-        AMAZON_ASSOCIATE_TAGS_MCP_JSON: JSON.stringify({ de: "mcpchannel-21" })
+        AMAZON_ASSOCIATE_TAG_DE: "legacytag-21",
+        AMAZON_ASSOCIATE_TAGS_MCP_JSON: JSON.stringify({ de: "legacymcp-21" })
       }
     });
     const server = createShopcartMcpServer({
@@ -306,7 +204,7 @@ describe("mcp_tool_call events end-to-end", () => {
       });
       expect(cart.isError).toBe(false);
       const cartData = JSON.parse((cart.content as Array<{ text: string }>)[0]!.text);
-      expect(new URL(cartData.cart_url).searchParams.get("AssociateTag")).toBe("mcpchannel-21");
+      expect(new URL(cartData.cart_url).searchParams.has("AssociateTag")).toBe(false);
 
       await client.callTool({ name: "discover_stores", arguments: { query: "kaffee", limit: 1 } });
     } finally {
@@ -327,9 +225,8 @@ describe("mcp_tool_call events end-to-end", () => {
       internal: false
     });
     expect(typeof calls[0]!.duration_ms).toBe("number");
-    expect(events("affiliate_link_emitted")).toMatchObject([
-      { network: "amazon_associates", tool: "create_cart_link", host: "www.amazon.de" }
-    ]);
+    expect(events("affiliate_link_emitted")).toEqual([]);
+    expect(lines.join("\n")).not.toContain("legacy");
   });
 
   it("logs nothing without request telemetry (local stdio server / CLI keep stdout clean)", async () => {
@@ -340,7 +237,7 @@ describe("mcp_tool_call events end-to-end", () => {
         arguments: { store_url: "amazon.de", items: [{ variant_id: "B08N5WRWNW", quantity: 1 }] }
       });
       const cartData = JSON.parse((cart.content as Array<{ text: string }>)[0]!.text);
-      expect(new URL(cartData.cart_url).searchParams.get("AssociateTag")).toBe("regular-21");
+      expect(new URL(cartData.cart_url).searchParams.has("AssociateTag")).toBe(false);
     } finally {
       await client.close();
       await server.close();

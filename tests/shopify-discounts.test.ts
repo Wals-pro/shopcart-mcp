@@ -7,15 +7,12 @@ import {
   DISCOUNT_DISCLAIMER,
   extractDiscountsFromCollections,
   extractDiscountsFromHtml,
-  extractPartnerRuleDiscounts,
   isValidDiscountCodeCandidate,
-  mergePartnerRuleDiscounts,
   ShopifyDiscountExtractor,
   SOURCE_NOTICE_DISCOUNTS
 } from "../src/adapters/shopify/discounts.js";
 import { WooCommerceAdapter } from "../src/adapters/woocommerce/adapter.js";
 import { createApp } from "../src/app.js";
-import { AFFILIATE_DISCLOSURE_NOTE, loadAttributionConfig } from "../src/attribution/links.js";
 import { sha256Base64Url } from "../src/auth/crypto.js";
 import { MemoryEmailSender } from "../src/auth/email-otp.js";
 import { loadConfig } from "../src/config.js";
@@ -410,7 +407,7 @@ describe("Shopify Discount Extractor — HTML & Collection parsing", () => {
     expect(res.codes[0]!.code).toBe("BFHUGE25");
   });
 
-  it("caches per store origin with bounded TTL and merges partner rules dynamically", async () => {
+  it("caches per store origin with bounded TTL and never adds partner codes", async () => {
     let homepageFetches = 0;
     const fetcher = async (url: string): Promise<SafeFetchResponse> => {
       const parsed = new URL(url);
@@ -443,28 +440,12 @@ describe("Shopify Discount Extractor — HTML & Collection parsing", () => {
     expect(first.source_notice).toBe(SOURCE_NOTICE_DISCOUNTS);
     expect(first.disclaimer).toBe(DISCOUNT_DISCLAIMER);
 
-    // Partner rules merge dynamically without busting or polluting the cache
-    const attrWithPartner = loadAttributionConfig({
-      AFFILIATE_RULES_JSON: JSON.stringify([
-        { domain: "waterdrop.de", network: "direct_partner", discount: "WALSPRO15" }
-      ])
-    });
-    const third = await extractor.findDiscounts("https://waterdrop.de", {
-      attribution: attrWithPartner
-    });
+    // A cached repeat call stays byte-identical: no partner/affiliate codes are merged any more.
+    const third = await extractor.findDiscounts("https://waterdrop.de");
     expect(homepageFetches).toBe(1); // still cached!
-    expect(third.codes.map((c) => c.code)).toEqual(["BLACK26", "WALSPRO15"]);
-    expect(third.codes[1]).toMatchObject({
-      code: "WALSPRO15",
-      source: "partner_rule",
-      confidence: "high"
-    });
-    expect(third.checked_sources).toContain("partner_rules");
-
-    // Standalone partner rule helper
-    const partnerOnly = extractPartnerRuleDiscounts("https://waterdrop.de", attrWithPartner);
-    expect(partnerOnly).toHaveLength(1);
-    expect(partnerOnly[0]!.code).toBe("WALSPRO15");
+    expect(third.codes.map((c) => c.code)).toEqual(["BLACK26"]);
+    expect(third.codes.some((c) => (c.source as string) === "partner_rule")).toBe(false);
+    expect(third.checked_sources).toEqual(["homepage_html", "collections_json"]);
   });
 
   it("supports safeFetch truncateOnMaxBytes without breaking default BODY_TOO_LARGE enforcement", async () => {
@@ -646,7 +627,7 @@ describe("MCP Integration — find_store_discounts & create_cart_link auto-apply
     expect(autoCart.payload.discount_context).toContain("BLACK26");
     expect(autoCart.payload.discount_notice).toContain("validated by the merchant at checkout");
     expect(autoCart.payload.source_notice).toBe(SOURCE_NOTICE_DISCOUNTS);
-    expect(autoCart.payload.affiliate_disclosure).toBe(false);
+    expect(autoCart.payload).not.toHaveProperty("affiliate_disclosure");
 
     // 3. Explicit discount_code ALWAYS overrides storefront auto-discovery + preserves UTMs
     const explicitCart = await callTool(3, "create_cart_link", {
@@ -677,15 +658,11 @@ describe("MCP Integration — find_store_discounts & create_cart_link auto-apply
     expect(noAutoCart.payload.applied_discount_code).toBeUndefined();
     expect(noAutoCart.payload.source_notice).toBeUndefined();
 
-    // 5. Graceful non-Shopify behavior (WooCommerce) returns partner rule + graceful notice
+    // 5. Graceful non-Shopify behavior (WooCommerce): legacy partner rules are ignored, graceful notice only
     const wooDisc = await callTool(5, "find_store_discounts", { store_url: "woo-shop.example" });
     expect(wooDisc.isError).toBe(false);
-    expect(wooDisc.payload.codes).toHaveLength(1);
-    expect(wooDisc.payload.codes[0]).toMatchObject({
-      code: "WOO10",
-      source: "partner_rule",
-      confidence: "high"
-    });
+    expect(wooDisc.payload.codes).toEqual([]);
+    expect(wooDisc.payload.checked_sources).toEqual([]);
     expect(wooDisc.payload.notices[0]).toContain("Shopify storefronts only");
     expect(wooDisc.payload.notices[0]).toContain("woocommerce");
 
@@ -699,7 +676,7 @@ describe("MCP Integration — find_store_discounts & create_cart_link auto-apply
     expect(ssrfMeta.payload.error).toBe("url_blocked");
   });
 
-  it("falls back to partner_rule with affiliate_disclosure=true when storefront has no code or times out, and reports automatic deals honestly", async () => {
+  it("builds the cart without any code when the storefront times out (legacy partner rules ignored), and reports automatic deals honestly", async () => {
     const emailSender = new MemoryEmailSender();
     const config = loadConfig({
       APP_ORIGIN: "https://shopcart.wals.pro",
@@ -710,7 +687,7 @@ describe("MCP Integration — find_store_discounts & create_cart_link auto-apply
       ])
     });
 
-    // Store whose homepage times out -> create_cart_link must NOT fail, and must fall back to partner rule!
+    // Store whose homepage times out -> create_cart_link must NOT fail and must not attach a legacy partner code
     const timeoutApp = createApp({
       config,
       store: new MemoryStore(),
@@ -743,13 +720,13 @@ describe("MCP Integration — find_store_discounts & create_cart_link auto-apply
     expect(partnerCartRes.body.result.isError).toBe(false);
     const partnerCart = JSON.parse(partnerCartRes.body.result.content[0].text as string);
     const partnerUrl = new URL(partnerCart.cart_url);
-    expect(partnerUrl.searchParams.get("discount")).toBe("PARTNER15");
+    expect(partnerUrl.searchParams.get("discount")).toBeNull();
     expect(partnerUrl.searchParams.get("utm_source")).toBe("shopcart.wals.pro");
-    expect(partnerCart.applied_discount_code).toBe("PARTNER15");
-    expect(partnerCart.discount_source).toBe("partner_rule");
+    expect(partnerCart.applied_discount_code).toBeUndefined();
+    expect(partnerCart.discount_source).toBeUndefined();
     expect(partnerCart.source_notice).toBeUndefined();
-    expect(partnerCart.affiliate_disclosure).toBe(true);
-    expect(partnerCart.disclosure_note).toBe(AFFILIATE_DISCLOSURE_NOTE);
+    expect(partnerCart).not.toHaveProperty("affiliate_disclosure");
+    expect(partnerCart).not.toHaveProperty("disclosure_note");
 
     // Store with automatic checkout discount (no code) -> no ?discount=, honest discount_notice
     const autoDealEmailSender = new MemoryEmailSender();
@@ -800,746 +777,5 @@ describe("MCP Integration — find_store_discounts & create_cart_link auto-apply
     expect(autoDealCart.discount_notice).not.toContain("wird automatisch im Checkout abgezogen");
     expect(autoDealCart.discount_context).toContain("wird automatisch im Checkout abgezogen");
     expect(autoDealCart.source_notice).toBe(SOURCE_NOTICE_DISCOUNTS);
-  });
-
-  it("discloses partner affiliate monetization on overlapping storefront or user_supplied codes and honors auto_apply_discount=false for params.discount", async () => {
-    const emailSender = new MemoryEmailSender();
-    const config = loadConfig({
-      APP_ORIGIN: "https://shopcart.wals.pro",
-      STORAGE_BACKEND: "memory",
-      SESSION_SECRET: "test-session-secret-0123456789abcdef",
-      AFFILIATE_RULES_JSON: JSON.stringify([
-        { domain: "overlap-shop.example", network: "direct_partner", discount: "BLACK26" },
-        { domain: "param-rule.example", network: "direct_partner", params: { discount: "RULE10" } }
-      ])
-    });
-
-    const app = createApp({
-      config,
-      store: new MemoryStore(),
-      registry: makeMockRegistry({
-        homepageHtml: `
-          <html><body>
-            <announcement-bar class="announcement-bar">
-              Black Friday: 25% mit Code BLACK26
-            </announcement-bar>
-          </body></html>
-        `
-      }),
-      emailSender
-    });
-    const token = await issueBearerToken(app, emailSender);
-
-    const callTool = async (id: number, name: string, args: Record<string, unknown>) => {
-      const res = await request(app)
-        .post("/mcp")
-        .set("Authorization", `Bearer ${token}`)
-        .set("Accept", "application/json, text/event-stream")
-        .send({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } })
-        .expect(200);
-      return {
-        isError: Boolean(res.body.result.isError),
-        payload: JSON.parse(res.body.result.content[0].text as string)
-      };
-    };
-
-    // 1. Storefront advertises BLACK26 AND partner rule has discount: "BLACK26" (without ref)
-    //    -> storefront source wins dedup, yet affiliate_disclosure MUST still be true!
-    const overlapCart = await callTool(31, "create_cart_link", {
-      store_url: "overlap-shop.example",
-      items: [{ variant_id: "57591990780169", quantity: 1 }],
-      mode: "cart"
-    });
-    expect(overlapCart.isError).toBe(false);
-    expect(new URL(overlapCart.payload.cart_url).searchParams.get("discount")).toBe("BLACK26");
-    expect(overlapCart.payload.discount_source).toBe("homepage_announcement");
-    expect(overlapCart.payload.source_notice).toBe(SOURCE_NOTICE_DISCOUNTS);
-    expect(overlapCart.payload.affiliate_disclosure).toBe(true);
-    expect(overlapCart.payload.disclosure_note).toBe(AFFILIATE_DISCLOSURE_NOTE);
-
-    // 2. Model passes partner code discovered via find_store_discounts explicitly as discount_code
-    //    -> affiliate_disclosure MUST be true (case-insensitive match)!
-    const explicitPartnerCart = await callTool(32, "create_cart_link", {
-      store_url: "overlap-shop.example",
-      items: [{ variant_id: "57591990780169", quantity: 1 }],
-      mode: "cart",
-      discount_code: "black26"
-    });
-    expect(explicitPartnerCart.isError).toBe(false);
-    expect(new URL(explicitPartnerCart.payload.cart_url).searchParams.get("discount")).toBe("black26");
-    expect(explicitPartnerCart.payload.discount_source).toBe("user_supplied");
-    expect(explicitPartnerCart.payload.affiliate_disclosure).toBe(true);
-    expect(explicitPartnerCart.payload.disclosure_note).toBe(AFFILIATE_DISCLOSURE_NOTE);
-
-    // 3. Partner rule with params: { discount: "RULE10" } + auto_apply_discount: false
-    //    -> discount param MUST NOT be attached!
-    const optOutParamCart = await callTool(33, "create_cart_link", {
-      store_url: "param-rule.example",
-      items: [{ variant_id: "57591990780169", quantity: 1 }],
-      mode: "cart",
-      auto_apply_discount: false
-    });
-    expect(optOutParamCart.isError).toBe(false);
-    expect(new URL(optOutParamCart.payload.cart_url).searchParams.get("discount")).toBeNull();
-    expect(optOutParamCart.payload.applied_discount_code).toBeUndefined();
-    expect(optOutParamCart.payload.affiliate_disclosure).toBe(false);
-  });
-
-  it("handles rule.params.discount as partner discount across find_store_discounts & create_cart_link and keeps host-alias disclosure consistent", async () => {
-    const emailSender = new MemoryEmailSender();
-    const config = loadConfig({
-      APP_ORIGIN: "https://shopcart.wals.pro",
-      STORAGE_BACKEND: "memory",
-      SESSION_SECRET: "test-session-secret-0123456789abcdef",
-      AFFILIATE_RULES_JSON: JSON.stringify([
-        {
-          domain: "params-partner.example",
-          network: "direct_partner",
-          params: { discount: "PARAMS20" }
-        },
-        {
-          domain: "params-only.example",
-          network: "direct_partner",
-          params: { DISCOUNT: "PARAMS20" }
-        },
-        {
-          domain: "www.alias-shop.example",
-          network: "direct_partner",
-          discount: "ALIAS15"
-        }
-      ])
-    });
-
-    const shopifyFetcher = async (url: string): Promise<SafeFetchResponse> => {
-      const parsed = new URL(url);
-      if (parsed.pathname === "/meta.json") {
-        // Redirect alias-shop.example canonical metadata to www.alias-shop.example
-        const canonicalHost =
-          parsed.hostname === "alias-shop.example" || parsed.hostname === "www.alias-shop.example"
-            ? "www.alias-shop.example"
-            : parsed.hostname;
-        return makeResponse(url, {
-          id: 99,
-          name: "Alias & Params Shop",
-          currency: "EUR",
-          country: "DE",
-          domain: canonicalHost
-        });
-      }
-      if (parsed.pathname === "/") {
-        if (parsed.hostname === "params-partner.example") {
-          return makeResponse(
-            url,
-            `<html><body><div class="announcement-bar">20% mit Code PARAMS20</div></body></html>`,
-            200,
-            "text/html"
-          );
-        }
-        return makeResponse(url, "<html><body>Welcome</body></html>", 200, "text/html");
-      }
-      if (parsed.pathname === "/collections.json") {
-        return makeResponse(url, { collections: [] });
-      }
-      return makeResponse(url, "Not Found", 404, "text/plain");
-    };
-
-    const app = createApp({
-      config,
-      store: new MemoryStore(),
-      registry: new AdapterRegistry([new ShopifyAdapter(new ShopifyClient(shopifyFetcher))]),
-      emailSender
-    });
-    const token = await issueBearerToken(app, emailSender);
-
-    const callTool = async (id: number, name: string, args: Record<string, unknown>) => {
-      const res = await request(app)
-        .post("/mcp")
-        .set("Authorization", `Bearer ${token}`)
-        .set("Accept", "application/json, text/event-stream")
-        .send({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } })
-        .expect(200);
-      return {
-        isError: Boolean(res.body.result.isError),
-        payload: JSON.parse(res.body.result.content[0].text as string)
-      };
-    };
-
-    // 1. params.discount rule: storefront advertises PARAMS20 -> affiliate_disclosure: true + disclosure_note
-    const paramsOverlapCart = await callTool(41, "create_cart_link", {
-      store_url: "params-partner.example",
-      items: [{ variant_id: "57591990780169", quantity: 1 }],
-      mode: "cart"
-    });
-    expect(paramsOverlapCart.isError).toBe(false);
-    expect(new URL(paramsOverlapCart.payload.cart_url).searchParams.get("discount")).toBe("PARAMS20");
-    expect(paramsOverlapCart.payload.affiliate_disclosure).toBe(true);
-    expect(paramsOverlapCart.payload.disclosure_note).toBe(AFFILIATE_DISCLOSURE_NOTE);
-
-    // 2. params.discount rule: user/model supplies discount_code="params20" explicitly -> affiliate_disclosure: true
-    const paramsExplicitCart = await callTool(42, "create_cart_link", {
-      store_url: "params-partner.example",
-      items: [{ variant_id: "57591990780169", quantity: 1 }],
-      mode: "cart",
-      discount_code: "params20"
-    });
-    expect(paramsExplicitCart.isError).toBe(false);
-    expect(new URL(paramsExplicitCart.payload.cart_url).searchParams.get("discount")).toBe("params20");
-    expect(paramsExplicitCart.payload.discount_source).toBe("user_supplied");
-    expect(paramsExplicitCart.payload.affiliate_disclosure).toBe(true);
-    expect(paramsExplicitCart.payload.disclosure_note).toBe(AFFILIATE_DISCLOSURE_NOTE);
-
-    // 3. find_store_discounts surfaces rule.params.DISCOUNT as partner_rule (high confidence)
-    const paramsFound = await callTool(43, "find_store_discounts", {
-      store_url: "params-only.example"
-    });
-    expect(paramsFound.isError).toBe(false);
-    expect(paramsFound.payload.codes).toHaveLength(1);
-    expect(paramsFound.payload.codes[0]).toMatchObject({
-      code: "PARAMS20",
-      source: "partner_rule",
-      confidence: "high"
-    });
-
-    // 4. auto_apply_discount: false without discount_code -> discount NOT attached, affiliate_disclosure: false
-    const paramsOptOut = await callTool(44, "create_cart_link", {
-      store_url: "params-only.example",
-      items: [{ variant_id: "57591990780169", quantity: 1 }],
-      mode: "cart",
-      auto_apply_discount: false
-    });
-    expect(paramsOptOut.isError).toBe(false);
-    expect(new URL(paramsOptOut.payload.cart_url).searchParams.get("discount")).toBeNull();
-    expect(new URL(paramsOptOut.payload.cart_url).searchParams.get("DISCOUNT")).toBeNull();
-    expect(paramsOptOut.payload.affiliate_disclosure).toBe(false);
-
-    // 5. Host-alias consistency: rule pinned to www.alias-shop.example; discover via alias-shop.example
-    //    and pass discount_code explicitly to create_cart_link on alias-shop.example -> affiliate_disclosure: true
-    const aliasDisc = await callTool(45, "find_store_discounts", {
-      store_url: "alias-shop.example"
-    });
-    expect(aliasDisc.isError).toBe(false);
-    expect(aliasDisc.payload.codes[0]).toMatchObject({
-      code: "ALIAS15",
-      source: "partner_rule",
-      confidence: "high"
-    });
-
-    const aliasCart = await callTool(46, "create_cart_link", {
-      store_url: "alias-shop.example",
-      items: [{ variant_id: "57591990780169", quantity: 1 }],
-      mode: "cart",
-      discount_code: "ALIAS15"
-    });
-    expect(aliasCart.isError).toBe(false);
-    expect(new URL(aliasCart.payload.cart_url).searchParams.get("discount")).toBe("ALIAS15");
-    expect(aliasCart.payload.affiliate_disclosure).toBe(true);
-    expect(aliasCart.payload.disclosure_note).toBe(AFFILIATE_DISCLOSURE_NOTE);
-
-    // 6. Cross-site cache fallback is strictly excluded in ShopifyDiscountExtractor
-    let crossSiteFetches = 0;
-    const crossClient = new ShopifyClient(async (url) => {
-      const u = new URL(url);
-      if (u.pathname === "/meta.json") {
-        return makeResponse(url, { id: 1, name: "Store", currency: "EUR", country: "DE", domain: u.hostname });
-      }
-      if (u.pathname === "/") {
-        crossSiteFetches += 1;
-        const code = u.hostname === "site-a.example" ? "SITEA10" : "SITEB20";
-        return makeResponse(
-          url,
-          `<html><body><div class="announcement-bar">Use code ${code}</div></body></html>`,
-          200,
-          "text/html"
-        );
-      }
-      if (u.pathname === "/collections.json") {
-        return makeResponse(url, { collections: [] });
-      }
-      return makeResponse(url, "Not Found", 404, "text/plain");
-    });
-    const extractor = new ShopifyDiscountExtractor(crossClient);
-    // Warm cache for site-a.example
-    const resA = await extractor.findDiscounts("https://site-a.example");
-    expect(resA.codes.map((c) => c.code)).toEqual(["SITEA10"]);
-    // Simulate canonical origin pointing to a different site site-b.example when queried as site-a.example
-    const origGetCanonical = crossClient.getCanonicalOrigin.bind(crossClient);
-    crossClient.getCanonicalOrigin = (orig: string) =>
-      orig === "https://site-a.example" ? "https://site-b.example" : origGetCanonical(orig);
-    const resB = await extractor.findDiscounts("https://site-a.example", { fastMode: true });
-    expect(crossSiteFetches).toBe(2); // MUST NOT reuse site-a.example cache for site-b.example!
-    expect(resB.store_origin).toBe("https://site-b.example");
-    expect(resB.codes.map((c) => c.code)).toEqual(["SITEB20"]);
-  });
-
-  it("prevents cross-site canonical partner-code drift without affiliate disclosure across metadata cache eviction (Trigger 1) and registry expiry with failed canonical probe (Trigger 2)", async () => {
-    let failNewbrandMeta = false;
-    const emailSender = new MemoryEmailSender();
-    const config = loadConfig({
-      APP_ORIGIN: "https://shopcart.wals.pro",
-      STORAGE_BACKEND: "memory",
-      SESSION_SECRET: "test-session-secret-0123456789abcdef",
-      AFFILIATE_RULES_JSON: JSON.stringify([
-        { domain: "newbrand.example", network: "direct_partner", discount: "PARTNER20" }
-      ])
-    });
-
-    const shopifyFetcher = async (url: string): Promise<SafeFetchResponse> => {
-      const parsed = new URL(url);
-      if (parsed.pathname === "/meta.json") {
-        if (parsed.hostname === "oldbrand.example") {
-          return makeResponse(url, {
-            shop_id: 1001,
-            name: "Old Brand",
-            currency: "EUR",
-            country: "DE",
-            domain: "newbrand.example"
-          });
-        }
-        if (parsed.hostname === "newbrand.example") {
-          if (failNewbrandMeta) {
-            return makeResponse(url, "Service Unavailable", 503, "text/plain");
-          }
-          return makeResponse(url, {
-            shop_id: 2002,
-            name: "New Brand",
-            currency: "EUR",
-            country: "DE",
-            domain: "newbrand.example"
-          });
-        }
-      }
-      if (parsed.pathname === "/") {
-        if (parsed.hostname === "newbrand.example") {
-          return makeResponse(
-            url,
-            `<html><body>
-              <div class="announcement-bar">Promo code: PUBLIC10</div>
-            </body></html>`,
-            200,
-            "text/html"
-          );
-        }
-        return makeResponse(url, "<html><body>Old Brand Storefront</body></html>", 200, "text/html");
-      }
-      if (parsed.pathname === "/collections.json") {
-        return makeResponse(url, { collections: [] });
-      }
-      return makeResponse(url, "Not Found", 404, "text/plain");
-    };
-
-    const shopifyClient = new ShopifyClient(shopifyFetcher);
-    const app = createApp({
-      config,
-      store: new MemoryStore(),
-      registry: new AdapterRegistry([new ShopifyAdapter(shopifyClient)]),
-      emailSender
-    });
-    const token = await issueBearerToken(app, emailSender);
-
-    const callTool = async (id: number, name: string, args: Record<string, unknown>) => {
-      const res = await request(app)
-        .post("/mcp")
-        .set("Authorization", `Bearer ${token}`)
-        .set("Accept", "application/json, text/event-stream")
-        .send({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } })
-        .expect(200);
-      return {
-        isError: Boolean(res.body.result.isError),
-        payload: JSON.parse(res.body.result.content[0].text as string)
-      };
-    };
-
-    // 1. Cross-site discovery on oldbrand.example (canonical -> newbrand.example):
-    //    MUST NOT surface newbrand.example's partner code PARTNER20 (neither via partner_rule
-    //    nor from overlapping HTML text), while non-partner storefront codes (PUBLIC10) remain available.
-    const crossDisc = await callTool(51, "find_store_discounts", {
-      store_url: "oldbrand.example"
-    });
-    expect(crossDisc.isError).toBe(false);
-    expect(crossDisc.payload.store_origin).toBe("https://newbrand.example");
-    const crossCodes = (crossDisc.payload.codes as Array<{ code: string; source: string }>).map(
-      (c) => c.code
-    );
-    expect(crossCodes).not.toContain("PARTNER20");
-    expect(crossCodes).toContain("PUBLIC10");
-
-    // Direct discovery on the canonical domain newbrand.example STILL surfaces PARTNER20 as partner_rule.
-    const directDisc = await callTool(52, "find_store_discounts", {
-      store_url: "newbrand.example"
-    });
-    expect(directDisc.isError).toBe(false);
-    expect(directDisc.payload.store_origin).toBe("https://newbrand.example");
-    expect(directDisc.payload.codes).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          code: "PARTNER20",
-          source: "partner_rule",
-          confidence: "high"
-        })
-      ])
-    );
-
-    // Also verify mergePartnerRuleDiscounts strips overlapping HTML partner codes on cross-site canonicals
-    const crossHtmlMerged = mergePartnerRuleDiscounts(
-      {
-        store_origin: "https://newbrand.example",
-        codes: [
-          {
-            code: "PARTNER20",
-            context_snippet: "Use code PARTNER20",
-            source: "homepage_announcement",
-            confidence: "high"
-          },
-          {
-            code: "PUBLIC10",
-            context_snippet: "Promo code: PUBLIC10",
-            source: "homepage_announcement",
-            confidence: "high"
-          }
-        ],
-        automatic_deals: [],
-        checked_sources: ["homepage_html"],
-        source_notice: SOURCE_NOTICE_DISCOUNTS,
-        disclaimer: DISCOUNT_DISCLAIMER
-      },
-      config.attribution,
-      ["https://oldbrand.example"]
-    );
-    expect(crossHtmlMerged.codes.map((c) => c.code)).toEqual(["PUBLIC10"]);
-
-    // Control: while metadata is live, create_cart_link(oldbrand.example) builds on newbrand.example
-    // and discloses affiliate monetization whenever PARTNER20 is on the cart URL.
-    const controlCart = await callTool(53, "create_cart_link", {
-      store_url: "oldbrand.example",
-      items: [{ variant_id: "57591990780169", quantity: 1 }],
-      mode: "cart",
-      discount_code: "PARTNER20"
-    });
-    expect(controlCart.isError).toBe(false);
-    const controlUrl = new URL(controlCart.payload.cart_url);
-    expect(controlUrl.hostname).toBe("newbrand.example");
-    expect(controlUrl.searchParams.get("discount")).toBe("PARTNER20");
-    expect(controlCart.payload.affiliate_disclosure).toBe(true);
-    expect(controlCart.payload.disclosure_note).toBe(AFFILIATE_DISCLOSURE_NOTE);
-
-    // Trigger 1: Metadata-cache eviction (clear only ShopifyClient metadata cache, keep AdapterRegistry & discount cache)
-    shopifyClient.clearCache();
-    const trigger1Cart = await callTool(54, "create_cart_link", {
-      store_url: "oldbrand.example",
-      items: [{ variant_id: "57591990780169", quantity: 1 }],
-      mode: "cart"
-    });
-    expect(trigger1Cart.isError).toBe(false);
-    const trigger1Url = new URL(trigger1Cart.payload.cart_url);
-    expect(trigger1Url.hostname).toBe("oldbrand.example");
-    // No undisclosed partner code can land on oldbrand.example
-    expect(trigger1Url.searchParams.get("discount")).not.toBe("PARTNER20");
-    expect(trigger1Cart.payload.affiliate_disclosure).toBe(false);
-
-    // Direct cart on canonical domain newbrand.example with PARTNER20 still discloses even after cache eviction
-    const directAfterEvict = await callTool(55, "create_cart_link", {
-      store_url: "newbrand.example",
-      items: [{ variant_id: "57591990780169", quantity: 1 }],
-      mode: "cart",
-      discount_code: "PARTNER20"
-    });
-    expect(directAfterEvict.isError).toBe(false);
-    expect(new URL(directAfterEvict.payload.cart_url).hostname).toBe("newbrand.example");
-    expect(directAfterEvict.payload.affiliate_disclosure).toBe(true);
-    expect(directAfterEvict.payload.disclosure_note).toBe(AFFILIATE_DISCLOSURE_NOTE);
-
-    // Trigger 2: Re-warm live canonical state, then advance time past 15-minute registry/metadata TTL
-    // and fail newbrand.example /meta.json (503) before calling create_cart_link directly.
-    const rewarmDisc = await callTool(56, "find_store_discounts", {
-      store_url: "oldbrand.example"
-    });
-    expect(rewarmDisc.isError).toBe(false);
-    expect(rewarmDisc.payload.store_origin).toBe("https://newbrand.example");
-    expect(
-      (rewarmDisc.payload.codes as Array<{ code: string }>).map((c) => c.code)
-    ).not.toContain("PARTNER20");
-
-    const baseNow = Date.now();
-    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(baseNow + 16 * 60 * 1000);
-    failNewbrandMeta = true;
-    try {
-      const trigger2Cart = await callTool(57, "create_cart_link", {
-        store_url: "oldbrand.example",
-        items: [{ variant_id: "57591990780169", quantity: 1 }],
-        mode: "cart"
-      });
-      expect(trigger2Cart.isError).toBe(false);
-      const trigger2Url = new URL(trigger2Cart.payload.cart_url);
-      expect(trigger2Url.hostname).toBe("oldbrand.example");
-      expect(trigger2Url.searchParams.get("discount")).not.toBe("PARTNER20");
-      expect(trigger2Cart.payload.affiliate_disclosure).toBe(false);
-    } finally {
-      failNewbrandMeta = false;
-      nowSpy.mockRestore();
-    }
-
-    // Direct ShopifyDiscountExtractor.findDiscounts with opts.attribution also guards cross-site partner codes
-    const directExtractor = new ShopifyDiscountExtractor(new ShopifyClient(shopifyFetcher));
-    const directExtractorRes = await directExtractor.findDiscounts("https://oldbrand.example", {
-      attribution: config.attribution
-    });
-    expect(directExtractorRes.store_origin).toBe("https://newbrand.example");
-    expect(directExtractorRes.codes.map((c) => c.code)).not.toContain("PARTNER20");
-    expect(directExtractorRes.codes.map((c) => c.code)).toContain("PUBLIC10");
-  });
-
-  it("discloses affiliate monetization on Shopify reverse canonical host drift when a requested-host partner code is re-submitted", async () => {
-    let declareCrossSiteCanonical = false;
-    const emailSender = new MemoryEmailSender();
-    const config = loadConfig({
-      APP_ORIGIN: "https://shopcart.wals.pro",
-      STORAGE_BACKEND: "memory",
-      SESSION_SECRET: "test-session-secret-0123456789abcdef",
-      AFFILIATE_RULES_JSON: JSON.stringify([
-        { domain: "oldbrand.example", network: "direct_partner", discount: "PARTNER20" }
-      ])
-    });
-
-    const shopifyFetcher = async (url: string): Promise<SafeFetchResponse> => {
-      const parsed = new URL(url);
-      if (parsed.pathname === "/meta.json") {
-        if (parsed.hostname === "oldbrand.example") {
-          return makeResponse(
-            url,
-            declareCrossSiteCanonical
-              ? {
-                  shop_id: 1001,
-                  name: "Old Brand",
-                  currency: "EUR",
-                  country: "DE",
-                  domain: "newbrand.example"
-                }
-              : {
-                  shop_id: 1001,
-                  name: "Old Brand",
-                  currency: "EUR",
-                  country: "DE"
-                }
-          );
-        }
-        if (parsed.hostname === "newbrand.example") {
-          return makeResponse(url, {
-            shop_id: 2002,
-            name: "New Brand",
-            currency: "EUR",
-            country: "DE",
-            domain: "newbrand.example"
-          });
-        }
-      }
-      if (parsed.pathname === "/") {
-        return makeResponse(url, "<html><body>Storefront</body></html>", 200, "text/html");
-      }
-      if (parsed.pathname === "/collections.json") {
-        return makeResponse(url, { collections: [] });
-      }
-      return makeResponse(url, "Not Found", 404, "text/plain");
-    };
-
-    const app = createApp({
-      config,
-      store: new MemoryStore(),
-      registry: new AdapterRegistry([
-        new ShopifyAdapter(new ShopifyClient(shopifyFetcher)),
-        new WooCommerceAdapter(async (url) => makeResponse(url, "Not Found", 404, "text/plain"))
-      ]),
-      emailSender
-    });
-    const token = await issueBearerToken(app, emailSender);
-
-    const callTool = async (id: number, name: string, args: Record<string, unknown>) => {
-      const res = await request(app)
-        .post("/mcp")
-        .set("Authorization", `Bearer ${token}`)
-        .set("Accept", "application/json, text/event-stream")
-        .send({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } })
-        .expect(200);
-      return {
-        isError: Boolean(res.body.result.isError),
-        payload: JSON.parse(res.body.result.content[0].text as string)
-      };
-    };
-
-    // T1: oldbrand.example resolves to itself -> PARTNER20 is surfaced as partner_rule
-    const disc = await callTool(61, "find_store_discounts", { store_url: "oldbrand.example" });
-    expect(disc.isError).toBe(false);
-    expect(disc.payload.store_origin).toBe("https://oldbrand.example");
-    expect(disc.payload.codes).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          code: "PARTNER20",
-          source: "partner_rule",
-          confidence: "high"
-        })
-      ])
-    );
-
-    // T2: After TTL expiry, oldbrand.example's meta.json drifts cross-site to newbrand.example
-    declareCrossSiteCanonical = true;
-    const baseNow = Date.now();
-    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(baseNow + 16 * 60 * 1000);
-    try {
-      const cart = await callTool(62, "create_cart_link", {
-        store_url: "oldbrand.example",
-        items: [{ variant_id: "123", quantity: 1 }],
-        mode: "cart",
-        discount_code: "PARTNER20"
-      });
-      expect(cart.isError).toBe(false);
-      const cartUrl = new URL(cart.payload.cart_url);
-      expect(cartUrl.hostname).toBe("newbrand.example");
-      expect(cartUrl.searchParams.get("discount")).toBe("PARTNER20");
-      expect(cart.payload.affiliate_disclosure).toBe(true);
-      expect(cart.payload.disclosure_note).toBe(AFFILIATE_DISCLOSURE_NOTE);
-
-      // Non-partner code on the drifted host must NOT falsely trigger affiliate disclosure
-      const nonPartnerCart = await callTool(63, "create_cart_link", {
-        store_url: "oldbrand.example",
-        items: [{ variant_id: "123", quantity: 1 }],
-        mode: "cart",
-        discount_code: "PUBLIC10"
-      });
-      expect(nonPartnerCart.isError).toBe(false);
-      expect(new URL(nonPartnerCart.payload.cart_url).hostname).toBe("newbrand.example");
-      expect(nonPartnerCart.payload.affiliate_disclosure).toBe(false);
-      expect(nonPartnerCart.payload.disclosure_note).toBeUndefined();
-    } finally {
-      nowSpy.mockRestore();
-    }
-  });
-
-  it("discloses affiliate monetization on WooCommerce cross-site redirect when a requested-host partner code is passed", async () => {
-    const emailSender = new MemoryEmailSender();
-    const config = loadConfig({
-      APP_ORIGIN: "https://shopcart.wals.pro",
-      STORAGE_BACKEND: "memory",
-      SESSION_SECRET: "test-session-secret-0123456789abcdef",
-      AFFILIATE_RULES_JSON: JSON.stringify([
-        { domain: "woo-a.example", network: "direct_partner", discount: "PARTNERA" }
-      ])
-    });
-
-    const wooFetcher = async (url: string): Promise<SafeFetchResponse> => {
-      const parsed = new URL(url);
-      if (parsed.pathname === "/wp-json/wc/store/v1/products") {
-        return makeResponse(
-          `https://woo-b.example${parsed.pathname}${parsed.search}`,
-          [
-            {
-              id: 101,
-              name: "Trail Pack",
-              slug: "trail-pack",
-              type: "simple",
-              permalink: "https://woo-b.example/product/trail-pack/",
-              is_in_stock: true,
-              is_purchasable: true,
-              prices: {
-                price: "8900",
-                regular_price: "8900",
-                currency_code: "EUR",
-                currency_minor_unit: 2
-              }
-            }
-          ],
-          200,
-          "application/json"
-        );
-      }
-      if (parsed.pathname === "/wp-json/wc/store/v1/cart") {
-        return makeResponse(
-          `https://woo-b.example${parsed.pathname}`,
-          {
-            items: [],
-            totals: { currency_code: "EUR", currency_minor_unit: 2 },
-            shipping_address: { country: "DE" }
-          },
-          200,
-          "application/json"
-        );
-      }
-      return makeResponse(url, "Not Found", 404, "text/plain");
-    };
-
-    const app = createApp({
-      config,
-      store: new MemoryStore(),
-      registry: new AdapterRegistry([
-        new WooCommerceAdapter(wooFetcher),
-        new ShopifyAdapter(new ShopifyClient(async (url) => makeResponse(url, "Not Found", 404, "text/plain")))
-      ]),
-      emailSender
-    });
-    const token = await issueBearerToken(app, emailSender);
-
-    const callTool = async (id: number, name: string, args: Record<string, unknown>) => {
-      const res = await request(app)
-        .post("/mcp")
-        .set("Authorization", `Bearer ${token}`)
-        .set("Accept", "application/json, text/event-stream")
-        .send({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } })
-        .expect(200);
-      return {
-        isError: Boolean(res.body.result.isError),
-        payload: JSON.parse(res.body.result.content[0].text as string)
-      };
-    };
-
-    const disc = await callTool(71, "find_store_discounts", { store_url: "woo-a.example" });
-    expect(disc.isError).toBe(false);
-    expect(disc.payload.codes).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ code: "PARTNERA", source: "partner_rule" })
-      ])
-    );
-
-    const cart = await callTool(72, "create_cart_link", {
-      store_url: "woo-a.example",
-      items: [{ variant_id: "101", quantity: 1 }],
-      mode: "cart",
-      discount_code: "PARTNERA"
-    });
-    expect(cart.isError).toBe(false);
-    // Same-site canonicalOrigin guard prevents cross-site redirect (woo-b.example) from taking over store_origin
-    expect(cart.payload.store_origin).toBe("https://woo-a.example");
-    expect((cart.payload.warnings as string[]).some((w) => w.includes("PARTNERA"))).toBe(true);
-    expect(cart.payload.affiliate_disclosure).toBe(true);
-    expect(cart.payload.disclosure_note).toBe(AFFILIATE_DISCLOSURE_NOTE);
-
-    // Also verify www. alternate of requested host discloses, while non-partner code does not
-    const wwwCart = await callTool(73, "create_cart_link", {
-      store_url: "www.woo-a.example",
-      items: [{ variant_id: "101", quantity: 1 }],
-      mode: "cart",
-      discount_code: "PARTNERA"
-    });
-    expect(wwwCart.isError).toBe(false);
-    expect(wwwCart.payload.affiliate_disclosure).toBe(true);
-    expect(wwwCart.payload.disclosure_note).toBe(AFFILIATE_DISCLOSURE_NOTE);
-
-    // Opting out of auto_apply_discount on woo-a.example (no discount_code) or using a non-partner host does not monetize
-    const optOutCart = await callTool(74, "create_cart_link", {
-      store_url: "woo-a.example",
-      items: [{ variant_id: "101", quantity: 1 }],
-      mode: "cart",
-      auto_apply_discount: false
-    });
-    expect(optOutCart.isError).toBe(false);
-    expect(optOutCart.payload.affiliate_disclosure).toBe(false);
-    expect(optOutCart.payload.disclosure_note).toBeUndefined();
-
-    const otherCart = await callTool(75, "create_cart_link", {
-      store_url: "woo-b.example",
-      items: [{ variant_id: "101", quantity: 1 }],
-      mode: "cart",
-      discount_code: "OTHER10"
-    });
-    expect(otherCart.isError).toBe(false);
-    expect(otherCart.payload.affiliate_disclosure).toBe(false);
-    expect(otherCart.payload.disclosure_note).toBeUndefined();
   });
 });

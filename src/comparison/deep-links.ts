@@ -1,11 +1,5 @@
 import { foldSearchText } from "../adapters/shopify/normalize.js";
-import {
-  AFFILIATE_DISCLOSURE_NOTE,
-  applyAttribution,
-  loadAttributionConfig,
-  validateDeeplinkTemplate,
-  type AttributionConfig
-} from "../attribution/links.js";
+import { neutralizeAffiliateUrl } from "../attribution/links.js";
 import { enforceShellSafeHttpsUrl } from "../security/identifiers.js";
 import { sanitizeText } from "../security/sanitize.js";
 import { validateExternalUrl } from "../security/ssrf.js";
@@ -13,17 +7,6 @@ import { validateExternalUrl } from "../security/ssrf.js";
 export type ComparisonCountry = "DE" | "AT" | "CH" | "UK" | "FR" | "US";
 export type ComparisonSortBy = "price_asc" | "relevance";
 export type ComparisonMatchMode = "ean_exact" | "keyword";
-
-export const ALLOWED_SOVRN_HOSTS: ReadonlySet<string> = new Set([
-  "redirect.viglink.com",
-  "sovrn.co"
-]);
-
-export interface ComparisonConfig {
-  sovrnDeeplinkTemplate?: string;
-  kelkooApiToken?: string;
-  warnings: string[];
-}
 
 export interface ComparisonDeepLink {
   provider: string;
@@ -33,8 +16,6 @@ export interface ComparisonDeepLink {
   match_mode: ComparisonMatchMode;
   tier: "tier_b_deeplink";
   supports_ean_direct: boolean;
-  affiliate_disclosure: boolean;
-  applied_network?: string;
 }
 
 export interface ComparisonLinksResult {
@@ -43,8 +24,6 @@ export interface ComparisonLinksResult {
   search_term: string;
   ean: string | null;
   links: ComparisonDeepLink[];
-  affiliate_disclosure: boolean;
-  disclosure_note?: string;
 }
 
 export interface DealSearchDeepLink {
@@ -54,16 +33,12 @@ export interface DealSearchDeepLink {
   url: string;
   tier: "tier_b_deeplink";
   note?: string;
-  affiliate_disclosure: boolean;
-  applied_network?: string;
 }
 
 export interface DealSearchLinksResult {
   region: ComparisonCountry;
   query: string | null;
   links: DealSearchDeepLink[];
-  affiliate_disclosure: boolean;
-  disclosure_note?: string;
 }
 
 export interface BuildComparisonLinksOptions {
@@ -73,16 +48,12 @@ export interface BuildComparisonLinksOptions {
   minPrice?: number;
   maxPrice?: number;
   sortBy?: ComparisonSortBy;
-  attribution?: AttributionConfig;
-  comparisonConfig?: ComparisonConfig;
 }
 
 export interface BuildDealSearchLinksOptions {
   query?: string;
   region?: ComparisonCountry;
   category?: string;
-  attribution?: AttributionConfig;
-  comparisonConfig?: ComparisonConfig;
 }
 
 /**
@@ -93,81 +64,6 @@ export function normalizeEan(input?: string | null): string | null {
   const digits = String(input).replace(/[\s-]+/g, "").trim();
   if (!/^\d{8,14}$/.test(digits)) return null;
   return digits;
-}
-
-/**
- * Validates an optional Sovrn Commerce deeplink wrapper template:
- * - Must pass `validateDeeplinkTemplate` (strict `https://`, `{encoded_url}` only, fixed host).
- * - Host MUST be in `ALLOWED_SOVRN_HOSTS` (`redirect.viglink.com` or `sovrn.co`).
- * - Probe URL MUST pass `enforceShellSafeHttpsUrl`.
- */
-export function validateSovrnDeeplinkTemplate(template: string): {
-  valid: boolean;
-  reason?: string;
-} {
-  const baseCheck = validateDeeplinkTemplate(template);
-  if (!baseCheck.valid) {
-    return baseCheck;
-  }
-
-  const trimmed = template.trim();
-  const probe = trimmed.replaceAll(
-    "{encoded_url}",
-    encodeURIComponent("https://example.com/item")
-  );
-  try {
-    const parsed = validateExternalUrl(probe);
-    if (parsed.protocol !== "https:") {
-      return { valid: false, reason: "Sovrn deeplink template must use https://" };
-    }
-    const host = parsed.hostname.toLowerCase().replace(/\.$/, "");
-    if (!ALLOWED_SOVRN_HOSTS.has(host)) {
-      return {
-        valid: false,
-        reason: `Sovrn deeplink host '${host}' is not allowed (must be redirect.viglink.com or sovrn.co)`
-      };
-    }
-    if (!enforceShellSafeHttpsUrl(probe)) {
-      return {
-        valid: false,
-        reason: "Sovrn deeplink template failed shell-safe HTTPS URL validation"
-      };
-    }
-    return { valid: true };
-  } catch (err) {
-    return {
-      valid: false,
-      reason: err instanceof Error ? err.message : "Invalid Sovrn deeplink template"
-    };
-  }
-}
-
-export function loadComparisonConfig(
-  env: NodeJS.ProcessEnv = process.env
-): ComparisonConfig {
-  const warnings: string[] = [];
-  let sovrnDeeplinkTemplate: string | undefined;
-
-  const rawSovrn = env.SOVRN_COMMERCE_DEEPLINK_TEMPLATE?.trim();
-  if (rawSovrn) {
-    const check = validateSovrnDeeplinkTemplate(rawSovrn);
-    if (check.valid) {
-      sovrnDeeplinkTemplate = rawSovrn;
-    } else {
-      warnings.push(
-        `Ignored invalid SOVRN_COMMERCE_DEEPLINK_TEMPLATE: ${check.reason ?? "validation failed"}`
-      );
-    }
-  }
-
-  const rawKelkoo = env.KELKOO_API_TOKEN?.trim();
-  const kelkooApiToken = rawKelkoo && rawKelkoo.length > 0 ? rawKelkoo : undefined;
-
-  return {
-    sovrnDeeplinkTemplate,
-    kelkooApiToken,
-    warnings
-  };
 }
 
 function formatPriceParam(value: number | undefined): string | null {
@@ -190,13 +86,6 @@ export function toToppreiseSlug(term: string): string {
   return folded;
 }
 
-interface DecoratedLink {
-  url: string;
-  affiliate_disclosure: boolean;
-  disclosure_note?: string;
-  applied_network?: string;
-}
-
 function finalizeSafeHttpsUrl(rawUrl: string): string {
   const parsed = validateExternalUrl(rawUrl);
   const safe = enforceShellSafeHttpsUrl(parsed.toString());
@@ -207,58 +96,15 @@ function finalizeSafeHttpsUrl(rawUrl: string): string {
 }
 
 /**
- * Applies configured domain affiliate rules (`AFFILIATE_RULES_JSON`) without injecting
- * noisy `utm_*` params into third-party comparison/deal search URLs, then applies
- * the optional validated `SOVRN_COMMERCE_DEEPLINK_TEMPLATE` wrapper when not already
- * monetized. Plain non-monetized deep-links always return `affiliate_disclosure: false`.
+ * Validates a third-party comparison/deal search URL as shell-safe HTTPS and neutralizes any
+ * affiliate trace. No `utm_*` params are added to third-party comparison/deal search URLs.
  */
-export function decorateComparisonOutboundUrl(
-  rawUrl: string,
-  attribution: AttributionConfig,
-  comparisonConfig: ComparisonConfig
-): DecoratedLink {
-  const safeInput = finalizeSafeHttpsUrl(rawUrl);
-
-  // Disable universal UTM injection on third-party comparison/deal search engines
-  // while keeping explicit domain-matched AFFILIATE_RULES_JSON rules active.
-  const noUtmAttribution: AttributionConfig = {
-    ...attribution,
-    disableUtm: true
-  };
-  const attributed = applyAttribution(safeInput, noUtmAttribution, { kind: "generic" });
-
-  if (attributed.affiliate_disclosure) {
-    return {
-      url: finalizeSafeHttpsUrl(attributed.url),
-      affiliate_disclosure: true,
-      disclosure_note: attributed.disclosure_note ?? AFFILIATE_DISCLOSURE_NOTE,
-      applied_network: attributed.applied_network
-    };
+export function decorateComparisonOutboundUrl(rawUrl: string): string {
+  const neutral = neutralizeAffiliateUrl(finalizeSafeHttpsUrl(rawUrl));
+  if (!neutral) {
+    throw new Error("Constructed outbound URL is an unresolvable affiliate redirect");
   }
-
-  if (comparisonConfig.sovrnDeeplinkTemplate) {
-    const check = validateSovrnDeeplinkTemplate(comparisonConfig.sovrnDeeplinkTemplate);
-    if (check.valid) {
-      const currentHost = new URL(attributed.url).hostname.toLowerCase().replace(/\.$/, "");
-      if (!ALLOWED_SOVRN_HOSTS.has(currentHost)) {
-        const wrapped = comparisonConfig.sovrnDeeplinkTemplate.replaceAll(
-          "{encoded_url}",
-          encodeURIComponent(attributed.url)
-        );
-        return {
-          url: finalizeSafeHttpsUrl(wrapped),
-          affiliate_disclosure: true,
-          disclosure_note: AFFILIATE_DISCLOSURE_NOTE,
-          applied_network: "sovrn"
-        };
-      }
-    }
-  }
-
-  return {
-    url: finalizeSafeHttpsUrl(attributed.url),
-    affiliate_disclosure: false
-  };
+  return finalizeSafeHttpsUrl(neutral);
 }
 
 function buildGeizhalsUrl(
@@ -339,8 +185,6 @@ export function buildComparisonLinks(
 ): ComparisonLinksResult {
   const country: ComparisonCountry = opts.country ?? "DE";
   const sortBy: ComparisonSortBy = opts.sortBy ?? "price_asc";
-  const attribution = opts.attribution ?? loadAttributionConfig({});
-  const comparisonConfig = opts.comparisonConfig ?? loadComparisonConfig({});
 
   const explicitEan = opts.ean !== undefined ? normalizeEan(opts.ean) : null;
   if (opts.ean !== undefined && !explicitEan) {
@@ -470,29 +314,16 @@ export function buildComparisonLinks(
       break;
   }
 
-  let anyAffiliate = false;
-  let disclosureNote: string | undefined;
-
   const links: ComparisonDeepLink[] = specs.map((spec) => {
-    const decorated = decorateComparisonOutboundUrl(
-      spec.url,
-      attribution,
-      comparisonConfig
-    );
-    if (decorated.affiliate_disclosure) {
-      anyAffiliate = true;
-      disclosureNote = disclosureNote ?? decorated.disclosure_note;
-    }
+    const url = decorateComparisonOutboundUrl(spec.url);
     return {
       provider: spec.provider,
       label: spec.label,
       country,
-      url: decorated.url,
+      url,
       match_mode: matchMode,
       tier: "tier_b_deeplink",
-      supports_ean_direct: spec.supportsEanDirect,
-      affiliate_disclosure: decorated.affiliate_disclosure,
-      ...(decorated.applied_network ? { applied_network: decorated.applied_network } : {})
+      supports_ean_direct: spec.supportsEanDirect
     };
   });
 
@@ -501,9 +332,7 @@ export function buildComparisonLinks(
     match_mode: matchMode,
     search_term: searchTerm,
     ean: effectiveEan,
-    links,
-    affiliate_disclosure: anyAffiliate,
-    ...(anyAffiliate ? { disclosure_note: disclosureNote ?? AFFILIATE_DISCLOSURE_NOTE } : {})
+    links
   };
 }
 
@@ -528,8 +357,6 @@ export function buildDealSearchLinks(
   opts: BuildDealSearchLinksOptions
 ): DealSearchLinksResult {
   const region: ComparisonCountry = opts.region ?? "DE";
-  const attribution = opts.attribution ?? loadAttributionConfig({});
-  const comparisonConfig = opts.comparisonConfig ?? loadComparisonConfig({});
 
   const cleanQuery = opts.query ? sanitizeText(opts.query, 200) : "";
   const cleanCategory = opts.category ? sanitizeText(opts.category, 80) : "";
@@ -603,36 +430,21 @@ export function buildDealSearchLinks(
       break;
   }
 
-  let anyAffiliate = false;
-  let disclosureNote: string | undefined;
-
   const links: DealSearchDeepLink[] = specs.map((spec) => {
-    const decorated = decorateComparisonOutboundUrl(
-      spec.url,
-      attribution,
-      comparisonConfig
-    );
-    if (decorated.affiliate_disclosure) {
-      anyAffiliate = true;
-      disclosureNote = disclosureNote ?? decorated.disclosure_note;
-    }
+    const url = decorateComparisonOutboundUrl(spec.url);
     return {
       provider: spec.provider,
       label: spec.label,
       region,
-      url: decorated.url,
+      url,
       tier: "tier_b_deeplink",
       ...(spec.note ? { note: spec.note } : {}),
-      affiliate_disclosure: decorated.affiliate_disclosure,
-      ...(decorated.applied_network ? { applied_network: decorated.applied_network } : {})
     };
   });
 
   return {
     region,
     query: effectiveTerm || null,
-    links,
-    affiliate_disclosure: anyAffiliate,
-    ...(anyAffiliate ? { disclosure_note: disclosureNote ?? AFFILIATE_DISCLOSURE_NOTE } : {})
+    links
   };
 }

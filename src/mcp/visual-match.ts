@@ -1,15 +1,7 @@
-import {
-  normalizeEan,
-  type AffiliateFeedProduct,
-  type AffiliateFeedProvider
-} from "../adapters/affiliate-feed/index.js";
 import type { AdapterRegistry } from "../adapters/registry.js";
 import type { Money, ProductSummary } from "../adapters/types.js";
-import {
-  AFFILIATE_DISCLOSURE_NOTE,
-  applyAttribution,
-  type AttributionConfig
-} from "../attribution/links.js";
+import { applyAttribution, type AttributionConfig } from "../attribution/links.js";
+import { normalizeEan } from "../comparison/deep-links.js";
 import { sanitizeText, SOURCE_NOTICE_CATALOG } from "../security/sanitize.js";
 import { normalizeStoreOrigin, SsrfError } from "../security/ssrf.js";
 
@@ -27,7 +19,6 @@ export interface MatchVisualProductInput {
   material?: string;
   style_keywords?: string[];
   target_stores?: string[];
-  search_affiliate_deals?: boolean;
   available_only?: boolean;
   min_price?: number;
   max_price?: number;
@@ -72,7 +63,6 @@ export interface VisualProductMatch {
   match_reasons: string[];
   store_origin: string;
   platform: string;
-  affiliate_disclosure: boolean;
   product: VisualMatchProduct;
 }
 
@@ -91,8 +81,6 @@ export interface VisualStoreError {
 
 export interface MatchVisualProductResult {
   source_notice: string;
-  affiliate_disclosure: boolean;
-  disclosure_note?: string;
   visual_query_summary: {
     attributes: NormalizedVisualAttributes;
     queries_executed: string[];
@@ -110,8 +98,6 @@ interface ScoredCandidate {
   store_origin: string;
   platform: string;
   product: VisualMatchProduct;
-  affiliate_disclosure: boolean;
-  disclosure_note?: string;
   rawScore: number;
   matchScore: number;
   confidence: VisualMatchConfidence;
@@ -535,39 +521,6 @@ async function mapWithConcurrency<T, R>(
   return results;
 }
 
-function affiliateProductToVisualProduct(item: AffiliateFeedProduct): VisualMatchProduct {
-  let discountPercent: number | null = null;
-  let savings: Money | null = null;
-  if (item.compare_at_price && item.compare_at_price.amount > item.price.amount && item.compare_at_price.amount > 0) {
-    const diff = item.compare_at_price.amount - item.price.amount;
-    discountPercent = Math.round((diff / item.compare_at_price.amount) * 100);
-    savings = {
-      amount: Number(diff.toFixed(2)),
-      formatted: `${diff.toFixed(2)} ${item.price.currency}`,
-      currency: item.price.currency
-    };
-  }
-
-  return {
-    id: item.id,
-    handle: item.merchant_product_id || item.id,
-    title: item.title,
-    vendor: item.brand || item.merchant_name,
-    product_type: item.category,
-    available: item.available,
-    price: item.price,
-    price_min: item.price,
-    price_max: item.price,
-    compare_at_price: item.compare_at_price,
-    ...(discountPercent !== null ? { discount_percent: discountPercent } : {}),
-    ...(savings ? { savings } : {}),
-    url: item.url,
-    image_url: item.image_url,
-    ean: item.ean ?? item.gtin,
-    merchant_name: item.merchant_name
-  };
-}
-
 function storeSummaryToVisualProduct(
   item: ProductSummary,
   attributedUrl: string
@@ -595,7 +548,6 @@ export async function runMatchVisualProduct(
   deps: {
     registry: AdapterRegistry;
     attribution: AttributionConfig;
-    affiliateFeed?: AffiliateFeedProvider;
     concurrencyKey?: string;
   }
 ): Promise<MatchVisualProductResult> {
@@ -622,11 +574,8 @@ export async function runMatchVisualProduct(
   const notices: string[] = [];
   const candidates: ScoredCandidate[] = [];
 
-  const shouldSearchAffiliate =
-    input.search_affiliate_deals !== false && Boolean(deps.affiliateFeed?.isConfigured());
-
-  // Run validated target stores (bounded concurrency) and optional affiliate feed in parallel
-  const storeWork = mapWithConcurrency(normalizedOrigins, MAX_STORE_CONCURRENCY, async (origin) => {
+  // Search validated target stores with bounded concurrency
+  await mapWithConcurrency(normalizedOrigins, MAX_STORE_CONCURRENCY, async (origin) => {
     try {
       const adapter = await deps.registry.resolveAdapter(origin, deps.concurrencyKey);
       queriesExecuted.add(primaryQuery);
@@ -676,8 +625,10 @@ export async function runMatchVisualProduct(
       }
 
       for (const product of products) {
-        const decorated = applyAttribution(product.url, deps.attribution, { kind: "product" });
-        const visualProduct = storeSummaryToVisualProduct(product, decorated.url);
+        const visualProduct = storeSummaryToVisualProduct(
+          product,
+          applyAttribution(product.url, deps.attribution).url
+        );
         const scored = scoreVisualCandidate(attrs, {
           title: visualProduct.title,
           vendor: visualProduct.vendor,
@@ -690,8 +641,6 @@ export async function runMatchVisualProduct(
           store_origin: canonicalOrigin,
           platform: adapter.platform,
           product: visualProduct,
-          affiliate_disclosure: decorated.affiliate_disclosure,
-          disclosure_note: decorated.disclosure_note,
           rawScore: scored.rawScore,
           matchScore: scored.matchScore,
           confidence: scored.confidence,
@@ -719,123 +668,6 @@ export async function runMatchVisualProduct(
     }
   });
 
-  const affiliateWork = (async () => {
-    if (!shouldSearchAffiliate || !deps.affiliateFeed) return;
-    try {
-      const feedProducts: AffiliateFeedProduct[] = [];
-      let feedDisclosure = false;
-      let feedDisclosureNote: string | undefined;
-
-      if (attrs.ean) {
-        queriesExecuted.add(`ean:${attrs.ean}`);
-        const eanRes = await deps.affiliateFeed.search({
-          ean: attrs.ean,
-          limit: perSourceLimit,
-          availableOnly: input.available_only,
-          minPrice: input.min_price,
-          maxPrice: input.max_price,
-          concurrencyKey: deps.concurrencyKey
-        });
-        feedProducts.push(...eanRes.products);
-        if (eanRes.affiliate_disclosure) {
-          feedDisclosure = true;
-          feedDisclosureNote = feedDisclosureNote ?? eanRes.disclosure_note;
-        }
-      }
-
-      if (feedProducts.length < limit) {
-        queriesExecuted.add(primaryQuery);
-        const kwRes = await deps.affiliateFeed.search({
-          query: primaryQuery,
-          limit: perSourceLimit,
-          availableOnly: input.available_only,
-          minPrice: input.min_price,
-          maxPrice: input.max_price,
-          concurrencyKey: deps.concurrencyKey
-        });
-        feedProducts.push(...kwRes.products);
-        if (kwRes.affiliate_disclosure) {
-          feedDisclosure = true;
-          feedDisclosureNote = feedDisclosureNote ?? kwRes.disclosure_note;
-        }
-
-        if (feedProducts.length === 0 && fallbackQuery) {
-          queriesExecuted.add(fallbackQuery);
-          const fbRes = await deps.affiliateFeed.search({
-            query: fallbackQuery,
-            limit: perSourceLimit,
-            availableOnly: input.available_only,
-            minPrice: input.min_price,
-            maxPrice: input.max_price,
-            concurrencyKey: deps.concurrencyKey
-          });
-          feedProducts.push(...fbRes.products);
-          if (fbRes.affiliate_disclosure) {
-            feedDisclosure = true;
-            feedDisclosureNote = feedDisclosureNote ?? fbRes.disclosure_note;
-          }
-        }
-      }
-
-      storesSearched.push({
-        store_origin: "affiliate_feed:awin",
-        platform: "affiliate_feed",
-        status: "ok",
-        returned_count: feedProducts.length
-      });
-
-      for (const item of feedProducts) {
-        const visualProduct = affiliateProductToVisualProduct(item);
-        const storeKey = item.merchant_name
-          ? `affiliate_feed:${item.merchant_name.toLowerCase().replace(/\s+/g, "-")}`
-          : "affiliate_feed:awin";
-        const scored = scoreVisualCandidate(attrs, {
-          title: item.title,
-          vendor: item.brand || item.merchant_name,
-          product_type: item.category,
-          handle: visualProduct.handle,
-          available: item.available,
-          image_url: item.image_url,
-          ean: item.ean,
-          gtin: item.gtin,
-          mpn: item.mpn,
-          description_text: item.description_text
-        });
-        candidates.push({
-          store_origin: storeKey,
-          platform: "affiliate_feed",
-          product: visualProduct,
-          affiliate_disclosure: Boolean(item.affiliate_disclosure || feedDisclosure),
-          disclosure_note: feedDisclosureNote ?? AFFILIATE_DISCLOSURE_NOTE,
-          rawScore: scored.rawScore,
-          matchScore: scored.matchScore,
-          confidence: scored.confidence,
-          reasons: scored.reasons,
-          dedupKey: buildDedupKey(storeKey, {
-            id: item.id,
-            handle: visualProduct.handle,
-            url: item.product_url || item.url
-          })
-        });
-      }
-    } catch (err) {
-      const safeErr = sanitizeStoreError(err);
-      storesSearched.push({
-        store_origin: "affiliate_feed:awin",
-        platform: "affiliate_feed",
-        status: "error",
-        returned_count: 0
-      });
-      storeErrors.push({
-        store_origin: "affiliate_feed:awin",
-        code: safeErr.code,
-        message: "Partner affiliate feed search failed."
-      });
-    }
-  })();
-
-  await Promise.all([storeWork, affiliateWork]);
-
   // Deduplicate keeping the highest-scoring candidate per (store_origin, id/handle/url)
   const dedupedMap = new Map<string, ScoredCandidate>();
   for (const cand of candidates) {
@@ -860,28 +692,19 @@ export async function runMatchVisualProduct(
     })
     .slice(0, limit);
 
-  let anyAffiliate = false;
-  let disclosureNote: string | undefined;
-  const matches: VisualProductMatch[] = ranked.map((item, idx) => {
-    if (item.affiliate_disclosure) {
-      anyAffiliate = true;
-      disclosureNote = disclosureNote ?? item.disclosure_note;
-    }
-    return {
-      rank: idx + 1,
-      confidence: item.confidence,
-      match_score: item.matchScore,
-      match_reasons: item.reasons,
-      store_origin: item.store_origin,
-      platform: item.platform,
-      affiliate_disclosure: item.affiliate_disclosure,
-      product: item.product
-    };
-  });
+  const matches: VisualProductMatch[] = ranked.map((item, idx) => ({
+    rank: idx + 1,
+    confidence: item.confidence,
+    match_score: item.matchScore,
+    match_reasons: item.reasons,
+    store_origin: item.store_origin,
+    platform: item.platform,
+    product: item.product
+  }));
 
-  if (normalizedOrigins.length === 0 && !shouldSearchAffiliate) {
+  if (normalizedOrigins.length === 0) {
     notices.push(
-      "No target_stores were provided and no affiliate partner feeds are configured on this instance. Use suggested_web_queries with web search to find candidate store domains or product URLs, then re-run match_visual_product with target_stores or verify directly via get_product."
+      "No target_stores were provided. Use suggested_web_queries with web search to find candidate store domains or product URLs, then re-run match_visual_product with target_stores or verify directly via get_product."
     );
   }
 
@@ -895,8 +718,6 @@ export async function runMatchVisualProduct(
 
   return {
     source_notice: SOURCE_NOTICE_CATALOG,
-    affiliate_disclosure: anyAffiliate,
-    ...(anyAffiliate ? { disclosure_note: disclosureNote ?? AFFILIATE_DISCLOSURE_NOTE } : {}),
     visual_query_summary: {
       attributes: attrs,
       queries_executed: Array.from(queriesExecuted)

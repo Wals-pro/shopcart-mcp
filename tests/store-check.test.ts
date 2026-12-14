@@ -1347,7 +1347,7 @@ describe("POST /api/store-check — Security, Abuse Hardening & Functional API",
     expect(lines.join("\n")).not.toContain("198.51.100.23");
   });
 
-  it("never spends operator Amazon PA-API or Keepa budgets via anonymous /api/store-check (isolated registry + skip getProduct)", async () => {
+  it("never spends operator Amazon Keepa budgets via anonymous /api/store-check (isolated registry + skip getProduct)", async () => {
     const prevEnv = {
       AMAZON_PAAPI_ACCESS_KEY: process.env.AMAZON_PAAPI_ACCESS_KEY,
       AMAZON_PAAPI_SECRET_KEY: process.env.AMAZON_PAAPI_SECRET_KEY,
@@ -1376,7 +1376,7 @@ describe("POST /api/store-check — Security, Abuse Hardening & Functional API",
       expect(isolatedRes.body.platform).toBe("amazon");
       expect(isolatedRes.body.status).toBe("partially_readable");
       expect(isolatedRes.body.productCheck.ok).toBe(false);
-      expect(isolatedRes.body.productCheck.errorMessage).toMatch(/PA-API|Keepa/);
+      expect(isolatedRes.body.productCheck.errorMessage).toMatch(/Keepa/);
       // Search capability must NOT claim liveSearch is active even with process.env keys set
       expect(
         isolatedRes.body.capabilities.find((c: { key: string }) => c.key === "product_search")?.state
@@ -1412,7 +1412,7 @@ describe("POST /api/store-check — Security, Abuse Hardening & Functional API",
       expect(providerCalls).toBe(0);
       expect(spyRes.body.platform).toBe("amazon");
       expect(spyRes.body.productCheck.ok).toBe(false);
-      expect(spyRes.body.productCheck.errorMessage).toMatch(/PA-API|Keepa/);
+      expect(spyRes.body.productCheck.errorMessage).toMatch(/Keepa/);
     } finally {
       for (const [key, val] of Object.entries(prevEnv)) {
         if (val === undefined) delete process.env[key];

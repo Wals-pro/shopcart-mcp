@@ -43,7 +43,7 @@ export function registerShoppingPrompts(server: McpServer): void {
     {
       title: "Search Second-Hand & Refurbished Marketplaces",
       description:
-        "Find used, local classifieds, vintage, or refurbished listings across up to 16 marketplaces (willhaben, Kleinanzeigen, refurbed, Back Market, Vinted, eBay, Ricardo.ch, rebuy, etc.).",
+        "Find used, local classifieds, vintage, or refurbished listings across up to 15 marketplaces (willhaben, Kleinanzeigen, refurbed, Back Market, Vinted, Ricardo.ch, rebuy, etc.).",
       argsSchema: {
         product: z.string().min(1).max(200).describe("Product, brand, or model to search"),
         region: z

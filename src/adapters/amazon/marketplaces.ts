@@ -1,9 +1,3 @@
-import {
-  extractAmazonMarketplace,
-  parseAmazonTagsJson,
-  resolveMcpChannelAmazonTag
-} from "../../attribution/links.js";
-
 export interface AmazonMarketplace {
   /** Canonical hostname used for product links & cart permalinks (always www.amazon.<tld>) */
   canonicalHost: string;
@@ -15,14 +9,6 @@ export interface AmazonMarketplace {
   currency: string;
   /** ISO 3166-1 alpha-2 country code */
   country: string;
-  /** Ordered env var suffixes checked for marketplace-specific Associate Tag */
-  associateTagEnvKeys: readonly string[];
-  /** Amazon PA-API 5.0 host */
-  paApiHost: string;
-  /** AWS SigV4 signing region for PA-API 5.0 */
-  paApiRegion: string;
-  /** PA-API 5.0 Marketplace parameter */
-  paApiMarketplace: string;
   /** Keepa API numeric domain ID (null if unsupported by Keepa) */
   keepaDomainId: number | null;
 }
@@ -33,10 +19,6 @@ const DE_MARKETPLACE: AmazonMarketplace = {
   name: "Amazon Germany",
   currency: "EUR",
   country: "DE",
-  associateTagEnvKeys: ["AMAZON_ASSOCIATE_TAG_DE", "AMAZON_ASSOCIATE_TAG"],
-  paApiHost: "webservices.amazon.de",
-  paApiRegion: "eu-west-1",
-  paApiMarketplace: "www.amazon.de",
   keepaDomainId: 3
 };
 
@@ -46,10 +28,6 @@ const AT_MARKETPLACE: AmazonMarketplace = {
   name: "Amazon Austria (via Amazon.de)",
   currency: "EUR",
   country: "AT",
-  associateTagEnvKeys: ["AMAZON_ASSOCIATE_TAG_AT", "AMAZON_ASSOCIATE_TAG_DE", "AMAZON_ASSOCIATE_TAG"],
-  paApiHost: "webservices.amazon.de",
-  paApiRegion: "eu-west-1",
-  paApiMarketplace: "www.amazon.de",
   keepaDomainId: 3
 };
 
@@ -59,10 +37,6 @@ const US_MARKETPLACE: AmazonMarketplace = {
   name: "Amazon US",
   currency: "USD",
   country: "US",
-  associateTagEnvKeys: ["AMAZON_ASSOCIATE_TAG_US", "AMAZON_ASSOCIATE_TAG"],
-  paApiHost: "webservices.amazon.com",
-  paApiRegion: "us-east-1",
-  paApiMarketplace: "www.amazon.com",
   keepaDomainId: 1
 };
 
@@ -72,10 +46,6 @@ const UK_MARKETPLACE: AmazonMarketplace = {
   name: "Amazon UK",
   currency: "GBP",
   country: "GB",
-  associateTagEnvKeys: ["AMAZON_ASSOCIATE_TAG_UK", "AMAZON_ASSOCIATE_TAG_GB", "AMAZON_ASSOCIATE_TAG"],
-  paApiHost: "webservices.amazon.co.uk",
-  paApiRegion: "eu-west-1",
-  paApiMarketplace: "www.amazon.co.uk",
   keepaDomainId: 2
 };
 
@@ -85,10 +55,6 @@ const FR_MARKETPLACE: AmazonMarketplace = {
   name: "Amazon France",
   currency: "EUR",
   country: "FR",
-  associateTagEnvKeys: ["AMAZON_ASSOCIATE_TAG_FR", "AMAZON_ASSOCIATE_TAG"],
-  paApiHost: "webservices.amazon.fr",
-  paApiRegion: "eu-west-1",
-  paApiMarketplace: "www.amazon.fr",
   keepaDomainId: 4
 };
 
@@ -98,10 +64,6 @@ const IT_MARKETPLACE: AmazonMarketplace = {
   name: "Amazon Italy",
   currency: "EUR",
   country: "IT",
-  associateTagEnvKeys: ["AMAZON_ASSOCIATE_TAG_IT", "AMAZON_ASSOCIATE_TAG"],
-  paApiHost: "webservices.amazon.it",
-  paApiRegion: "eu-west-1",
-  paApiMarketplace: "www.amazon.it",
   keepaDomainId: 8
 };
 
@@ -111,10 +73,6 @@ const ES_MARKETPLACE: AmazonMarketplace = {
   name: "Amazon Spain",
   currency: "EUR",
   country: "ES",
-  associateTagEnvKeys: ["AMAZON_ASSOCIATE_TAG_ES", "AMAZON_ASSOCIATE_TAG"],
-  paApiHost: "webservices.amazon.es",
-  paApiRegion: "eu-west-1",
-  paApiMarketplace: "www.amazon.es",
   keepaDomainId: 9
 };
 
@@ -124,10 +82,6 @@ const NL_MARKETPLACE: AmazonMarketplace = {
   name: "Amazon Netherlands",
   currency: "EUR",
   country: "NL",
-  associateTagEnvKeys: ["AMAZON_ASSOCIATE_TAG_NL", "AMAZON_ASSOCIATE_TAG"],
-  paApiHost: "webservices.amazon.nl",
-  paApiRegion: "eu-west-1",
-  paApiMarketplace: "www.amazon.nl",
   keepaDomainId: null
 };
 
@@ -137,10 +91,6 @@ const CA_MARKETPLACE: AmazonMarketplace = {
   name: "Amazon Canada",
   currency: "CAD",
   country: "CA",
-  associateTagEnvKeys: ["AMAZON_ASSOCIATE_TAG_CA", "AMAZON_ASSOCIATE_TAG"],
-  paApiHost: "webservices.amazon.ca",
-  paApiRegion: "us-east-1",
-  paApiMarketplace: "www.amazon.ca",
   keepaDomainId: 6
 };
 
@@ -150,10 +100,6 @@ const JP_MARKETPLACE: AmazonMarketplace = {
   name: "Amazon Japan",
   currency: "JPY",
   country: "JP",
-  associateTagEnvKeys: ["AMAZON_ASSOCIATE_TAG_JP", "AMAZON_ASSOCIATE_TAG"],
-  paApiHost: "webservices.amazon.co.jp",
-  paApiRegion: "us-west-2",
-  paApiMarketplace: "www.amazon.co.jp",
   keepaDomainId: 5
 };
 
@@ -181,7 +127,6 @@ export const AMAZON_DOMAINS: Record<string, AmazonMarketplace> = {
 };
 
 const ASIN_RE = /^[A-Z0-9]{10}$/;
-const ASSOCIATE_TAG_RE = /^[A-Za-z0-9._-]{1,64}$/;
 
 const ASIN_PATH_PATTERNS: readonly RegExp[] = [
   /\/dp\/([A-Z0-9]{10})(?:[/?#]|$)/i,
@@ -308,30 +253,6 @@ export function extractAsin(input: string): string {
     );
   }
   return asin;
-}
-
-export function resolveAssociateTag(
-  marketplace: AmazonMarketplace,
-  env: NodeJS.ProcessEnv = process.env
-): string | null {
-  // Hosted MCP tool calls may use a separate tracking ID (AMAZON_ASSOCIATE_TAGS_MCP_JSON).
-  const marketplaceKey = extractAmazonMarketplace(marketplace.canonicalHost);
-  if (marketplaceKey && env.AMAZON_ASSOCIATE_TAGS_MCP_JSON) {
-    const mcpTag = resolveMcpChannelAmazonTag(
-      marketplaceKey,
-      parseAmazonTagsJson(env.AMAZON_ASSOCIATE_TAGS_MCP_JSON, "AMAZON_ASSOCIATE_TAGS_MCP_JSON")
-    );
-    if (mcpTag && ASSOCIATE_TAG_RE.test(mcpTag)) {
-      return mcpTag;
-    }
-  }
-  for (const key of marketplace.associateTagEnvKeys) {
-    const raw = env[key]?.trim();
-    if (raw && ASSOCIATE_TAG_RE.test(raw)) {
-      return raw;
-    }
-  }
-  return null;
 }
 
 export function sanitizeAmazonImageUrl(rawUrl: string | null | undefined): string | null {

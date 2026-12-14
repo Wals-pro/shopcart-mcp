@@ -202,7 +202,7 @@ export class SecondhandMarketplaceAdapter implements StoreAdapter {
       };
     }
 
-    // Strictly zero scraping on WAF-protected marketplaces (ebay, etsy, backmarket, tutti, vinted, kleinanzeigen, depop, poshmark, etc.)
+    // Strictly zero scraping on WAF-protected marketplaces (etsy, backmarket, tutti, vinted, kleinanzeigen, depop, poshmark, etc.)
     const sanitizedQuery = sanitizeText(toWellFormedUtf16(trimmed), 200) || "angebote";
     const fallbackSearchUrl =
       pinnedUrl ?? mp.buildSearchUrl(normalizeSecondhandSearchParams({ query: sanitizedQuery })).url;

@@ -134,7 +134,7 @@ Datei `tests/store-check.test.ts`:
 | "maps Non-Shopify Universal UCP stores accurately across capability variants (DE & EN) ..." (L379) | UCP: `ai_ready` mit Checkout-only (L504) und voll (L561), `partially_readable` (L438), UCP+WAF (L644, Zeile 14) |
 | "accepts bare domains and optional same-store productUrl, sanitizes XSS payloads, and bounds variants" (L885) | End-to-End 200 mit `ai_ready` (L975) |
 | "returns clean Universal UCP assessment via POST /api/store-check ..." (L993) | UCP über HTTP, `partially_readable` (L1045) |
-| "never spends operator Amazon PA-API or Keepa budgets ..." (L1350) | Amazon: `partially_readable` (L1377), Produktabruf übersprungen |
+| "never spends operator Amazon Keepa budgets ..." (L1350) | Amazon: `partially_readable` (L1377), Produktabruf übersprungen |
 | "blocks SSRF targets, invalid URL schemes, credentials, cross-site productUrl, and private-IP redirects" (L1134) | 400 `url_blocked`, Eingabevalidierung |
 | "enforces hard overall execution timeout (424, not 5xx) on slow/tarpit stores" (L1276) | Timeout 424 |
 | "answers a slow sequential platform detection with a clean 424 and logs a WARNING instead of a 5xx" (L1298) | Timeout während sequentieller Detektion |

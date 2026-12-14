@@ -1,5 +1,5 @@
 import { sanitizeOptionalText, sanitizeText } from "../../security/sanitize.js";
-import { safeFetch } from "../../security/ssrf.js";
+import { safeFetch, type SafeFetchOptions, type SafeFetchResponse } from "../../security/ssrf.js";
 import { formatMoney, moneyFromMinorUnits } from "../shopify/normalize.js";
 import type { Money, ProductDetail, ProductSummary } from "../types.js";
 import {
@@ -7,9 +7,10 @@ import {
   tryExtractAsin,
   type AmazonMarketplace
 } from "./marketplaces.js";
-import type { AmazonFetcher } from "./paapi.js";
 
 const KEEPA_API_ORIGIN = "https://api.keepa.com";
+
+export type AmazonFetcher = (url: string, options?: SafeFetchOptions) => Promise<SafeFetchResponse>;
 
 export interface KeepaProductRaw {
   asin?: string;

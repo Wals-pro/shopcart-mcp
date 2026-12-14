@@ -159,7 +159,7 @@ export class AdapterRegistry {
 /**
  * Isolated AdapterRegistry for the anonymous public Storefront Self-Check (/api/store-check).
  * Uses dedicated adapter & client cache instances separate from authenticated /mcp traffic,
- * and instantiates AmazonAdapter with empty env ({}) so operator PA-API/Keepa quotas can never
+ * and instantiates AmazonAdapter with empty env ({}) so operator Keepa quotas can never
  * be spent by anonymous callers.
  */
 export function createIsolatedStoreCheckRegistry(): AdapterRegistry {

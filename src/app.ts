@@ -3,12 +3,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import {
-  createAffiliateFeedProvider,
-  createAwinPromotionsProvider,
-  type AffiliateFeedProvider,
-  type AwinPromotionsProvider
-} from "./adapters/affiliate-feed/index.js";
 import { AdapterRegistry, createIsolatedStoreCheckRegistry } from "./adapters/registry.js";
 import { createBearerAuthMiddleware } from "./auth/bearer.js";
 import { CimdResolver } from "./auth/cimd.js";
@@ -48,8 +42,6 @@ export interface CreateAppDeps {
   store: StorageBackend;
   registry?: AdapterRegistry;
   storeCheckRegistry?: AdapterRegistry;
-  affiliateFeed?: AffiliateFeedProvider;
-  awinPromotions?: AwinPromotionsProvider;
   cimdResolver?: CimdResolver;
   emailSender?: EmailSender;
   otpService?: EmailOtpService;
@@ -156,9 +148,6 @@ export function createApp(deps: CreateAppDeps): Express {
   // Always isolate the anonymous public self-check from the shared MCP AdapterRegistry
   // (separate caches and AmazonAdapter initialized with empty env so paid quotas cannot be spent).
   const storeCheckRegistry = deps.storeCheckRegistry ?? createIsolatedStoreCheckRegistry();
-  const affiliateFeed = deps.affiliateFeed ?? createAffiliateFeedProvider(config.affiliateFeed);
-  const awinPromotions =
-    deps.awinPromotions ?? createAwinPromotionsProvider(config.affiliateFeed);
   const cimdResolver = deps.cimdResolver ?? new CimdResolver();
   const otpService =
     deps.otpService ??
@@ -317,7 +306,7 @@ export function createApp(deps: CreateAppDeps): Express {
       name: "io.github.Wals-pro/shopcart-mcp",
       title: "ShopCart MCP",
       description:
-        "Read-only agentic shopping MCP: compare prices across regional portals, search 16 second-hand & refurbished marketplaces, hunt deals & promo codes, discover verified online stores, inspect live variants & policies, and build browser cart links.",
+        "Read-only agentic shopping MCP: compare prices across regional portals, search 15 second-hand & refurbished marketplaces, hunt deals & promo codes, discover verified online stores, inspect live variants & policies, and build browser cart links.",
       version: config.version,
       websiteUrl: config.appOrigin,
       endpoint: `${config.appOrigin}/mcp`,
@@ -360,9 +349,6 @@ export function createApp(deps: CreateAppDeps): Express {
       version: config.version,
       registry,
       attribution: config.attribution,
-      affiliateFeed,
-      awinPromotions,
-      comparison: config.comparison,
       concurrencyKey: `user:${auth.userId}`,
       consumeQuota: () => consumeUserToolQuota(auth.user, config, store),
       requestTelemetry: {

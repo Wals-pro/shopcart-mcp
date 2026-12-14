@@ -3,8 +3,8 @@ name: shopcart-mcp
 description: >
   Proactive, strictly read-only shopping assistant for Claude, ChatGPT, Gemini, and CLI agents.
   Compare prices across regional portals (Geizhals, idealo, billiger.de, Toppreise.ch, Google
-  Shopping), search up to 16 second-hand & refurbished marketplaces (willhaben, Kleinanzeigen,
-  refurbed, Back Market, Vinted, eBay, Ricardo.ch, rebuy), find hot deals & vouchers, discover
+  Shopping), search up to 15 second-hand & refurbished marketplaces (willhaben, Kleinanzeigen,
+  refurbed, Back Market, Vinted, Ricardo.ch, rebuy), find hot deals & vouchers, discover
   verified online stores, search public catalogs (Shopify, WooCommerce, BigCommerce, Shopware 6,
   Magento 2, Amazon, JSON-LD), verify live variants, stock, shipping/return policies & public
   promo codes, and generate verified read-only browser cart links
@@ -37,7 +37,7 @@ WooCommerce (Automattic), Amazon, BigCommerce, Shopware, or Adobe (Magento)).
 | Shopify | Full live search, variants, stock, discounts, promo codes, collections, policies | One cart link for the whole cart (up to 20 line items, with auto-applied public promo code when available) |
 | WooCommerce | Live search, variations, stock (Store API v1) | One add-to-cart link per item (`cart_url` + `additional_cart_links`) |
 | BigCommerce | Live search, variants, availability | One add-to-cart link per product (`cart_url` + `additional_cart_links`) |
-| Amazon (10 marketplaces) | Only with operator-provided Keepa/PA-API keys; otherwise use ASINs from shared URLs or web search | One official multi-item link (`/gp/aws/cart/add.html`) |
+| Amazon (10 marketplaces) | Only with operator-provided Keepa keys; otherwise use ASINs from shared URLs or web search | One official multi-item link (`/gp/aws/cart/add.html`) |
 | Shopware 6 | Live search, variants, availability | Verified direct product links |
 | Magento 2 / Adobe Commerce | Live search, stock, tier discounts (GraphQL) | Verified direct product links |
 | Any other store | No catalog search; `get_product` on a product URL verifies price, currency, availability, EAN/GTIN (Schema.org/JSON-LD) | Verified direct product link |
@@ -94,7 +94,7 @@ Always send the returned `cart_url` (plus itemized variant titles, quantities, u
 1. **`compare_prices(query?, ean?, country?, min_price?, max_price?, sort_by?, limit?)`** — Call proactively whenever the user asks where to buy at the best/fairest price, what a product costs, or wants a cross-merchant comparison (DE, AT, CH, UK, FR, US).
    - Present every returned comparison URL verbatim without stripping query parameters.
 
-2. **`search_secondhand_marketplaces(query, region?, category?, condition?, min_price?, max_price?, postal_code?, radius_km?, sort_by?, marketplaces?)`** — Call proactively whenever the user wants used, pre-owned, local-pickup (incl. German 5-digit PLZ), vintage, or refurbished listings across up to 16 marketplaces (willhaben, Kleinanzeigen, refurbed, Back Market, Vinted, eBay, Ricardo.ch, rebuy, etc.).
+2. **`search_secondhand_marketplaces(query, region?, category?, condition?, min_price?, max_price?, postal_code?, radius_km?, sort_by?, marketplaces?)`** — Call proactively whenever the user wants used, pre-owned, local-pickup (incl. German 5-digit PLZ), vintage, or refurbished listings across up to 15 marketplaces (willhaben, Kleinanzeigen, refurbed, Back Market, Vinted, Ricardo.ch, rebuy, etc.).
    - For "new vs. used/refurbished" questions, call BOTH `compare_prices` and `search_secondhand_marketplaces`.
 
 3. **`find_hot_deals(query?, region?, category?, max_price?, include_vouchers?, limit?)`** — Call proactively whenever the user asks for current offers, promotions, vouchers, or deals (mydealz, Preisjäger, HotUKDeals, Dealabs, Slickdeals, and public merchant vouchers — neutral ranking, zero pay-to-rank).

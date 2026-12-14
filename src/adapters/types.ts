@@ -76,9 +76,8 @@ export interface StoreInfo {
     storefrontMcpTools: string[];
     wooStoreApi?: boolean;
     liveSearch?: boolean;
-    searchProvider?: "paapi" | "keepa" | "none";
+    searchProvider?: "keepa" | "none";
     asinCartPermalink?: boolean;
-    affiliateTagConfigured?: boolean;
     jsonLdProduct?: boolean;
     searchActionUrl?: string | null;
     sitemaps?: string[];
@@ -192,7 +191,6 @@ export interface SearchProductsResult {
   collection?: string;
   sort_by?: ProductSortBy;
   handoff_tier?: HandoffTier;
-  affiliate_disclosure?: boolean;
   products: ProductSummary[];
   notices: string[];
   agent_guidance?: string;
@@ -259,7 +257,6 @@ export interface GetProductResult {
   currency: string;
   product: ProductDetail;
   handoff_tier?: HandoffTier;
-  affiliate_disclosure?: boolean;
   notices?: string[];
   agent_guidance?: string;
 }
@@ -289,8 +286,7 @@ export type DiscountSource =
   | "homepage_announcement"
   | "homepage_banner"
   | "homepage_text"
-  | "collection_description"
-  | "partner_rule";
+  | "collection_description";
 
 export type DiscountConfidence = "high" | "medium";
 
@@ -304,7 +300,7 @@ export interface ExtractedDiscountCode {
 
 export interface AutomaticDeal {
   text: string;
-  source: Exclude<DiscountSource, "partner_rule">;
+  source: DiscountSource;
 }
 
 export interface FindStoreDiscountsOptions {
@@ -353,7 +349,6 @@ export interface CartLinkResult {
   discount_context?: string;
   discount_notice?: string;
   source_notice?: string;
-  affiliate_disclosure?: boolean;
   warnings: string[];
   next_step: string;
 }

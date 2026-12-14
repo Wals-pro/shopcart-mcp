@@ -30,7 +30,6 @@ export type StorePlatform = (typeof STORE_PLATFORMS)[number];
 export const STORE_SOURCES = [
   "curated",
   "self_check",
-  "affiliate_feed",
   "open_crawl"
 ] as const;
 
@@ -61,7 +60,7 @@ export interface StoreDirectoryEntry {
 
 /**
  * Pluggable feed/source adapter interface so future automated imports
- * (self_check opt-ins, Awin/Sovrn/Kelkoo feeds, HTTP Archive open crawls)
+ * (self_check opt-ins, HTTP Archive open crawls)
  * integrate into StoreDirectoryRegistry without modifying MCP or web consumers.
  */
 export interface StoreDirectorySourceProvider {

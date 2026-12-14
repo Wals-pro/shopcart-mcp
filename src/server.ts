@@ -22,7 +22,10 @@ const server = app.listen(config.port, "0.0.0.0", () => {
       port: config.port,
       origin: config.appOrigin,
       storage: config.storageBackend,
-      promoFreeProUntil: config.promoFreeProUntil?.toISOString() ?? null
+      promoFreeProUntil: config.promoFreeProUntil?.toISOString() ?? null,
+      ...(config.attribution.warnings.length > 0
+        ? { config_warnings: config.attribution.warnings }
+        : {})
     })
   );
 });

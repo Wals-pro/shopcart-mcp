@@ -188,16 +188,6 @@ interface ToolCallContext {
 
 const toolCallStorage = new AsyncLocalStorage<ToolCallContext>();
 
-/** Name of the hosted MCP tool currently executing, or undefined outside a hosted tool call. */
-export function currentToolName(): string | undefined {
-  return toolCallStorage.getStore()?.tool;
-}
-
-/** True while a hosted `/mcp` tool call is executing (MCP channel). */
-export function inHostedToolCall(): boolean {
-  return toolCallStorage.getStore() !== undefined;
-}
-
 export type ToolCallOutcome = "ok" | "error" | "quota_exceeded";
 
 /**
@@ -231,17 +221,3 @@ export async function runToolCallWithTelemetry<T>(
   }
 }
 
-/** Logs one `affiliate_link_emitted` event when a monetized link is returned from a hosted tool call. */
-export function recordAffiliateLinkEmitted(network: string, host: string): void {
-  const ctx = toolCallStorage.getStore();
-  if (!ctx) return;
-  logEvent("INFO", "affiliate link emitted", {
-    event: "affiliate_link_emitted",
-    network,
-    tool: ctx.tool,
-    host,
-    internal: ctx.request.internal,
-    ua_class: ctx.request.uaClass,
-    user: ctx.request.userHash
-  });
-}

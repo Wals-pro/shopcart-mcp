@@ -466,49 +466,6 @@ describe("StoreTrustChecker with fixtures", () => {
     expect(calls.get("https://allbirds.com")).toBe(2);
   });
 
-  it("never reuses a report when the market feed answers only with notices", async () => {
-    const calls = new Map<string, number>();
-    const checker = makeChecker({ calls });
-    const noticeFeed = {
-      isConfigured: () => true,
-      search: async () => ({
-        provider: "awin",
-        configured: true,
-        currency: "EUR",
-        merchants_searched: [],
-        products: [],
-        notices: ["Feed download failed: HTTP 503"],
-        affiliate_disclosure: false
-      })
-    } as unknown as Parameters<StoreTrustChecker["check"]>[0]["affiliateFeed"];
-    const input = {
-      origin: "https://allbirds.com",
-      productUrl: "https://allbirds.com/products/mens-wool-runner",
-      registry,
-      affiliateFeed: noticeFeed
-    };
-    await checker.check(input);
-    await checker.check(input);
-    expect(calls.get("https://allbirds.com")).toBe(2);
-  });
-
-  it("never reuses a report when the market feed fails", async () => {
-    const calls = new Map<string, number>();
-    const fetcher = createTrustFixtureFetcher({ calls });
-    const checker = makeChecker({ fetcher });
-    const failingFeed = {
-      isConfigured: () => true,
-      search: async () => {
-        throw new Error("feed timeout");
-      }
-    } as unknown as Parameters<StoreTrustChecker["check"]>[0]["affiliateFeed"];
-    const productUrl = "https://allbirds.com/products/mens-wool-runner";
-    const input = { origin: "https://allbirds.com", productUrl, registry, affiliateFeed: failingFeed };
-    await checker.check(input);
-    await checker.check(input);
-    expect(calls.get("https://allbirds.com")).toBe(2);
-  });
-
   it("treats a challenge page on the homepage as insufficient data", async () => {
     const base = createTrustFixtureFetcher();
     const fetcher = async (url: string, init: SafeFetchOptions) => {
@@ -646,39 +603,18 @@ describe("StoreTrustChecker fairness and price comparison", () => {
         })
       })
     }) as unknown as AdapterRegistry;
-  const feedWith = (prices: number[]) =>
-    ({
-      isConfigured: () => true,
-      search: async () => ({
-        provider: "awin",
-        configured: true,
-        currency: "EUR",
-        merchants_searched: [],
-        products: prices.map((amount, i) => ({
-          price: { amount, currency: "EUR" },
-          product_url: `https://other-${i}.example/p`,
-          merchant_url: `https://other-${i}.example`
-        })),
-        notices: [],
-        affiliate_disclosure: false
-      })
-    }) as unknown as Parameters<StoreTrustChecker["check"]>[0]["affiliateFeed"];
-
-  it("compares the price only with at least three other offers", async () => {
-    const input = (prices: number[]) => ({
+  it("never compares the price automatically and points to compare_prices with the EAN", async () => {
+    const report = await makeChecker().check({
       origin: "https://allbirds.com",
       productUrl: "https://allbirds.com/products/sneaker",
-      registry: productRegistry(20),
-      affiliateFeed: feedWith(prices)
+      registry: productRegistry(20)
     });
-    const two = await makeChecker().check(input([100, 110]));
-    expect(signal(two, "market_price")).toMatchObject({ status: "unknown", label: "Price not compared with other offers" });
-    const three = await makeChecker().check(input([100, 110, 120]));
-    expect(signal(three, "market_price")).toMatchObject({
-      status: "warning",
-      severity: "high",
-      label: "Price far below other offers"
+    expect(signal(report, "market_price")).toMatchObject({
+      status: "unknown",
+      label: "Price not compared with other offers"
     });
+    expect(signal(report, "market_price")?.fact).toContain("compare_prices(ean='4006381333931')");
+    expect(JSON.stringify(report)).not.toMatch(/affiliate_|awin|feed offers/i);
   });
 
   it("never lets the curated-directory entry change the score", async () => {
@@ -863,49 +799,6 @@ describe("review findings (Gemini review, item 966)", () => {
 
   it("caps the score at 100 and adds 20 per further list", () => {
     expect(SIGNAL_POINTS.list_hit_first + SIGNAL_POINTS.list_hit_extra).toBe(75);
-  });
-
-  it("compares prices against other hosts only, with a true median", async () => {
-    const productRegistry = {
-      resolveAdapter: async () => ({
-        platform: "jsonld",
-        getProduct: async () => ({
-          store_origin: "https://shop.de",
-          currency: "EUR",
-          product: {
-            title: "Sneaker",
-            ean: "4006381333931",
-            gtin: null,
-            variants: [{ price: { amount: 45, currency: "EUR", formatted: "45 EUR" }, discount_percent: 0 }]
-          }
-        })
-      })
-    } as unknown as AdapterRegistry;
-    const feed = {
-      isConfigured: () => true,
-      search: async () => ({
-        provider: "awin",
-        configured: true,
-        currency: "EUR",
-        merchants_searched: [],
-        products: [
-          { price: { amount: 80, currency: "EUR" }, product_url: "https://myshop.de/p", merchant_url: "https://myshop.de" },
-          { price: { amount: 100, currency: "EUR" }, product_url: "https://a.example/p", merchant_url: "https://a.example" },
-          { price: { amount: 120, currency: "EUR" }, product_url: "https://b.example/p", merchant_url: "https://b.example" },
-          { price: { amount: 90, currency: "EUR" }, product_url: "https://www.shop.de/p", merchant_url: "https://www.shop.de" }
-        ],
-        notices: [],
-        affiliate_disclosure: false
-      })
-    } as unknown as Parameters<StoreTrustChecker["check"]>[0]["affiliateFeed"];
-    const report = await makeChecker().check({
-      origin: "https://shop.de",
-      productUrl: "https://shop.de/products/sneaker",
-      registry: productRegistry,
-      affiliateFeed: feed
-    });
-    // Offers: myshop.de 80 (other merchant, kept), 100, 120; shop.de's own offer is dropped. Median 100.
-    expect(signal(report, "market_price")?.fact).toContain("median of 3 other offers (100)");
   });
 
   it("reads configured extra lists, including CSV feeds, and is off by default", () => {

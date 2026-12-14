@@ -10,7 +10,7 @@ import type { Lang } from "../auth/pages.js";
  * - Shopify: one cart permalink for the whole cart (up to 20 line items).
  * - WooCommerce / BigCommerce: one add-to-cart link per item (sequence).
  * - Amazon: official multi-item Add-to-Cart form link; live search and prices
- *   only when the operator configured Keepa or PA-API credentials.
+ *   only when the operator configured Keepa credentials.
  * - Shopware 6 / Magento 2 / Universal JSON-LD: verified direct product links.
  */
 
@@ -92,7 +92,7 @@ export function getPlatformRows(lang: Lang): PlatformRow[] {
         id: "amazon",
         name: "Amazon",
         basis: `Offizieller Warenkorb-Link, 10 Marktplätze (${AMAZON_MARKETPLACES})`,
-        search: "Du oder deine KI nennt die Artikel per ASIN oder Produktlink. Live-Suche nur im Self-Hosting mit eigenem Keepa- oder PA-API-Schlüssel.",
+        search: "Du oder deine KI nennt die Artikel per ASIN oder Produktlink. Live-Suche nur im Self-Hosting mit eigenem Keepa-Schlüssel.",
         live: "Preis und Verfügbarkeit siehst du auf der Amazon-Bestätigungsseite, live im Chat nur mit eigenem Schlüssel",
         handoffLevel: "amazon",
         handoffLabel: "Ein Amazon-Link für mehrere Artikel",
@@ -121,7 +121,7 @@ export function getPlatformRows(lang: Lang): PlatformRow[] {
       {
         id: "secondhand",
         name: "Second-Hand & Refurbished",
-        basis: "16 Marktplätze (willhaben, Kleinanzeigen, Vinted, eBay, refurbed, Back Market, rebuy, medimops, ricardo.ch u. a.)",
+        basis: "15 Marktplätze (willhaben, Kleinanzeigen, Vinted, refurbed, Back Market, rebuy, medimops, ricardo.ch u. a.)",
         search: "Ein Aufruf (search_secondhand_marketplaces) erstellt vorgefilterte Such-Links nach Region, Preis, PLZ und Zustand — komplett ohne Scraping",
         live: "Einzelartikel-Links von willhaben.at, ricardo.ch, refurbed, rebuy und medimops prüft die KI live (Preis & Zustand per Schema.org/JSON-LD)",
         handoffLevel: "search",
@@ -177,7 +177,7 @@ export function getPlatformRows(lang: Lang): PlatformRow[] {
       id: "amazon",
       name: "Amazon",
       basis: `Official cart link, 10 marketplaces (${AMAZON_MARKETPLACES})`,
-      search: "You or your AI name the items by ASIN or product link. Live search only when self-hosting with your own Keepa or PA-API key.",
+      search: "You or your AI name the items by ASIN or product link. Live search only when self-hosting with your own Keepa key.",
       live: "Price and availability appear on Amazon's confirmation page, live in chat only with your own key",
       handoffLevel: "amazon",
       handoffLabel: "One Amazon link for several items",
@@ -206,7 +206,7 @@ export function getPlatformRows(lang: Lang): PlatformRow[] {
     {
       id: "secondhand",
       name: "Second-Hand & Refurbished",
-      basis: "16 marketplaces (willhaben, Kleinanzeigen, Vinted, eBay, refurbed, Back Market, rebuy, medimops, ricardo.ch, Etsy, etc.)",
+      basis: "15 marketplaces (willhaben, Kleinanzeigen, Vinted, refurbed, Back Market, rebuy, medimops, ricardo.ch, Etsy, etc.)",
       search: "One call (search_secondhand_marketplaces) builds pre-filtered search links by region, price, postal code, and condition — zero scraping",
       live: "Shared item links from willhaben.at, ricardo.ch, refurbed, rebuy, and medimops are verified live (price & condition via Schema.org/JSON-LD)",
       handoffLevel: "search",
@@ -351,6 +351,6 @@ export function renderPlatformMatrixMarkdown(lang: Lang = "en"): string {
 /** Honest scope note used as the "limitations" paragraph of the guides. */
 export function getPlatformLimits(lang: Lang): string {
   return lang === "de"
-    ? "Die Live-Suche mit Varianten- und Bestandsprüfung funktioniert in öffentlichen Shops auf Shopify, WooCommerce, BigCommerce, Shopware 6 und Magento 2 ohne Login-Schranke. Ein einziger Link für den ganzen Warenkorb entsteht in Shopify-Shops und bei Amazon (offizieller Multi-Artikel-Link /gp/aws/cart/add.html, 10 Marktplätze). WooCommerce und BigCommerce liefern einen In-den-Warenkorb-Link pro Artikel, Shopware 6, Magento 2 und alle anderen Shops geprüfte Produktlinks. Live-Preise von Amazon gibt es nur im Self-Hosting mit eigenem Keepa- oder PA-API-Schlüssel. Versand- und Rückgabe-Check sowie Sale-Kollektionen sind Shopify-Funktionen. Passwortgeschützte B2B-Portale werden nicht unterstützt, einen automatischen Checkout gibt es nie."
-    : "Live search with variant and stock checks works on public Shopify, WooCommerce, BigCommerce, Shopware 6, and Magento 2 stores without login gates. One link for the whole cart exists on Shopify stores and on Amazon (official multi-item link /gp/aws/cart/add.html, 10 marketplaces). WooCommerce and BigCommerce return one add-to-cart link per item, while Shopware 6, Magento 2, and all other stores return verified product links. Live Amazon prices need your own Keepa or PA-API key (self-hosting). Shipping and return checks and sale collections are available on Shopify stores. Password-protected B2B portals are not supported, and there is never an automated checkout.";
+    ? "Die Live-Suche mit Varianten- und Bestandsprüfung funktioniert in öffentlichen Shops auf Shopify, WooCommerce, BigCommerce, Shopware 6 und Magento 2 ohne Login-Schranke. Ein einziger Link für den ganzen Warenkorb entsteht in Shopify-Shops und bei Amazon (offizieller Multi-Artikel-Link /gp/aws/cart/add.html, 10 Marktplätze). WooCommerce und BigCommerce liefern einen In-den-Warenkorb-Link pro Artikel, Shopware 6, Magento 2 und alle anderen Shops geprüfte Produktlinks. Live-Preise von Amazon gibt es nur im Self-Hosting mit eigenem Keepa-Schlüssel. Versand- und Rückgabe-Check sowie Sale-Kollektionen sind Shopify-Funktionen. Passwortgeschützte B2B-Portale werden nicht unterstützt, einen automatischen Checkout gibt es nie."
+    : "Live search with variant and stock checks works on public Shopify, WooCommerce, BigCommerce, Shopware 6, and Magento 2 stores without login gates. One link for the whole cart exists on Shopify stores and on Amazon (official multi-item link /gp/aws/cart/add.html, 10 marketplaces). WooCommerce and BigCommerce return one add-to-cart link per item, while Shopware 6, Magento 2, and all other stores return verified product links. Live Amazon prices need your own Keepa key (self-hosting). Shipping and return checks and sale collections are available on Shopify stores. Password-protected B2B portals are not supported, and there is never an automated checkout.";
 }

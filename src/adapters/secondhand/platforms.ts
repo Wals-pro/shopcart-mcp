@@ -470,51 +470,6 @@ function buildAsGoodAsNewUrl(params: NormalizedSearchParams): BuiltMarketplaceSe
   };
 }
 
-function buildEbayUrl(
-  tld: "at" | "de" | "ch" | "co.uk" | "com",
-  params: NormalizedSearchParams
-): BuiltMarketplaceSearchUrl {
-  const origin = `https://www.ebay.${tld}`;
-  const u = new URL(`${origin}/sch/i.html`);
-  const appliedFilters: SecondhandAppliedFilter[] = ["query"];
-  u.searchParams.set("_nkw", params.query);
-  const min = formatQueryPrice(params.minPrice);
-  const max = formatQueryPrice(params.maxPrice);
-  if (min !== null) {
-    u.searchParams.set("_udlo", min);
-    appliedFilters.push("min_price");
-  }
-  if (max !== null) {
-    u.searchParams.set("_udhi", max);
-    appliedFilters.push("max_price");
-  }
-
-  const conditionMap: Partial<Record<SecondhandConditionFilter, string>> = {
-    used: "3000",
-    refurbished: "2000",
-    like_new: "2500",
-    new: "1000"
-  };
-  const ebayCond = conditionMap[params.condition];
-  if (ebayCond) {
-    u.searchParams.set("LH_ItemCondition", ebayCond);
-    appliedFilters.push("condition");
-  }
-
-  const sortMap: Partial<Record<SecondhandSortBy, string>> = {
-    price_asc: "15",
-    price_desc: "16",
-    newest: "10"
-  };
-  const sop = sortMap[params.sortBy];
-  if (sop) {
-    u.searchParams.set("_sop", sop);
-    appliedFilters.push("sort_by");
-  }
-
-  return { url: finalizeMarketplaceUrl(u.toString(), origin), appliedFilters };
-}
-
 function buildEtsyUrl(params: NormalizedSearchParams): BuiltMarketplaceSearchUrl {
   const u = new URL("https://www.etsy.com/search");
   const appliedFilters: SecondhandAppliedFilter[] = ["query"];
@@ -625,9 +580,7 @@ export const SECONDHAND_MARKETPLACES: readonly SecondhandMarketplaceDef[] = [
     hosts: [
       "kleinanzeigen.de",
       "www.kleinanzeigen.de",
-      "m.kleinanzeigen.de",
-      "ebay-kleinanzeigen.de",
-      "www.ebay-kleinanzeigen.de"
+      "m.kleinanzeigen.de"
     ],
     country: "DE",
     currency: "EUR",
@@ -844,91 +797,6 @@ export const SECONDHAND_MARKETPLACES: readonly SecondhandMarketplaceDef[] = [
     buildSearchUrl: buildAsGoodAsNewUrl
   },
   {
-    id: "ebay_at",
-    groupId: "ebay",
-    name: "eBay AT",
-    origin: "https://www.ebay.at",
-    canonicalHost: "www.ebay.at",
-    hosts: ["ebay.at", "www.ebay.at", "m.ebay.at"],
-    country: "AT",
-    currency: "EUR",
-    regions: ["AT", "DACH", "EU"],
-    autoRegions: ["AT"],
-    categories: ["classifieds", "refurbished", "electronics", "fashion", "books", "handmade"],
-    supportedConditions: ["used", "like_new", "refurbished", "new"],
-    supportsSingleItemLookup: false,
-    liveApiEnvVars: ["EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET"],
-    buildSearchUrl: (p) => buildEbayUrl("at", p)
-  },
-  {
-    id: "ebay_de",
-    groupId: "ebay",
-    name: "eBay DE",
-    origin: "https://www.ebay.de",
-    canonicalHost: "www.ebay.de",
-    hosts: ["ebay.de", "www.ebay.de", "m.ebay.de"],
-    country: "DE",
-    currency: "EUR",
-    regions: ["DE", "DACH", "EU"],
-    autoRegions: ["DE", "DACH", "EU"],
-    categories: ["classifieds", "refurbished", "electronics", "fashion", "books", "handmade"],
-    supportedConditions: ["used", "like_new", "refurbished", "new"],
-    supportsSingleItemLookup: false,
-    liveApiEnvVars: ["EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET"],
-    buildSearchUrl: (p) => buildEbayUrl("de", p)
-  },
-  {
-    id: "ebay_ch",
-    groupId: "ebay",
-    name: "eBay CH",
-    origin: "https://www.ebay.ch",
-    canonicalHost: "www.ebay.ch",
-    hosts: ["ebay.ch", "www.ebay.ch", "m.ebay.ch"],
-    country: "CH",
-    currency: "CHF",
-    regions: ["CH", "DACH"],
-    autoRegions: ["CH"],
-    categories: ["classifieds", "refurbished", "electronics", "fashion", "books", "handmade"],
-    supportedConditions: ["used", "like_new", "refurbished", "new"],
-    supportsSingleItemLookup: false,
-    liveApiEnvVars: ["EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET"],
-    buildSearchUrl: (p) => buildEbayUrl("ch", p)
-  },
-  {
-    id: "ebay_uk",
-    groupId: "ebay",
-    name: "eBay UK",
-    origin: "https://www.ebay.co.uk",
-    canonicalHost: "www.ebay.co.uk",
-    hosts: ["ebay.co.uk", "www.ebay.co.uk", "m.ebay.co.uk"],
-    country: "GB",
-    currency: "GBP",
-    regions: ["UK", "EU"],
-    autoRegions: ["UK"],
-    categories: ["classifieds", "refurbished", "electronics", "fashion", "books", "handmade"],
-    supportedConditions: ["used", "like_new", "refurbished", "new"],
-    supportsSingleItemLookup: false,
-    liveApiEnvVars: ["EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET"],
-    buildSearchUrl: (p) => buildEbayUrl("co.uk", p)
-  },
-  {
-    id: "ebay_us",
-    groupId: "ebay",
-    name: "eBay US",
-    origin: "https://www.ebay.com",
-    canonicalHost: "www.ebay.com",
-    hosts: ["ebay.com", "www.ebay.com", "m.ebay.com"],
-    country: "US",
-    currency: "USD",
-    regions: ["US"],
-    autoRegions: ["US"],
-    categories: ["classifieds", "refurbished", "electronics", "fashion", "books", "handmade"],
-    supportedConditions: ["used", "like_new", "refurbished", "new"],
-    supportsSingleItemLookup: false,
-    liveApiEnvVars: ["EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET"],
-    buildSearchUrl: (p) => buildEbayUrl("com", p)
-  },
-  {
     id: "etsy_com",
     groupId: "etsy",
     name: "Etsy",
@@ -1062,7 +930,7 @@ export function resolveSecondhandMarketplace(
 
 /**
  * Wave 1 always uses deterministic `search_handoff` without probing `process.env` as an oracle.
- * Live API integrations (e.g. eBay Browse / Etsy Open API v3) will activate in Wave 2.
+ * Live API integrations (e.g. Etsy Open API v3) are not active.
  */
 export function isMarketplaceLiveApiConfigured(
   _mp: SecondhandMarketplaceDef,
@@ -1072,8 +940,8 @@ export function isMarketplaceLiveApiConfigured(
 }
 
 /**
- * Resolves an explicit marketplace selector (exact ID like `ebay_at`, domain like `willhaben.at`,
- * or short group alias like `ebay`, `refurbed`, `vinted`, `backmarket`) using `region` to pick
+ * Resolves an explicit marketplace selector (exact ID like `vinted_at`, domain like `willhaben.at`,
+ * or short group alias like `refurbed`, `vinted`, `backmarket`) using `region` to pick
  * the best regional variant for multi-TLD groups.
  */
 export function resolveMarketplaceSelector(
@@ -1093,7 +961,7 @@ export function resolveMarketplaceSelector(
   if (groupMatches.length === 0) return null;
   if (groupMatches.length === 1) return groupMatches[0]!;
 
-  // Pick regional variant for multi-TLD marketplaces (ebay, vinted, refurbed, backmarket)
+  // Pick regional variant for multi-TLD marketplaces (vinted, refurbed, backmarket)
   const regionPreferred = groupMatches.find((mp) => mp.autoRegions.includes(region));
   if (regionPreferred) return regionPreferred;
   const regionFallback = groupMatches.find((mp) => mp.regions.includes(region));
